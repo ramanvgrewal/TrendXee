@@ -24,6 +24,7 @@ public class ProductController {
     private final org.springframework.data.mongodb.core.ReactiveMongoTemplate mongoTemplate;
     private final BrandStatsRepository brandStatsRepository;
     private final BrandRatingRepository brandRatingRepository;
+    private final com.trendzy.api.service.BrandRatingService brandRatingService;
 
     /**
      * Applies one user's rating to a running average. A repeat rating from the
@@ -81,24 +82,8 @@ public class ProductController {
                         });
                     }
 
-                    final String finalBrandName = brandName;
-
-                    return previousRating.flatMap(prev -> brandStatsRepository.findById(finalBrandName)
-                            .defaultIfEmpty(BrandStats.builder().brandName(finalBrandName).userRatingAverage(0.0).userRatingCount(0).build())
-                            .flatMap(stats -> {
-                                int currentCount = stats.getUserRatingCount() != null ? stats.getUserRatingCount() : 0;
-                                double currentAverage = stats.getUserRatingAverage() != null ? stats.getUserRatingAverage() : 0.0;
-                                double[] next = applyRating(currentAverage, currentCount, prev == 0 ? null : prev, rating);
-                                stats.setUserRatingAverage(next[0]);
-                                stats.setUserRatingCount((int) next[1]);
-                                return saveVote.then(brandStatsRepository.save(stats));
-                            }))
-                            .flatMap(savedStats -> {
-                                // Sync all trends with this brand
-                                return trendRepository.findByBrandName(finalBrandName)
-                                        .flatMap(t -> updateTrendRating(t, null, savedStats.getUserRatingAverage(), savedStats.getUserRatingCount()))
-                                        .then(trendRepository.findById(trendId)); // Return the original requested trend updated
-                            });
+                    // A brand rating: one per shopper, recounted and copied onto all the brand's cards.
+                    return brandRatingService.rate(userId, brandName, rating).then(trendRepository.findById(trendId));
                 }));
     }
 
