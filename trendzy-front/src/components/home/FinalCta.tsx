@@ -46,7 +46,7 @@ export function FinalCta({ rotationMap }: { rotationMap: Record<string, Rotation
                   onPointerEnter={() => setActive(a.id)}
                   onFocus={() => setActive(a.id)}
                   data-active={a.id === active || undefined}
-                  className="inline-flex h-11 items-center rounded-full bg-raised/60 px-5 text-sm lg:px-4 font-semibold shadow-[inset_0_0_0_1px_color-mix(in_oklab,var(--ink)_16%,transparent)] transition-colors hover:bg-ink hover:text-paper hover:shadow-none lg:data-[active]:shadow-[inset_0_0_0_1px_var(--clay)]"
+                  className="inline-flex h-11 items-center rounded-none bg-raised/60 px-5 text-sm lg:px-4 font-semibold shadow-[inset_0_0_0_1px_color-mix(in_oklab,var(--ink)_16%,transparent)] transition-colors hover:bg-ink hover:text-paper hover:shadow-none lg:data-[active]:shadow-[inset_0_0_0_1px_var(--clay)]"
                 >
                   {laneLabel(a.name)}
                 </Link>
@@ -78,9 +78,9 @@ export function FinalCta({ rotationMap }: { rotationMap: Record<string, Rotation
               data-cursor-label="Open"
               tabIndex={-1}
               aria-hidden
-              className="group block rotate-[1.5deg] rounded-[28px] bg-cream p-2.5 shadow-lift ring-1 ring-border transition-transform duration-700 hover:rotate-0"
+              className="group block rounded-[2px] bg-cream p-2.5 shadow-lift ring-1 ring-border transition-transform duration-700 hover:rotate-0"
             >
-              <div className="relative aspect-[4/5] overflow-hidden rounded-[20px] bg-sand/50">
+              <div className="relative aspect-[4/5] overflow-hidden rounded-[2px] bg-sand/50">
                 <AnimatePresence initial={false}>
                   {cover ? <m.img
                     key={lane.id}

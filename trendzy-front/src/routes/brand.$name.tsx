@@ -1,0 +1,247 @@
+import { useEffect, useState } from "react";
+import { useQueryClient } from "@tanstack/react-query";
+import { createFileRoute, Link, notFound } from "@tanstack/react-router";
+import { brandPageQuery, inPlace, pickTrendId, pieceHref, useProductView, type Piece } from "@/lib/product-view";
+import { pageSeo } from "@/lib/seo";
+import { Img } from "@/components/Img";
+import { StoreTile } from "@/components/edit/EditTiles";
+import { BrandReviews, HeroRating, useBrandRating } from "@/components/edit/BrandReviews";
+import { CatalogRequestError } from "@/lib/api";
+import { formatPrice, laneLabel } from "@/lib/format";
+import { retailerHref } from "@/lib/outbound";
+import { aesthetics } from "@/lib/mock-data";
+import { compactCount, getBrandPage, laneCategories, laneCount, laneNoun, seasonLabel, type BrandGroup, type BrandPageData } from "@/lib/edit";
+
+const LANE_IDS = new Set(aesthetics.map((a) => a.id));
+
+export const Route = createFileRoute("/brand/$name")({
+  // ?lane=shirts: arrived from a lane, so show that lane's pieces first (the page itself stays the same URL for search engines).
+  validateSearch: (search: Record<string, unknown>): { lane?: string } =>
+    typeof search.lane === "string" && LANE_IDS.has(search.lane) ? { lane: search.lane } : {},
+  loader: async ({ params }) => {
+    try {
+      return await getBrandPage(params.name);
+    } catch (error) {
+      if (error instanceof CatalogRequestError && error.status === 404) throw notFound();
+      throw error;
+    }
+  },
+  staleTime: 5 * 60_000,
+  head: ({ loaderData, params, match }) => {
+    const brand = loaderData?.brand ?? params.name;
+    const lane = (match.search as { lane?: string }).lane;
+    return pageSeo({
+      title: lane ? `${brand} ${laneNoun(lane)} on TrendXee` : `${brand} — every piece, on TrendXee`,
+      description: `Shop ${brand}, an independent Indian label: every product we track by category, its Instagram heat and the pick for the season.`,
+      path: `/brand/${encodeURIComponent(params.name)}`,
+    });
+  },
+  component: BrandPage,
+});
+
+function postedLabel(days?: number) {
+  if (days == null) return null;
+  if (days <= 1) return "Posted within a day of our last refresh";
+  return `Last post ${days} days before our last refresh`;
+}
+
+const textLink = "underline decoration-ink/30 underline-offset-4 hover:text-[var(--signal)] hover:decoration-[var(--signal)]";
+const pieces = (list: BrandGroup[]) => list.reduce((sum, g) => sum + g.products.length, 0);
+
+function BrandPage() {
+  const data = Route.useLoaderData();
+  const { name } = Route.useParams();
+  const { lane } = Route.useSearch();
+  // Tabs and paging start fresh for each label and each lane.
+  return <BrandView key={`${data.brand}|${lane ?? ""}`} data={data} name={name} laneId={lane} />;
+}
+
+function BrandView({ data, name, laneId }: { data: BrandPageData; name: string; laneId?: string }) {
+  // Biggest categories first.
+  const all = [...data.groups].sort((x, y) => y.products.length - x.products.length);
+  const cats = laneId ? laneCategories(laneId) : [];
+  const inLane = all.filter((g) => cats.includes(String(g.category).toUpperCase()));
+  // A lane link for a label with nothing in that lane falls back to everything.
+  const lane = inLane.length ? aesthetics.find((a) => a.id === laneId) : undefined;
+  const groups = lane ? inLane : all;
+  const seasonPick = data.seasonPick && groups.some((g) => g.subcategory === data.seasonPick!.subcategory) ? data.seasonPick : null;
+  const seasonTab = seasonPick ? groups.findIndex((g) => g.subcategory === seasonPick.subcategory) : -1;
+  const [tab, setTab] = useState(Math.max(0, seasonTab));
+  const [shown, setShown] = useState(24);
+  const current = groups[Math.min(tab, groups.length - 1)];
+  // The hero is a TrendXee pick when there is one, else the store's newest piece.
+  const lead = groups.find((g) => g.trendId) ?? groups[0];
+  const hero = seasonPick ?? (lead && { ...lead.pick, trendId: lead.trendId, subcategory: lead.subcategory });
+  const heroLabel = seasonPick ? `Pick of the season, ${seasonLabel(data.season).toLowerCase()}` : lead?.trendId ? "Top pick" : "Newest in the store";
+  const totalPieces = pieces(all);
+  // A label that sells only this lane (CHNKS in Sneakers) has nothing more to show outside it.
+  const beyondLane = !!lane && pieces(groups) < totalPieces;
+  const s = data.signals;
+  const score = data.score ?? s?.trendScore;
+  const meter = score ? Math.max(4, Math.min(100, score)) : 0;
+  const store = hero?.shopUrl ? (() => { try { return new URL(hero.shopUrl).origin; } catch { return null; } })() : null;
+  const rating = useBrandRating(data.brand, data.ratingAverage, data.ratingCount);
+  // Products open in the product view, which finds this page's pieces here instead of fetching them again.
+  const queryClient = useQueryClient();
+  useEffect(() => {
+    queryClient.setQueryData(brandPageQuery(data.brand).queryKey, data);
+  }, [queryClient, data]);
+  const { openPiece, openTrend } = useProductView();
+  const heroPiece: Piece | null = hero
+    ? { product: hero, brand: data.brand, subcategory: hero.subcategory, category: groups.find((g) => g.subcategory === hero.subcategory)?.category }
+    : null;
+  const openHero = () => {
+    if (!heroPiece) return;
+    if (hero?.trendId) openTrend(hero.trendId, "brand_page_hero");
+    else openPiece(heroPiece, "brand_page_hero");
+  };
+
+  return (
+    <div className="mx-auto w-full max-w-[1440px] px-5 pb-[clamp(4rem,8vw,6rem)] sm:px-8">
+      <div className="flex flex-wrap items-center justify-between gap-3 border-b border-ink py-4 text-[14px] font-semibold">
+        {lane ? (
+          <Link to="/aesthetic/$id" params={{ id: lane.id }} className={textLink}>More labels with {laneNoun(lane.id)}</Link>
+        ) : (
+          <Link to="/brands" className={textLink}>All labels</Link>
+        )}
+        {lane ? (
+          <span className="flex flex-wrap items-center gap-x-4 gap-y-1">
+            <span className="text-ink/60">Showing {laneCount(lane.id, pieces(groups))}</span>
+            {beyondLane && <Link to="/brand/$name" params={{ name }} search={{}} className={textLink}>See all {totalPieces.toLocaleString("en-IN")} pieces</Link>}
+          </span>
+        ) : (
+          <span className="text-ink/60">{totalPieces} pieces in {groups.length} categories</span>
+        )}
+      </div>
+
+      <section className="grid gap-10 py-10 lg:grid-cols-2 lg:gap-12">
+        {hero && (
+          <figure className="relative min-w-0">
+            <div className="h-[clamp(26rem,60vw,45rem)] overflow-hidden bg-cream">
+              <Img src={hero.imageUrl} alt={`${hero.title} by ${data.brand}`} priority className="h-full w-full object-cover" />
+            </div>
+            <figcaption className="absolute bottom-0 left-0 flex max-w-[85%] flex-col gap-1.5 bg-[var(--night)] px-5 py-4 text-[var(--night-ink)]">
+              <span className="text-[13px] font-semibold text-[var(--signal-soft)]">{heroLabel}</span>
+              <a href={heroPiece ? pieceHref(heroPiece) : undefined} onClick={(event) => inPlace(event, openHero)} className="font-display text-[clamp(1.1rem,1.8vw,1.5rem)] leading-snug hover:underline">
+                {hero.title}{formatPrice(hero.price, hero.currency) && ` — ${formatPrice(hero.price, hero.currency)}`}
+              </a>
+            </figcaption>
+          </figure>
+        )}
+
+        <div className="flex min-w-0 flex-col justify-center gap-7">
+          <div className="flex flex-wrap gap-2.5">
+            <span className="border border-ink px-2.5 py-1.5 text-[13px] font-semibold">Independent Indian label</span>
+            {score ? <span className="bg-[var(--signal)] px-2.5 py-1.5 text-[13px] font-semibold text-[var(--on-signal)]">Trend score {score.toFixed(1)}</span> : null}
+          </div>
+          <h1 className="break-words font-display text-[clamp(4rem,9vw,8.5rem)] font-bold leading-[0.88] tracking-[-0.045em]">{data.brand}</h1>
+          <div className="flex flex-col gap-4">
+            {data.handle && (
+              <a href={`https://www.instagram.com/${data.handle}/`} target="_blank" rel="noopener" className="w-fit text-[16px] font-semibold hover:text-clay-ink">@{data.handle} ↗</a>
+            )}
+            <HeroRating brand={data.brand} average={rating.average} count={rating.count} />
+          </div>
+
+          {s && (
+            <dl className="grid grid-cols-3 border-y border-ink">
+              <div className="flex flex-col gap-1 py-4">
+                <dt className="order-2 text-[14px] text-ink/65">Followers</dt>
+                <dd className="font-display text-[clamp(1.8rem,3vw,2.6rem)]">{compactCount(s.followers) ?? "—"}</dd>
+              </div>
+              <div className="flex flex-col gap-1 border-l border-ink/20 px-4 py-4">
+                <dt className="order-2 text-[14px] text-ink/65">Posts a week</dt>
+                <dd className="font-display text-[clamp(1.8rem,3vw,2.6rem)]">{s.postsPerWeek != null ? `~${Math.round(s.postsPerWeek)}` : "—"}</dd>
+              </div>
+              <div className="flex flex-col gap-1 border-l border-ink/20 px-4 py-4">
+                <dt className="order-2 text-[14px] text-ink/65">Engagement</dt>
+                <dd className="font-display text-[clamp(1.8rem,3vw,2.6rem)]">{s.engagementRate ? `${s.engagementRate.toFixed(1)}%` : "—"}</dd>
+              </div>
+            </dl>
+          )}
+
+          {score ? (
+            <div className="flex flex-col gap-2.5">
+              <div className="flex flex-wrap justify-between gap-2 text-[13px] font-semibold">
+                <span>Hype meter</span>
+                {postedLabel(s?.daysSinceLastPost) && <span className="text-ink/65">{postedLabel(s?.daysSinceLastPost)}</span>}
+              </div>
+              <div role="meter" aria-label="Trend score" aria-valuemin={0} aria-valuemax={100} aria-valuenow={Math.round(score)} className="relative h-2.5 bg-cream">
+                <div className="absolute inset-y-0 left-0 bg-ink" style={{ width: `${meter}%` }} />
+              </div>
+            </div>
+          ) : null}
+
+          <div className="flex flex-wrap gap-3.5">
+            <a href="#shop" className="inline-flex min-h-[52px] items-center bg-ink px-7 text-[15px] font-semibold text-paper hover:opacity-85">
+              {lane ? `Shop ${laneNoun(lane.id)}` : "Shop every piece"}
+            </a>
+            {store && <a href={retailerHref(store, "brand_page_store")} target="_blank" rel="noopener" className="inline-flex min-h-[52px] items-center border border-ink px-7 text-[15px] font-semibold hover:bg-ink hover:text-paper">Visit store ↗</a>}
+          </div>
+        </div>
+      </section>
+
+      {current && (
+        <section id="shop" aria-labelledby="shop-heading" className="scroll-mt-20 border-t border-ink pt-6">
+          <div className="mb-6 flex flex-wrap items-end justify-between gap-4">
+            <h2 id="shop-heading" className="font-display text-[clamp(2.4rem,5vw,4.2rem)] font-bold tracking-[-0.035em]">
+              {lane ? `${laneLabel(lane.name)} from ${data.brand}` : `All of ${data.brand}`}
+            </h2>
+            <span className="text-[14px] text-ink/65">{current.products.length} {current.products.length === 1 ? "piece" : "pieces"} in {current.subcategory}</span>
+          </div>
+          {(groups.length > 1 || beyondLane) && (
+            <div className="-mx-5 mb-10 flex gap-2.5 overflow-x-auto px-5 [scrollbar-width:none] sm:mx-0 sm:flex-wrap sm:px-0 [&::-webkit-scrollbar]:hidden">
+              {groups.length > 1 && (
+                <div role="tablist" aria-label={lane ? "Styles" : "Categories"} className="flex shrink-0 gap-2.5 sm:shrink sm:flex-wrap">
+                  {groups.map((g, i) => (
+                    <button
+                      key={`${g.category}|${g.subcategory}`}
+                      type="button"
+                      role="tab"
+                      aria-selected={g === current}
+                      onClick={() => { setTab(i); setShown(24); }}
+                      className={`min-h-11 shrink-0 whitespace-nowrap border border-ink px-4 text-[14px] font-semibold sm:px-5 ${g === current ? "bg-ink text-paper" : "hover:bg-cream"}`}
+                    >
+                      {g.subcategory} <span className="opacity-60">{g.products.length}</span>
+                    </button>
+                  ))}
+                </div>
+              )}
+              {beyondLane && (
+                <Link to="/brand/$name" params={{ name }} search={{}} className={`inline-flex min-h-11 shrink-0 items-center whitespace-nowrap px-2 text-[14px] font-semibold ${textLink}`}>
+                  Everything from {data.brand}
+                </Link>
+              )}
+            </div>
+          )}
+          <div role={groups.length > 1 ? "tabpanel" : undefined} className="grid grid-cols-2 gap-x-4 gap-y-10 sm:gap-x-6 md:grid-cols-3 lg:grid-cols-4">
+            {current.products.slice(0, shown).map((p, i) => (
+              <StoreTile
+                key={p.shopUrl ?? i}
+                product={p}
+                brand={data.brand}
+                category={current.category}
+                subcategory={current.subcategory}
+                trendId={pickTrendId(data, p)}
+                from={lane ? "brand_page_lane" : "brand_page"}
+                badge={seasonPick && seasonPick.shopUrl === p.shopUrl ? "Season pick" : i === 0 && current.trendId ? "Top pick" : undefined}
+              />
+            ))}
+          </div>
+          {current.products.length > shown && (
+            <div className="mt-12 flex flex-col items-center gap-3">
+              <p className="text-[13px] text-ink/60">Showing {shown} of {current.products.length}</p>
+              <button type="button" onClick={() => setShown((n) => n + 24)} className="inline-flex min-h-[52px] items-center border border-ink px-8 text-[15px] font-semibold hover:bg-ink hover:text-paper">
+                Show more {current.subcategory}
+              </button>
+            </div>
+          )}
+          <p className="mt-10 text-[13px] text-ink/60">
+            Every in-stock piece from {data.brand}'s own store, read at our last weekly refresh and sorted into TrendXee categories. Prices and stock can change; Buy takes you to the brand's own site.
+          </p>
+        </section>
+      )}
+
+      <BrandReviews brand={data.brand} />
+    </div>
+  );
+}

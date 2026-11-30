@@ -19,7 +19,7 @@ function AuthCallbackComponent() {
   return (
     <div className="flex min-h-[70svh] w-full items-center justify-center px-5">
       <div className="flex flex-col items-center gap-5 text-center" role="status">
-        <div className="size-9 animate-spin rounded-full border-2 border-clay border-t-transparent" />
+        <div className="size-9 animate-spin rounded-none border-2 border-clay border-t-transparent" />
         <h1 className="font-display text-2xl italic">Signing you in…</h1>
       </div>
     </div>

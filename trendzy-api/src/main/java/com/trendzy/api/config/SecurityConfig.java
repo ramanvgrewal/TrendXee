@@ -91,6 +91,8 @@ public class SecurityConfig {
                         // Rating & comment endpoints require authenticated user
                         .pathMatchers(org.springframework.http.HttpMethod.POST, "/api/products/*/rate").authenticated()
                         .pathMatchers(org.springframework.http.HttpMethod.POST, "/api/brands/*/comments").authenticated()
+                        .pathMatchers(org.springframework.http.HttpMethod.POST, "/api/brands/*/reviews").authenticated()
+                        .pathMatchers(org.springframework.http.HttpMethod.DELETE, "/api/brands/*/reviews/mine").authenticated()
                         .pathMatchers(org.springframework.http.HttpMethod.DELETE, "/api/brands/**").hasRole("ADMIN")
                         // Featured picks: public read, admin-only changes
                         .pathMatchers(org.springframework.http.HttpMethod.GET, "/api/v2/featured/**").permitAll()

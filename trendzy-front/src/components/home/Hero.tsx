@@ -109,8 +109,8 @@ export function Hero({ lead, dateKey, featured = false }: { lead?: RotationItem;
                   }}
                   className="group block"
                 >
-                  <div className="relative rounded-[28px] bg-cream p-2.5 shadow-lift ring-1 ring-border">
-                    <div className="enter-clip relative aspect-[4/5] overflow-hidden rounded-[20px] bg-sand/50">
+                  <div className="relative rounded-[2px] bg-cream p-2.5 shadow-lift ring-1 ring-border">
+                    <div className="enter-clip relative aspect-[4/5] overflow-hidden rounded-[2px] bg-sand/50">
                       <Parallax depth={isShoeCategory(lead?.category) ? 0 : 4} bleed={!isShoeCategory(lead?.category)} className="absolute inset-0">
                         {leadImage ? <Img
                           src={leadImage}

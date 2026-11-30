@@ -20,5 +20,8 @@ public class BrandReview {
     private String brandName;
     private String userId;
     private String comment;
+    /** How the reviewer chose to be shown, e.g. "Raman G."; never their email. */
+    private String authorName;
     private LocalDateTime createdAt;
+    private LocalDateTime updatedAt;
 }

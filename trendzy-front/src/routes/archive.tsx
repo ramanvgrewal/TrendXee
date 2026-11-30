@@ -21,7 +21,6 @@ function ArchivePage() {
   const { data: user, isLoading: isUserLoading } = useQuery(currentUserQuery);
   const isAuthenticated = !!user;
   const [authOpen, setAuthOpen] = useState(false);
-  const [openId, setOpenId] = useState<string | null>(null);
 
   const {
     data: items = [],
@@ -101,13 +100,9 @@ function ArchivePage() {
             </p>
             <TrendBoard
               trends={trends}
-              openId={openId}
-              onOpenChange={setOpenId}
+              from="archive"
               archivedContext
-              onUnarchived={(_id) => {
-                setOpenId(null);
-                queryClient.invalidateQueries({ queryKey: ["archivedTrends"] });
-              }}
+              onUnarchived={() => void queryClient.invalidateQueries({ queryKey: ["archivedTrends"] })}
             />
           </>
         )}
@@ -137,7 +132,7 @@ function Notice({
   steps?: boolean;
 }) {
   return (
-    <div className="fibre grid gap-12 rounded-[28px] bg-raised px-6 py-14 ring-1 ring-border sm:px-12 sm:py-16 lg:grid-cols-12 lg:px-16">
+    <div className="fibre grid gap-12 rounded-[2px] bg-raised px-6 py-14 ring-1 ring-border sm:px-12 sm:py-16 lg:grid-cols-12 lg:px-16">
       <div className={steps ? "lg:col-span-7" : "lg:col-span-9"}>
         <h2 className="max-w-xl font-display text-[clamp(2rem,4vw,3.2rem)] leading-[1.05] tracking-tight">{title}</h2>
         <p className="mt-4 max-w-lg text-[16px] leading-relaxed text-ink/70">{body}</p>
@@ -164,11 +159,11 @@ function ArchiveSkeleton() {
   return (
     <div className="grid gap-6 sm:grid-cols-2 lg:grid-cols-3" aria-busy="true" aria-label="Loading your archive">
       {Array.from({ length: 3 }, (_, i) => (
-        <div key={i} className="overflow-hidden rounded-[20px] bg-raised shadow-card">
+        <div key={i} className="overflow-hidden rounded-[2px] bg-raised shadow-card">
           <div className="skeleton aspect-[4/5]" />
           <div className="space-y-3 p-5">
-            <div className="h-3 w-24 skeleton rounded-full" />
-            <div className="h-6 w-4/5 skeleton rounded-full" />
+            <div className="h-3 w-24 skeleton rounded-none" />
+            <div className="h-6 w-4/5 skeleton rounded-none" />
           </div>
         </div>
       ))}

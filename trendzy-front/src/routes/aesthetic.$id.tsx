@@ -3,7 +3,7 @@ import { usePrefersReducedMotion as useReducedMotion } from "@/motion/hooks";
 import { useEffect, useRef, useState } from "react";
 import { createFileRoute, Link, notFound, redirect, useNavigate, useRouter, useRouterState } from "@tanstack/react-router";
 import { AnimatePresence, m, useScroll, useTransform } from "framer-motion";
-import { LaneCard } from "@/components/LaneCard";
+import { LaneBrands } from "@/components/edit/LaneBrands";
 import { TrendBoard } from "@/components/TrendBoard";
 import { trendImage } from "@/components/TrendCard";
 import { CtaArrow, ctaClass } from "@/components/Cta";
@@ -11,16 +11,18 @@ import { ease, spring } from "@/motion/tokens";
 import { Img } from "@/components/Img";
 import type { Aesthetic, Trend } from "@/lib/mock-data";
 import { aesthetics } from "@/lib/mock-data";
-import { fetchLanePage, fetchStyleCovers, LANE_PAGE_SIZE, LANE_STALE_TIME, type RotationMap } from "@/lib/lanes";
+import { fetchLanePage, LANE_PAGE_SIZE, LANE_STALE_TIME } from "@/lib/lanes";
+import { getLaneBrands, laneCount, laneNoun, namesTheLane, type LaneLabels } from "@/lib/edit";
 import { laneLabel, isShoeCategory, productImageFit } from "@/lib/format";
 import { audienceLabel, normalizeAudienceFilter, type AudienceFilter } from "@/lib/audience";
 import { useAudience } from "@/components/AudienceFilter";
+import { inPlace, trendHref, useProductView } from "@/lib/product-view";
 import { LaneFilters } from "@/components/LaneFilters";
 import { LaneReading } from "@/components/LaneReading";
 import { normalizeLaneFilters, normalizeLanePage, lanePageItems, type LaneFilters as Filters, type StyleOption } from "@/lib/lane-filters";
 import { cachedStyles, hasCatalogFailure, markCatalogFailure, rememberStyles } from "@/lib/catalog-state";
 
-type LaneData = { aesthetic: Aesthetic; trends: Trend[]; failed: boolean; total?: number; styles: StyleOption[]; covers?: RotationMap };
+type LaneData = { aesthetic: Aesthetic; trends: Trend[]; failed: boolean; total?: number; styles: StyleOption[]; labels?: LaneLabels };
 
 export const Route = createFileRoute("/aesthetic/$id")({
   validateSearch: (search: Record<string, unknown>): Filters & { trend?: string; page?: number } => ({
@@ -34,14 +36,25 @@ export const Route = createFileRoute("/aesthetic/$id")({
     const aesthetic = aesthetics.find((a) => a.id === params.id);
     if (!aesthetic) throw notFound();
 
-    const directFeed = params.id === "sneakers";
-    const showProducts = directFeed || !!deps.collection;
+    // Sneakers have no styles to narrow down to, so an old style link lands on the label list.
+    const styleless = params.id === "sneakers";
+    const showProducts = !!deps.collection && !styleless;
     const linkedTrend = (location.search as Record<string, unknown>).trend;
     const destination = () => redirect({ to: "/aesthetic/$id", params, search: {
       audience: deps.audience === "ALL" ? undefined : deps.audience,
       trend: typeof linkedTrend === "string" ? linkedTrend : undefined,
     }, replace: true });
-    if (deps.style || (directFeed && deps.collection) || (!showProducts && deps.page > 1)) throw destination();
+    if (deps.style || (styleless && deps.collection) || (!showProducts && deps.page > 1)) throw destination();
+
+    // With no style picked, a lane is label first: every label with pieces here.
+    if (!showProducts) {
+      try {
+        return { aesthetic, trends: [], styles: cachedStyles(params.id), labels: await getLaneBrands(params.id), failed: false };
+      } catch (error) {
+        console.error(error);
+        return { aesthetic, trends: [], styles: cachedStyles(params.id), failed: true };
+      }
+    }
 
     let result;
     try {
@@ -49,11 +62,6 @@ export const Route = createFileRoute("/aesthetic/$id")({
     } catch (error) {
       console.error(error);
       return { aesthetic, trends: [], styles: cachedStyles(params.id), failed: true };
-    }
-
-    if (!showProducts) {
-      const covers = await fetchStyleCovers(params.id, result.styles, deps.audience);
-      return { aesthetic, trends: [], styles: result.styles, covers, failed: false };
     }
     const lastPage = Math.max(1, Math.ceil((result.total ?? 0) / LANE_PAGE_SIZE));
     if (result.total !== undefined && deps.page > lastPage) {
@@ -85,13 +93,13 @@ export const Route = createFileRoute("/aesthetic/$id")({
 
 function LanePage() {
   const audience = useAudience();
-  const { aesthetic, trends, failed, total, styles, covers } = Route.useLoaderData();
+  const { aesthetic, trends, failed, total, styles, labels } = Route.useLoaderData();
   const search = Route.useSearch();
   const router = useRouter();
   const navigate = useNavigate({ from: Route.fullPath });
   const filters = normalizeLaneFilters(search);
   const subcategory = filters.style || filters.collection;
-  const showProducts = aesthetic.id === "sneakers" || !!subcategory;
+  const showProducts = !!subcategory;
   const page = normalizeLanePage(search.page);
   const categoryName = laneLabel(aesthetic.name);
   const index = styles.findIndex((option) => option.id === subcategory);
@@ -129,11 +137,16 @@ function LanePage() {
         <LaneHero key={aesthetic.id + subcategory + audience} aesthetic={aesthetic} index={index} image={heroImage} firstDrop={firstDrop} name={name} />
       ) : (
         <header className="mx-auto w-full max-w-[1440px] px-5 pt-10 sm:px-8 lg:pt-14">
-          <Link to="/lanes" className="hit inline-flex items-center gap-2 eyebrow text-ink/70 hover:text-clay">
-            <span aria-hidden>←</span> All lanes
-          </Link>
-          <h1 className="h-page mt-3">{categoryName}</h1>
+          <h1 className="h-page">{categoryName}</h1>
           <p className="lede mt-4 max-w-xl">{aesthetic.description}</p>
+          {labels && labels.totalBrands > 0 && (
+            <p className="mt-3 max-w-xl text-[15px] leading-relaxed text-ink/65">
+              {laneCount(aesthetic.id, labels.totalProducts)} from {labels.totalBrands} independent Indian {labels.totalBrands === 1 ? "label" : "labels"}.
+              Open one to see its {laneNoun(aesthetic.id)}
+              {labels.brands.some((b) => b.subcategories.some((s) => !namesTheLane(aesthetic.id, s.name))) ? " by style" : ""};
+              every piece links to the label's own store.
+            </p>
+          )}
         </header>
       )}
       <LaneSwitcher activeId={aesthetic.id} />
@@ -141,24 +154,7 @@ function LanePage() {
         <LaneFeed key={aesthetic.id + (subcategory ?? "")} audience={audience} filters={filters} total={total} name={name} aesthetic={aesthetic} initialTrends={trends} page={page} failed={failed} />
       ) : (
         <>
-          <section className="mx-auto w-full max-w-[1440px] px-5 pt-9 sm:px-8 lg:pt-12" aria-labelledby="subcategory-heading">
-            <h2 id="subcategory-heading" className="font-display text-3xl tracking-tight sm:text-4xl">Choose a subcategory</h2>
-            {styles.length > 0 && <div className="mt-6 grid grid-cols-2 gap-3 sm:gap-6 lg:grid-cols-3">
-              {styles.map((option, index) => (
-                <LaneCard key={option.id} aesthetic={aesthetic} index={index} subcategory={option} products={covers?.[option.id]}
-                  eager={index < 4} compact className="max-sm:aspect-[3/4] sm:h-[min(65svh,490px)]" />
-              ))}
-            </div>}
-            {failed ? (
-              <p className="mt-5 text-ink/70" role="status">
-                Subcategories are temporarily unavailable.{" "}
-                <button type="button" className="underline" onClick={() => router.invalidate()}>Try again</button>
-              </p>
-            ) : styles.length === 0 && <p className="mt-5 text-ink/70">Subcategories will appear here as brands add products.</p>}
-          </section>
-          {search.trend && <TrendBoard trends={trends} openId={search.trend} onOpenChange={() => {
-            void navigate({ search: (previous) => ({ ...previous, trend: undefined }), replace: true, resetScroll: false, viewTransition: false });
-          }} />}
+          <LaneBrands key={aesthetic.id} laneId={aesthetic.id} labels={labels} failed={failed} />
           <LaneReading laneId={aesthetic.id} />
         </>
       )}
@@ -202,7 +198,7 @@ function LaneHero({ aesthetic, index, image, firstDrop, name }: { aesthetic: Aes
   return (
     <section ref={ref} className="relative isolate overflow-hidden">
       <div className="mx-auto w-full max-w-[1440px] px-5 pt-4 sm:px-8">
-        <div className="relative grid min-h-[min(64svh,620px)] overflow-hidden rounded-[28px] bg-sand/40 shadow-lift lg:min-h-[clamp(460px,62svh,580px)] lg:grid-cols-[minmax(0,1.25fr)_minmax(0,0.75fr)] lg:items-center lg:fibre lg:bg-cream lg:shadow-none lg:ring-1 lg:ring-border">
+        <div className="relative grid min-h-[min(64svh,620px)] overflow-hidden bg-sand/40 lg:min-h-[clamp(460px,62svh,580px)] lg:grid-cols-[minmax(0,1.25fr)_minmax(0,0.75fr)] lg:items-center lg:bg-cream">
           {/* Phones and tablets: full-bleed photo under a scrim */}
           <div className="absolute inset-0 lg:hidden">
             <m.div className="absolute inset-0" style={reduced || isShoeCategory(aesthetic.id) ? undefined : { y, scale }}>
@@ -236,8 +232,8 @@ function LaneHero({ aesthetic, index, image, firstDrop, name }: { aesthetic: Aes
             </p>
             <ul key={`${aesthetic.id}-tags`} className="enter-fade mt-5 flex flex-wrap gap-2" style={{ "--d": "300ms" } as React.CSSProperties}>
               {aesthetic.vibeTags.map((t) => (
-                <li key={t} className="rounded-full border border-on-scrim/25 px-3 py-1 text-[12px] font-semibold text-on-scrim/80 lg:border-ink/20 lg:text-ink/70">
-                  #{t}
+                <li key={t} className="border-b border-on-scrim/40 pb-0.5 text-[11px] font-semibold uppercase tracking-[0.14em] text-on-scrim/85 lg:border-ink/40 lg:text-ink/75">
+                  {t}
                 </li>
               ))}
             </ul>
@@ -246,8 +242,8 @@ function LaneHero({ aesthetic, index, image, firstDrop, name }: { aesthetic: Aes
             <HeroDrop key={`${aesthetic.id}-${firstDrop.id}-${image}`} trend={firstDrop} laneId={aesthetic.id} />
           ) : (
           <div className="relative mx-auto my-10 hidden aspect-[4/5] w-[78%] max-w-[360px] lg:block">
-            <div className="h-full rotate-[1.5deg] rounded-[24px] bg-paper p-2 shadow-print ring-1 ring-border">
-              <div className="relative h-full overflow-hidden rounded-[18px] bg-sand/50">
+            <div className="h-full bg-paper">
+              <div className="relative h-full overflow-hidden rounded-[2px] bg-sand/50">
                 {cover}
               </div>
             </div>
@@ -260,21 +256,19 @@ function LaneHero({ aesthetic, index, image, firstDrop, name }: { aesthetic: Aes
 }
 
 /** A simple portrait print of the first drop, matching the lane cover design. */
-function HeroDrop({ trend, laneId }: { trend: Trend; laneId: string }) {
+function HeroDrop({ trend }: { trend: Trend; laneId: string }) {
   const product = trend.products.underdog!;
   const photos = [...new Set([product.imageUrl, ...(product.imageUrls ?? [])].filter(Boolean))];
   const [photoIndex, setPhotoIndex] = useState(0);
+  const { openTrend } = useProductView();
   return (
-    <Link
-      to="/aesthetic/$id"
-      params={{ id: laneId }}
-      search={(previous) => ({ ...previous, trend: trend.id })}
-      resetScroll={false}
-      viewTransition={false}
+    <a
+      href={trendHref(trend)}
+      onClick={(event) => inPlace(event, () => openTrend(trend, "lane_cover"))}
       aria-label={`Open first drop: ${product.title || trend.name}`}
-      className="group/drop relative mx-auto my-10 hidden aspect-[4/5] w-[80%] max-w-[360px] rotate-[1.5deg] rounded-[24px] bg-paper p-2 shadow-print ring-1 ring-border outline-offset-4 transition-shadow hover:shadow-lift lg:block"
+      className="group/drop relative mx-auto my-10 hidden aspect-[4/5] w-[80%] max-w-[360px] bg-paper outline-offset-4 transition-shadow hover:shadow-lift lg:block"
     >
-      <div className="relative h-full w-full overflow-hidden rounded-[18px] bg-cream">
+      <div className="relative h-full w-full overflow-hidden rounded-[2px] bg-cream">
         {photoIndex < photos.length ? (
           <img
             src={photos[photoIndex]}
@@ -288,7 +282,7 @@ function HeroDrop({ trend, laneId }: { trend: Trend; laneId: string }) {
           <div className="grid h-full place-items-center p-3 font-display text-xl italic text-ink/50">{product.brandName || "Indie label"}</div>
         )}
       </div>
-    </Link>
+    </a>
   );
 }
 
@@ -324,7 +318,7 @@ function LaneSwitcher({ activeId }: { activeId: string }) {
     <div ref={anchorRef} aria-hidden />
     <nav aria-label="Lanes" className="sticky top-16 z-30 mt-6 border-y border-border bg-paper/95 backdrop-blur-md">
       <div ref={railRef} className="no-scrollbar mx-auto flex w-full max-w-[1440px] gap-1 overflow-x-auto px-5 py-2.5 sm:px-8">
-        {aesthetics.map((a, i) => {
+        {aesthetics.map((a) => {
           const active = a.id === activeId;
           return (
             <Link
@@ -335,14 +329,11 @@ function LaneSwitcher({ activeId }: { activeId: string }) {
               viewTransition={false}
               resetScroll={false}
               aria-current={active ? "page" : undefined}
-              className={`relative inline-flex h-11 shrink-0 items-center gap-2 rounded-full px-4 text-[13px] font-semibold transition-colors ${
+              className={`relative inline-flex h-11 shrink-0 items-center gap-2 rounded-none px-4 text-[13px] font-semibold transition-colors ${
                 active ? "text-paper" : "text-ink/70 hover:text-ink"
               }`}
             >
-              {active && <m.span layoutId="lane-pill" className="absolute inset-0 rounded-full bg-ink" transition={spring.layout} />}
-              <span className={`relative font-mono text-[10px] ${active ? "text-paper/70" : "text-clay-ink"}`}>
-                {String(i + 1).padStart(2, "0")}
-              </span>
+              {active && <m.span layoutId="lane-pill" className="absolute inset-0 rounded-none bg-ink" transition={spring.layout} />}
               <span className="relative">{laneLabel(a.name)}</span>
             </Link>
           );
@@ -375,7 +366,6 @@ function LaneFeed({
   const navigate = useNavigate({ from: Route.fullPath });
   const router = useRouter();
   const pending = useRouterState({ select: (state) => state.status === "pending" });
-  const { trend: openId } = Route.useSearch();
   const [trends, setTrends] = useState(initialTrends);
   const feedRef = useRef<HTMLElement>(null);
   const pageKey = `${aesthetic.id}:${audience}:${filters.style || filters.collection || ""}:${page}`;
@@ -392,28 +382,6 @@ function LaneFeed({
       heading.focus({ preventScroll: true });
     }
   }, [pageKey, initialTrends]);
-
-  // Opening a story pushes ?trend=… so Back closes it. Closing it ourselves
-  // steps back through that entry instead of stacking another one.
-  const pushedRef = useRef(false);
-  useEffect(() => {
-    if (!openId) pushedRef.current = false;
-  }, [openId]);
-
-  const setOpen = (id: string | null) => {
-    if (!id && pushedRef.current) {
-      pushedRef.current = false;
-      router.history.back();
-      return;
-    }
-    if (id) pushedRef.current = true;
-    navigate({
-      search: (prev) => ({ ...prev, trend: id ?? undefined }),
-      resetScroll: false,
-      viewTransition: false,
-      replace: !id,
-    });
-  };
 
   const resetFilters = () => navigate({
     search: (previous) => ({ ...previous, audience: undefined, page: undefined, trend: undefined }),
@@ -434,17 +402,13 @@ function LaneFeed({
     ) : trends.length === 0 ? (
       <EmptyState
         title={audience !== "ALL" ? "No drops for this fit yet." : "Nothing pinned in " + name + " yet."}
-        body={aesthetic.id === "sneakers" ? "Explore more independent Indian brands in the other lanes." : "Try a different fit or browse another subcategory."}
+        body="Try a different fit or browse another subcategory."
         action={
           <div className="flex flex-wrap justify-center gap-3">
             {audience !== "ALL" && <button type="button" onClick={resetFilters} className={ctaClass("primary")}>Show all fits</button>}
-            {aesthetic.id === "sneakers" ? (
-              <Link to="/lanes" className={ctaClass(audience === "ALL" ? "primary" : "outline")}>Browse all lanes <CtaArrow /></Link>
-            ) : (
-              <Link to="/aesthetic/$id" params={{ id: aesthetic.id }} search={{}} className={ctaClass(audience === "ALL" ? "primary" : "outline")}>
-                Browse subcategories <CtaArrow />
-              </Link>
-            )}
+            <Link to="/aesthetic/$id" params={{ id: aesthetic.id }} search={{}} className={ctaClass(audience === "ALL" ? "primary" : "outline")}>
+              Browse subcategories <CtaArrow />
+            </Link>
           </div>
         }
       />
@@ -480,17 +444,7 @@ function LaneFeed({
       </div>
 
       {emptyContent}
-      {(!emptyContent || openId) && <TrendBoard
-        trends={trends}
-        openId={openId}
-        onOpenChange={setOpen}
-        onTrendChanged={(t) => setTrends((prev) => prev.map((x) => (x.id === t.id ? { ...x, ...t } : x)))}
-        onTrendDeleted={(id) => {
-          setTrends((prev) => prev.filter((x) => x.id !== id));
-          // Recount pages and clamp the URL if the last product on a page was removed.
-          void router.invalidate({ filter: (match) => match.routeId === Route.id });
-        }}
-      />}
+      {!emptyContent && <TrendBoard trends={trends} from="lane" />}
 
       {!failed && (total ?? 0) > LANE_PAGE_SIZE && (
         <LanePagination page={page} total={Math.ceil(total! / LANE_PAGE_SIZE)} pending={pending} />
@@ -503,7 +457,7 @@ function LaneFeed({
 function LanePagination({ page, total, pending }: { page: number; total: number; pending: boolean }) {
   const search = Route.useSearch();
   const { id } = Route.useParams();
-  const control = "inline-flex h-11 items-center justify-center gap-2 rounded-full px-4 text-xs font-semibold transition-colors hover:bg-ink/[0.06]";
+  const control = "inline-flex h-11 items-center justify-center gap-2 rounded-none px-4 text-xs font-semibold transition-colors hover:bg-ink/[0.06]";
   const link = (next: number, label: string, children: React.ReactNode, className: string, rel?: string) => {
     const disabled = pending || next < 1 || next > total || next === page;
     return disabled ? <span aria-label={label} aria-current={next === page ? "page" : undefined} className={`${className} ${next === page ? "" : "opacity-35"}`}>{children}</span>
@@ -519,7 +473,7 @@ function LanePagination({ page, total, pending }: { page: number; total: number;
       <div className="mt-2 flex flex-wrap justify-center gap-1">
         {lanePageItems(page, total).map((item, index) => item === "gap" ? (
           <span key={`gap-${index}`} aria-hidden className="grid h-11 w-5 place-items-center text-ink/45">…</span>
-        ) : <span key={item}>{link(item, `Page ${item}`, item, `grid size-11 place-items-center rounded-full text-sm font-semibold transition-colors ${item === page ? "bg-ink text-paper" : "text-ink/65 hover:bg-ink/[0.06] hover:text-ink"}`)}</span>)}
+        ) : <span key={item}>{link(item, `Page ${item}`, item, `grid size-11 place-items-center rounded-none text-sm font-semibold transition-colors ${item === page ? "bg-ink text-paper" : "text-ink/65 hover:bg-ink/[0.06] hover:text-ink"}`)}</span>)}
       </div>
     </nav>
   );
@@ -560,16 +514,16 @@ function LanePending() {
   return (
     <div className="pb-24" aria-busy="true" aria-label="Loading lane">
       <div className="mx-auto w-full max-w-[1440px] px-5 pt-4 sm:px-8">
-        <div className="h-[min(64svh,620px)] skeleton rounded-[28px]" />
+        <div className="h-[min(64svh,620px)] skeleton rounded-[2px]" />
       </div>
       <div className="mx-auto mt-24 grid w-full max-w-[1440px] grid-cols-2 gap-x-3 gap-y-5 px-5 sm:gap-6 sm:px-8 lg:grid-cols-3 xl:grid-cols-4">
         {Array.from({ length: 6 }, (_, i) => (
-          <div key={i} className="overflow-hidden rounded-[20px] bg-raised shadow-card">
+          <div key={i} className="overflow-hidden rounded-[2px] bg-raised shadow-card">
             <div className="skeleton aspect-[4/5]" />
             <div className="space-y-3 p-5">
-              <div className="h-3 w-24 skeleton rounded-full" />
-              <div className="h-6 w-4/5 skeleton rounded-full" />
-              <div className="h-3 w-full skeleton rounded-full" />
+              <div className="h-3 w-24 skeleton rounded-none" />
+              <div className="h-6 w-4/5 skeleton rounded-none" />
+              <div className="h-3 w-full skeleton rounded-none" />
             </div>
           </div>
         ))}

@@ -14,7 +14,7 @@ export function AudienceFilter() {
 
   return (
     <div data-audience-filter className="inline-flex max-w-full flex-col items-start gap-2">
-      <div role="group" aria-label="Shop by fit" aria-describedby="audience-help" aria-busy={pending} className="flex max-w-full items-center gap-1 rounded-full border border-border bg-paper/50 p-1">
+      <div role="group" aria-label="Shop by fit" aria-describedby="audience-help" aria-busy={pending} className="flex max-w-full items-center gap-1 rounded-none border border-border bg-paper/50 p-1">
         {AUDIENCE_OPTIONS.map((option) => (
           <button
             key={option.value}
@@ -30,7 +30,7 @@ export function AudienceFilter() {
                 viewTransition: false,
               });
             }}
-            className={`inline-flex h-10 min-w-[4.25rem] items-center justify-center rounded-full px-4 text-[13px] font-semibold transition-colors focus-visible:outline-offset-2 disabled:cursor-wait ${
+            className={`inline-flex h-10 min-w-[4.25rem] items-center justify-center rounded-none px-4 text-[13px] font-semibold transition-colors focus-visible:outline-offset-2 disabled:cursor-wait ${
               audience === option.value ? "bg-ink text-paper shadow-sm" : "text-ink/70 hover:bg-ink/[0.06] hover:text-ink"
             }`}
           >

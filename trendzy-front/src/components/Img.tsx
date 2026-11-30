@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from "react";
-import { thumbnailSource } from "@/lib/image-url";
+import { cdnSizedSource, thumbnailSource } from "@/lib/image-url";
 
 /**
  * Product photography for the board.
@@ -22,6 +22,7 @@ function ProductImage({
   priority = false,
   fallbackLabel,
   draggable,
+  width,
 }: {
   src?: string | null;
   alt?: string;
@@ -30,11 +31,13 @@ function ProductImage({
   priority?: boolean;
   fallbackLabel?: string;
   draggable?: boolean;
+  /** Widest the image is ever shown, in CSS pixels; small thumbnails ask for a smaller file. */
+  width?: number;
 }) {
   const ref = useRef<HTMLImageElement>(null);
   const [status, setStatus] = useState<"ssr" | "loading" | "loaded" | "error">("ssr");
   const [useOriginal, setUseOriginal] = useState(false);
-  const displaySource = useOriginal ? src : thumbnailSource(src, priority ? 1440 : 960);
+  const displaySource = useOriginal ? src : (width ? cdnSizedSource(src, width) : null) ?? thumbnailSource(src, width ?? (priority ? 1440 : 960));
 
   useEffect(() => {
     const img = ref.current;

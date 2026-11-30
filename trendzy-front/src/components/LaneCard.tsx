@@ -86,9 +86,9 @@ function LaneCardSlideshow({
         viewTransition={!subcategory}
         data-cursor="explore"
         data-cursor-label="Enter"
-        className="block h-full rounded-[20px] outline-offset-4"
+        className="block h-full rounded-[2px] outline-offset-4"
       >
-        <PointerScope className="relative h-full overflow-hidden rounded-[20px] bg-cream shadow-print transition-shadow duration-[350ms] group-hover/lane:shadow-lift group-active/lane:shadow-press">
+        <PointerScope className="relative h-full overflow-hidden rounded-[2px] bg-cream">
           {/* Photo */}
           <div className="absolute inset-0" style={subcategory ? undefined : { viewTransitionName: `lane-${aesthetic.id}` }}>
             <Parallax depth={isShoeCategory(aesthetic.id) ? 0 : 5} bleed={!isShoeCategory(aesthetic.id)} className="absolute inset-0">

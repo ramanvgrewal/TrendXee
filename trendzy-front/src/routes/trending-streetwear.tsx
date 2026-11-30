@@ -79,7 +79,7 @@ function StreetwearPage() {
         </div>
       </section>
 
-      <section aria-labelledby="streetwear-signals-title" className="mt-20 grid gap-8 rounded-[28px] border border-border bg-raised/60 p-6 sm:p-10 lg:grid-cols-2 lg:gap-16">
+      <section aria-labelledby="streetwear-signals-title" className="mt-20 grid gap-8 rounded-[2px] border border-border bg-raised/60 p-6 sm:p-10 lg:grid-cols-2 lg:gap-16">
         <div>
           <p className="eyebrow text-clay-ink">Look closer</p>
           <h2 id="streetwear-signals-title" className="mt-3 font-display text-4xl leading-tight tracking-tight">
@@ -105,7 +105,7 @@ function StreetwearPage() {
         <div className="mt-7 grid gap-5 md:grid-cols-2">
           {guides.map((guide) => (
             <Link key={guide.slug} to="/journal/$slug" params={{ slug: guide.slug }} search={{ audience: undefined }}
-              className="group rounded-[20px] border border-border p-6 transition-colors hover:bg-raised sm:p-8">
+              className="group rounded-[2px] border border-border p-6 transition-colors hover:bg-raised sm:p-8">
               <h3 className="font-display text-2xl leading-snug group-hover:text-clay-ink">
                 {guide.title} <span aria-hidden>↗</span>
               </h3>

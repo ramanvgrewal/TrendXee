@@ -21,7 +21,7 @@ function JournalPage() {
       </header>
 
       <section aria-label="Latest story" className="py-8 sm:py-12">
-        <Link to="/journal/$slug" params={{ slug: featured.slug }} className="group grid gap-7 rounded-[24px] outline-offset-8 md:grid-cols-2 lg:gap-16">
+        <Link to="/journal/$slug" params={{ slug: featured.slug }} className="group grid gap-7 rounded-[2px] outline-offset-8 md:grid-cols-2 lg:gap-16">
           <JournalCover article={featured} large />
           <div className="flex flex-col justify-center py-2 md:py-8">
             <p className="eyebrow text-clay-ink">01 / {featured.category}</p>
@@ -37,7 +37,7 @@ function JournalPage() {
         <h2 id="more-notes" className="mb-7 font-display text-3xl tracking-tight">For your next fit</h2>
         <div className="grid gap-10 sm:grid-cols-2">
           {rest.map((article) => (
-            <Link key={article.slug} to="/journal/$slug" params={{ slug: article.slug }} className="group min-w-0 rounded-[22px] outline-offset-8">
+            <Link key={article.slug} to="/journal/$slug" params={{ slug: article.slug }} className="group min-w-0 rounded-[2px] outline-offset-8">
               <div className="h-72 sm:h-80"><JournalCover article={article} /></div>
               <p className="eyebrow mt-6 text-clay-ink">{article.category}</p>
               <h3 className="mt-3 max-w-lg font-display text-3xl leading-tight tracking-tight transition-colors group-hover:text-clay">{article.title}</h3>
@@ -47,7 +47,7 @@ function JournalPage() {
           ))}
         </div>
       </section>
-      <div className="mt-14 flex flex-wrap items-center justify-between gap-5 rounded-[22px] border border-border bg-raised p-6 sm:p-8">
+      <div className="mt-14 flex flex-wrap items-center justify-between gap-5 rounded-[2px] border border-border bg-raised p-6 sm:p-8">
         <p className="font-display text-2xl">Less reading. More finding your fit?</p>
         <Link to="/lanes" className="inline-flex min-h-11 items-center gap-3 font-bold text-clay-ink">Explore the lanes <span aria-hidden>→</span></Link>
       </div>

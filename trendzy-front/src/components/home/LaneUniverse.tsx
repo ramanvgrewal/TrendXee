@@ -70,12 +70,12 @@ export function LaneUniverse({ rotationMap }: { rotationMap: RotationMap }) {
             <div className="flex gap-2" aria-label="Lane navigation">
               <button type="button" aria-label="Previous lane" aria-controls="lane-universe-rail"
                 disabled={!bounds.previous} onClick={() => move(-1)}
-                className="hit flex items-center justify-center rounded-full border border-ink/20 text-ink transition-colors hover:bg-ink/5 disabled:cursor-default disabled:opacity-30">
+                className="hit flex items-center justify-center rounded-none border border-ink/20 text-ink transition-colors hover:bg-ink/5 disabled:cursor-default disabled:opacity-30">
                 <ArrowLeft size={18} aria-hidden />
               </button>
               <button type="button" aria-label="Next lane" aria-controls="lane-universe-rail"
                 disabled={!bounds.next} onClick={() => move(1)}
-                className="hit flex items-center justify-center rounded-full border border-ink/20 text-ink transition-colors hover:bg-ink/5 disabled:cursor-default disabled:opacity-30">
+                className="hit flex items-center justify-center rounded-none border border-ink/20 text-ink transition-colors hover:bg-ink/5 disabled:cursor-default disabled:opacity-30">
                 <ArrowRight size={18} aria-hidden />
               </button>
             </div>

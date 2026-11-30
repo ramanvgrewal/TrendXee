@@ -3,7 +3,7 @@ import type { JournalArticle } from "@/content/journal";
 /** Decorative garment studies, rather than retailer imagery with changing stock. */
 export function JournalCover({ article, large = false }: { article: JournalArticle; large?: boolean }) {
   return (
-    <div aria-hidden="true" className={`relative isolate flex h-full min-h-64 flex-col justify-between overflow-hidden rounded-[22px] bg-[#e5dbc7] p-6 text-[#302218] sm:p-8 ${large ? "lg:min-h-[440px]" : ""}`}>
+    <div aria-hidden="true" className={`relative isolate flex h-full min-h-64 flex-col justify-between overflow-hidden rounded-[2px] bg-[#e5dbc7] p-6 text-[#302218] sm:p-8 ${large ? "lg:min-h-[440px]" : ""}`}>
       <div className="relative z-10 flex items-center justify-between font-mono text-[10px] font-bold uppercase tracking-[0.16em]">
         <span>TrendXee / Journal</span><span>Field study</span>
       </div>

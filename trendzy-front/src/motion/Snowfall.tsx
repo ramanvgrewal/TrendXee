@@ -39,53 +39,6 @@ export function useSnow() {
 
 /* ── Flakes ───────────────────────────────────────────────────────────────── */
 
-type Flake = {
-  x: number;
-  y: number;
-  /** 0 (far, small, slow) … 1 (near, large, fast). */
-  depth: number;
-  r: number;
-  speed: number;
-  swayPhase: number;
-  swayRate: number;
-  alpha: number;
-  /** Near flakes are drawn as six-armed crystals that turn slowly. */
-  crystal: boolean;
-  angle: number;
-  spin: number;
-  /** Pointer push, decays back to zero. */
-  vx: number;
-  vy: number;
-};
-
-const MAX_DPR = 2;
-const POINTER_RADIUS = 110;
-
-function flakeCount(width: number, height: number) {
-  // About one flake per 11,000 px², capped so large screens stay light.
-  return Math.round(Math.min(140, Math.max(30, (width * height) / 11000)));
-}
-
-function makeFlake(width: number, height: number, anywhere: boolean): Flake {
-  const depth = Math.random() ** 1.6; // most flakes are far away
-  const crystal = depth > 0.8 && Math.random() < 0.4;
-  return {
-    x: Math.random() * width,
-    y: anywhere ? Math.random() * height : -20 - Math.random() * 60,
-    depth,
-    r: crystal ? 3.5 + depth * 3 : 0.8 + depth * 2.6,
-    speed: 18 + depth * 62 + Math.random() * 10,
-    swayPhase: Math.random() * Math.PI * 2,
-    swayRate: 0.4 + Math.random() * 0.9,
-    alpha: crystal ? 0.7 : 0.35 + depth * 0.55,
-    crystal,
-    angle: Math.random() * Math.PI,
-    spin: (Math.random() - 0.5) * 0.8,
-    vx: 0,
-    vy: 0,
-  };
-}
-
 /** Soft round flake, rendered once per theme and stamped with drawImage. */
 function makeDotSprite(color: string) {
   const size = 64;
@@ -134,20 +87,67 @@ function makeCrystalSprite(color: string, glow: string) {
 }
 
 /**
- * Site-wide winter snowfall.
+ * Winter snowfall inside the header bar only (the way LeetCode does it):
+ * small flakes drift across the bar, some settle on its bottom edge and melt.
+ * The canvas sits behind the header's links and never catches clicks.
  *
- * One fixed canvas over the page (below dialogs, above content, never
- * catches clicks). Flakes fall at three loose depths with parallax, sway on
- * a gusting wind, drift with page scroll and part around the mouse.
- *
- * Cost: a single requestAnimationFrame loop drawing pre-rendered sprites; it
- * stops while the tab is hidden and is not mounted at all for reduced-motion
- * visitors, out of season, or when switched off.
+ * Cost: one requestAnimationFrame loop over a thin canvas, stopped while the
+ * tab is hidden; not mounted at all for reduced-motion visitors, out of
+ * season, or when switched off.
  */
 export function Snowfall() {
   const { available, on } = useSnow();
   if (!available || !on) return null;
   return <SnowCanvas />;
+}
+
+type Flake = {
+  x: number;
+  y: number;
+  depth: number;
+  r: number;
+  speed: number;
+  swayPhase: number;
+  swayRate: number;
+  alpha: number;
+  base: number;
+  crystal: boolean;
+  angle: number;
+  spin: number;
+  vx: number;
+  vy: number;
+  /** Seconds left resting on the bottom edge before it melts (0 = falling). */
+  rest: number;
+  restTotal: number;
+  settles: boolean;
+};
+
+const MAX_DPR = 2;
+const POINTER_RADIUS = 70;
+
+function makeFlake(width: number, height: number, anywhere: boolean): Flake {
+  const depth = Math.random() ** 1.4;
+  const crystal = depth > 0.82 && Math.random() < 0.45;
+  const base = crystal ? 0.75 : 0.4 + depth * 0.5;
+  return {
+    x: Math.random() * width,
+    y: anywhere ? Math.random() * height : -6 - Math.random() * 24,
+    depth,
+    r: crystal ? 2.6 + depth * 2 : 0.7 + depth * 1.7,
+    speed: 7 + depth * 22 + Math.random() * 4,
+    swayPhase: Math.random() * Math.PI * 2,
+    swayRate: 0.5 + Math.random() * 1.1,
+    alpha: base,
+    base,
+    crystal,
+    angle: Math.random() * Math.PI,
+    spin: (Math.random() - 0.5) * 0.9,
+    vx: 0,
+    vy: 0,
+    rest: 0,
+    restTotal: 0,
+    settles: Math.random() < 0.5,
+  };
 }
 
 function SnowCanvas() {
@@ -157,89 +157,93 @@ function SnowCanvas() {
 
   useEffect(() => {
     const canvas = canvasRef.current;
+    const host = canvas?.parentElement;
     const ctx = canvas?.getContext("2d");
-    if (!canvas || !ctx) return;
+    if (!canvas || !host || !ctx) return;
 
     const dark = theme === "dark";
-    // Day board is cream paper, so white would vanish: use a cool winter blue there.
-    const color = dark ? "255,255,255" : "122,150,186";
+    // The light header is paper, so white would vanish: use a cool winter blue there.
+    const color = dark ? "255,255,255" : "110,140,182";
     const glow = dark ? "rgba(200,225,255,0.7)" : "rgba(90,120,160,0.35)";
     const dot = makeDotSprite(color);
     const crystal = makeCrystalSprite(color, glow);
 
     let width = 0;
     let height = 0;
+    let left = 0;
+    let top = 0;
     let flakes: Flake[] = [];
 
     const resize = () => {
+      const rect = host.getBoundingClientRect();
+      left = rect.left;
+      top = rect.top;
       const dpr = Math.min(window.devicePixelRatio || 1, MAX_DPR);
-      width = window.innerWidth;
-      height = window.innerHeight;
+      width = rect.width;
+      height = rect.height;
       canvas.width = Math.round(width * dpr);
       canvas.height = Math.round(height * dpr);
       ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-      const target = flakeCount(width, height);
-      flakes = flakes.filter((f) => f.x <= width + 20).slice(0, target);
+      // About one flake per 24px of header width: ~60 on a laptop, ~16 on a phone.
+      const target = Math.round(Math.min(70, Math.max(16, width / 24)));
+      flakes = flakes.filter((f) => f.x <= width + 10).slice(0, target);
       while (flakes.length < target) flakes.push(makeFlake(width, height, true));
     };
     resize();
-
-    let lastScroll = window.scrollY;
-    let scrollShift = 0;
-    const onScroll = () => {
-      const y = window.scrollY;
-      scrollShift += y - lastScroll;
-      lastScroll = y;
-    };
+    const observer = new ResizeObserver(resize);
+    observer.observe(host);
 
     let raf = 0;
     let last = performance.now();
     let time = 0;
 
     const frame = (now: number) => {
-      // Clamp so a long pause (tab switch, debugger) never teleports flakes.
       const dt = Math.min((now - last) / 1000, 0.05);
       last = now;
       time += dt;
-
-      // Slow gusting wind from two layered waves.
-      const wind = Math.sin(time * 0.13) * 18 + Math.sin(time * 0.37 + 1.3) * 9;
-      const shift = scrollShift;
-      scrollShift = 0;
-
+      const wind = Math.sin(time * 0.17) * 10 + Math.sin(time * 0.41 + 1.3) * 5;
       const pointerOn = pointerEnabled && present.get() === 1;
-      const mx = px.get();
-      const my = py.get();
+      const mx = px.get() - left;
+      const my = py.get() - top;
 
       ctx.clearRect(0, 0, width, height);
-
       for (const f of flakes) {
-        const sway = Math.sin(time * f.swayRate + f.swayPhase) * (8 + f.depth * 14);
-        f.x += (wind * (0.4 + f.depth) + sway * 0.6 + f.vx) * dt;
-        f.y += (f.speed + f.vy) * dt - shift * (0.15 + f.depth * 0.45);
-        f.angle += f.spin * dt;
+        if (f.rest > 0) {
+          // Settled on the edge: melt away, then fall again from the top.
+          f.rest -= dt;
+          f.alpha = f.base * Math.max(0, f.rest / f.restTotal);
+          if (f.rest <= 0) Object.assign(f, makeFlake(width, height, false));
+        } else {
+          const sway = Math.sin(time * f.swayRate + f.swayPhase) * (4 + f.depth * 8);
+          f.x += (wind * (0.3 + f.depth) + sway * 0.5 + f.vx) * dt;
+          f.y += (f.speed + f.vy) * dt;
+          f.angle += f.spin * dt;
 
-        if (pointerOn) {
-          const dx = f.x - mx;
-          const dy = f.y - my;
-          const d2 = dx * dx + dy * dy;
-          if (d2 < POINTER_RADIUS * POINTER_RADIUS && d2 > 0.01) {
-            const d = Math.sqrt(d2);
-            const push = (1 - d / POINTER_RADIUS) * 260 * (0.4 + f.depth);
-            f.vx += (dx / d) * push * dt;
-            f.vy += (dy / d) * push * dt;
+          if (pointerOn && my > -POINTER_RADIUS && my < height + POINTER_RADIUS) {
+            const dx = f.x - mx;
+            const dy = f.y - my;
+            const d2 = dx * dx + dy * dy;
+            if (d2 < POINTER_RADIUS * POINTER_RADIUS && d2 > 0.01) {
+              const d = Math.sqrt(d2);
+              const push = (1 - d / POINTER_RADIUS) * 160 * (0.4 + f.depth);
+              f.vx += (dx / d) * push * dt;
+              f.vy += (dy / d) * push * dt * 0.5;
+            }
           }
-        }
-        const damping = Math.exp(-2.5 * dt);
-        f.vx *= damping;
-        f.vy *= damping;
+          const damping = Math.exp(-2.5 * dt);
+          f.vx *= damping;
+          f.vy *= damping;
 
-        // Flakes that fall out re-enter at the top; flakes carried off the top
-        // by scrolling re-enter at the bottom. The sides wrap around.
-        if (f.y > height + 20) Object.assign(f, makeFlake(width, height, false));
-        else if (f.y < -100) Object.assign(f, makeFlake(width, height, false), { y: height + Math.random() * 15 });
-        if (f.x > width + 20) f.x -= width + 40;
-        else if (f.x < -20) f.x += width + 40;
+          const floor = height - f.r * 0.7;
+          if (f.y >= floor && f.settles) {
+            f.y = floor;
+            f.restTotal = f.rest = 1.6 + Math.random() * 2.8;
+          } else if (f.y > height + 8) {
+            Object.assign(f, makeFlake(width, height, false));
+          }
+          if (f.x > width + 10) f.x -= width + 20;
+          else if (f.x < -10) f.x += width + 20;
+        }
 
         const size = f.r * 2;
         ctx.globalAlpha = f.alpha;
@@ -260,7 +264,6 @@ function SnowCanvas() {
     const start = () => {
       if (raf || document.hidden) return;
       last = performance.now();
-      lastScroll = window.scrollY;
       raf = requestAnimationFrame(frame);
     };
     const stop = () => {
@@ -268,27 +271,17 @@ function SnowCanvas() {
       raf = 0;
     };
     const onVisibility = () => (document.hidden ? stop() : start());
-
-    window.addEventListener("resize", resize, { passive: true });
-    window.addEventListener("scroll", onScroll, { passive: true });
     document.addEventListener("visibilitychange", onVisibility);
     start();
 
     return () => {
       stop();
-      window.removeEventListener("resize", resize);
-      window.removeEventListener("scroll", onScroll);
+      observer.disconnect();
       document.removeEventListener("visibilitychange", onVisibility);
     };
   }, [theme, pointerEnabled, px, py, present]);
 
-  return (
-    <canvas
-      ref={canvasRef}
-      aria-hidden
-      className="snowfall pointer-events-none fixed inset-0 z-[45] h-full w-full"
-    />
-  );
+  return <canvas ref={canvasRef} aria-hidden className="snowfall pointer-events-none absolute inset-0 z-0 h-full w-full" />;
 }
 
 /** Header control: lets visitors switch the snow off (and back on). */
@@ -302,7 +295,7 @@ export function SnowToggle({ className = "" }: { className?: string }) {
       aria-label={on ? "Turn off snowfall" : "Turn on snowfall"}
       title={on ? "Stop the snow" : "Let it snow"}
       onClick={toggle}
-      className={`grid size-11 place-items-center rounded-full transition-colors hover:bg-ink/[0.06] hover:text-ink ${
+      className={`grid size-11 place-items-center transition-colors hover:bg-ink/[0.06] hover:text-ink ${
         on ? "text-ink/70" : "text-ink/35"
       } ${className}`}
     >

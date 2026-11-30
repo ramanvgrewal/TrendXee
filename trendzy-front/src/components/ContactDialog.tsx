@@ -7,7 +7,7 @@ export function ContactDialog({ open, onOpenChange, user }: {
   open: boolean; onOpenChange: (open: boolean) => void; user?: CurrentUser | null;
 }) {
   return <Dialog open={open} onOpenChange={onOpenChange}>
-    <DialogContent className="max-h-[90svh] max-w-md overflow-y-auto rounded-[20px] border-0 bg-raised p-7 text-ink shadow-lift">
+    <DialogContent className="max-h-[90svh] max-w-md overflow-y-auto rounded-[2px] border-0 bg-raised p-7 text-ink shadow-lift">
       <DialogHeader className="space-y-2 text-left">
         <DialogTitle className="font-display text-3xl font-normal tracking-tight">Write to <em className="text-clay">us</em></DialogTitle>
         <DialogDescription className="text-sm text-ink/70">A question, feedback, or a label to recommend? Drop us a line.</DialogDescription>
