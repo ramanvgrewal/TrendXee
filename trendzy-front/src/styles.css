@@ -6,22 +6,23 @@
 
 /*
  * TrendXee design system — "Desert Clay" bohemian scrapbook.
- * Palette: ink brown, clay terracotta, sand, olive, paper/cream.
- * Headings: Lora. Body: Nunito Sans. Loaded via <link> in __root.tsx.
+ * Palette: ink black, bone paper, one signal orange (named clay for compatibility).
+ * Headings: Bodoni Moda. Body: Inter Tight. Loaded via <link> in __root.tsx.
  */
 
 @theme inline {
-  --radius-sm: calc(var(--radius) - 4px);
-  --radius-md: calc(var(--radius) - 2px);
-  --radius-lg: var(--radius);
-  --radius-xl: calc(var(--radius) + 4px);
-  --radius-2xl: calc(var(--radius) + 8px);
-  --radius-3xl: calc(var(--radius) + 12px);
-  --radius-4xl: calc(var(--radius) + 16px);
+  /* The Indian Edit: square, printed corners everywhere. */
+  --radius-sm: 1px;
+  --radius-md: 2px;
+  --radius-lg: 2px;
+  --radius-xl: 2px;
+  --radius-2xl: 2px;
+  --radius-3xl: 2px;
+  --radius-4xl: 2px;
 
-  --font-display: "Lora", Georgia, serif;
-  --font-body: "Nunito Sans", system-ui, sans-serif;
-  --font-sans: "Nunito Sans", system-ui, sans-serif;
+  --font-display: "Eczar", "Rozha One", Georgia, serif;
+  --font-body: "Mukta", "Noto Sans Devanagari", system-ui, sans-serif;
+  --font-sans: "Mukta", "Noto Sans Devanagari", system-ui, sans-serif;
   --font-mono: "JetBrains Mono", ui-monospace, monospace;
 
   --color-background: var(--background);
@@ -78,17 +79,11 @@
   --color-success: var(--success);
   --color-warning: var(--warning);
 
-  /* Layered, warm shadows — never one heavy blur. */
-  --shadow-card: 0 0 0 1px hsl(var(--shadow-color) / 0.06), 0 1px 2px hsl(var(--shadow-color) / 0.06),
-    0 10px 24px -14px hsl(var(--shadow-color) / 0.22), inset 0 1px 0 var(--highlight);
-  --shadow-print: 0 0 0 1px hsl(var(--shadow-color) / 0.05), 0 1px 2px hsl(var(--shadow-color) / 0.08),
-    0 6px 12px -4px hsl(var(--shadow-color) / 0.12), 0 22px 40px -18px hsl(var(--shadow-color) / 0.3),
-    inset 0 1px 0 var(--highlight);
-  --shadow-lift: 0 0 0 1px hsl(var(--shadow-color) / 0.05), 0 2px 4px hsl(var(--shadow-color) / 0.07),
-    0 14px 28px -10px hsl(var(--shadow-color) / 0.2), 0 40px 70px -28px hsl(var(--shadow-color) / 0.36),
-    inset 0 1px 0 var(--highlight);
-  --shadow-press: 0 0 0 1px hsl(var(--shadow-color) / 0.07), 0 1px 2px hsl(var(--shadow-color) / 0.1),
-    inset 0 1px 0 var(--highlight);
+  /* Flat, printed edges: hairlines, with one soft drop only for lifted layers. */
+  --shadow-card: 0 0 0 1px color-mix(in oklab, var(--ink) 7%, transparent);
+  --shadow-print: 0 0 0 1px color-mix(in oklab, var(--ink) 8%, transparent);
+  --shadow-lift: 0 0 0 1px color-mix(in oklab, var(--ink) 12%, transparent), 0 24px 48px -32px rgb(0 0 0 / 0.35);
+  --shadow-press: 0 0 0 1px color-mix(in oklab, var(--ink) 14%, transparent);
 
   --ease-drift: cubic-bezier(0.32, 0.72, 0, 1);
   --animate-rise: rise 0.7s var(--ease-drift) both;
@@ -106,14 +101,14 @@
 }
 
 :root {
-  --radius: 0.75rem;
+  --radius: 0.25rem;
 
-  --ink: oklch(0.256 0.026 47);
-  --clay: oklch(0.617 0.121 47);
-  --sand: oklch(0.833 0.043 84);
-  --olive: oklch(0.529 0.053 116);
-  --paper: oklch(0.943 0.021 82);
-  --cream: oklch(0.925 0.026 88);
+  --ink: oklch(0.17 0.004 85);
+  --clay: oklch(0.68 0.2 38);
+  --sand: oklch(0.955 0.008 85);
+  --olive: oklch(0.45 0.02 100);
+  --paper: oklch(0.955 0.008 85);
+  --cream: oklch(0.915 0.012 85);
 
   --background: var(--paper);
   --foreground: var(--ink);
@@ -126,13 +121,13 @@
   --secondary: var(--cream);
   --secondary-foreground: var(--ink);
   --muted: var(--cream);
-  --muted-foreground: oklch(0.256 0.026 47 / 0.62);
+  --muted-foreground: oklch(0.17 0.004 85 / 0.62);
   --accent: var(--clay);
   --accent-foreground: var(--paper);
   --destructive: oklch(0.514 0.176 27);
   --destructive-foreground: var(--paper);
-  --border: oklch(0.256 0.026 47 / 0.12);
-  --input: oklch(0.256 0.026 47 / 0.18);
+  --border: oklch(0.17 0.004 85 / 0.12);
+  --input: oklch(0.17 0.004 85 / 0.18);
   --ring: var(--clay);
 
   /* Image overlays stay dark in both themes so photo captions keep contrast. */
@@ -153,11 +148,11 @@
   --vignette: oklch(0.3 0.03 50 / 0.075);
 
   /* Day board: warm paper; raised = cards/menus; deep = recessed editorial bands. */
-  --raised: oklch(0.966 0.014 84);
-  --deep: oklch(0.905 0.03 80);
-  --clay-soft: oklch(0.88 0.05 55);
-  --clay-ink: oklch(0.5 0.115 45);
-  --stamp-clay: oklch(0.51 0.125 44);
+  --raised: oklch(0.975 0.005 85);
+  --deep: oklch(0.905 0.012 85);
+  --clay-soft: oklch(0.9 0.06 45);
+  --clay-ink: oklch(0.52 0.19 35);
+  --stamp-clay: oklch(0.54 0.2 35);
   --stamp-olive: oklch(0.47 0.055 116);
   --success: oklch(0.52 0.08 140);
   --warning: oklch(0.66 0.12 75);
@@ -174,7 +169,7 @@
   --sidebar-primary-foreground: var(--sand);
   --sidebar-accent: var(--clay);
   --sidebar-accent-foreground: var(--paper);
-  --sidebar-border: oklch(0.256 0.026 47 / 0.12);
+  --sidebar-border: oklch(0.17 0.004 85 / 0.12);
   --sidebar-ring: var(--clay);
 
   color-scheme: light;
@@ -186,29 +181,29 @@
  * (bg-paper/text-ink, bg-ink/text-sand) keeps its contrast.
  */
 .dark {
-  --ink: oklch(0.928 0.022 85);
-  --clay: oklch(0.702 0.114 47);
-  --sand: oklch(0.268 0.024 50);
+  --ink: oklch(0.94 0.008 85);
+  --clay: oklch(0.72 0.19 40);
+  --sand: oklch(0.15 0.003 85);
   --olive: oklch(0.648 0.055 116);
-  --paper: oklch(0.196 0.019 47);
-  --cream: oklch(0.252 0.022 50);
+  --paper: oklch(0.15 0.003 85);
+  --cream: oklch(0.22 0.004 85);
 
-  --muted-foreground: oklch(0.928 0.022 85 / 0.62);
+  --muted-foreground: oklch(0.94 0.008 85 / 0.62);
   --shadow-color: 25deg 40% 2%;
   --highlight: oklch(0.95 0.03 80 / 0.05);
   --paper-fibre: var(--fibre-dark);
   --vignette: oklch(0.11 0.012 45 / 0.42);
   /* Night board: lamplit espresso. Raised surfaces get lighter, not just darker shadows. */
-  --raised: oklch(0.232 0.021 50);
-  --deep: oklch(0.163 0.016 45);
+  --raised: oklch(0.19 0.004 85);
+  --deep: oklch(0.12 0.003 85);
   --clay-soft: oklch(0.32 0.05 47);
-  --clay-ink: oklch(0.74 0.11 50);
+  --clay-ink: oklch(0.76 0.16 42);
   --stamp-clay: oklch(0.7 0.115 47);
   --stamp-olive: oklch(0.66 0.055 116);
   --success: oklch(0.7 0.09 140);
   --warning: oklch(0.78 0.11 75);
-  --border: oklch(0.928 0.022 85 / 0.12);
-  --input: oklch(0.928 0.022 85 / 0.22);
+  --border: oklch(0.94 0.008 85 / 0.12);
+  --input: oklch(0.94 0.008 85 / 0.22);
   --destructive: oklch(0.62 0.17 27);
   --destructive-foreground: var(--paper);
 
@@ -218,7 +213,7 @@
   --sidebar-primary-foreground: var(--paper);
   --sidebar-accent: var(--cream);
   --sidebar-accent-foreground: var(--ink);
-  --sidebar-border: oklch(0.928 0.022 85 / 0.14);
+  --sidebar-border: oklch(0.94 0.008 85 / 0.14);
   --sidebar-ring: var(--clay);
 
   color-scheme: dark;
@@ -240,6 +235,8 @@
     text-rendering: optimizeLegibility;
     /* Only real weights: never a faux-bold Lora or Nunito. */
     font-synthesis-weight: none;
+    /* Eczar and Mukta have no italics: emphasis stays upright, never a fake slant. */
+    font-synthesis-style: none;
   }
 
   h1,
@@ -699,11 +696,10 @@ html {
 /* Small uppercase label above headings. Readable size and contrast. */
 @utility eyebrow {
   font-family: var(--font-body);
-  font-size: 11.5px;
-  line-height: 1.3;
-  font-weight: 700;
-  letter-spacing: 0.18em;
-  text-transform: uppercase;
+  font-size: 14px;
+  line-height: 1.35;
+  font-weight: 600;
+  letter-spacing: 0;
 }
 
 /* Display scale. Three steps only, so headings contrast instead of competing:
@@ -844,3 +840,244 @@ html.theme-vt::view-transition-new(root) {
     inset: -12px -8px;
   }
 }
+
+/* Landing rail: two copies of the list scroll by exactly one copy for a seamless loop. */
+@keyframes tx-marquee {
+  from { transform: translateX(0); }
+  to { transform: translateX(-50%); }
+}
+
+/*
+ * Landing cover: the season's photos as a black-and-white contact sheet of half-frame film
+ * (portrait frames, sprocket holes, edge numbers), and a loupe that shows them in colour.
+ * HeroBackdrop places the loupe and its lens with transforms only, so the sheet never repaints.
+ */
+.tx-cover-bg {
+  --fh: clamp(132px, 21svh, 214px);
+  --fw: calc(var(--fh) * 0.75);
+  --gap: 6px;
+  --lr: clamp(50px, 8.6vw, 124px);
+  --film: color-mix(in oklab, var(--night) 84%, #fff);
+}
+.tx-sheet {
+  position: absolute;
+  left: -12%;
+  top: -14%;
+  width: 132%;
+  display: flex;
+  flex-direction: column;
+  gap: 18px;
+  transform: rotate(-4deg);
+}
+.tx-strip {
+  background: var(--film);
+  transform: translateX(calc(var(--shift) * var(--fw) * -0.37));
+}
+.tx-holes {
+  height: 16px;
+  background-image: linear-gradient(90deg, var(--night) 0 10px, transparent 10px);
+  background-size: 22px 7px;
+  background-repeat: repeat-x;
+  background-position: 6px 50%;
+}
+.tx-frames, .tx-edge { display: flex; gap: var(--gap); padding: 0 var(--gap); }
+.tx-frame { flex: none; width: var(--fw); height: var(--fh); overflow: hidden; background: color-mix(in oklab, var(--night) 70%, #fff); }
+.tx-edge { height: 16px; margin-top: -2px; }
+.tx-edge > span {
+  flex: none;
+  width: var(--fw);
+  padding-left: 3px;
+  font-size: 10px;
+  font-weight: 600;
+  line-height: 16px;
+  letter-spacing: 0.06em;
+  color: color-mix(in oklab, var(--signal) 72%, transparent);
+}
+.tx-sheet-mono { filter: grayscale(1) contrast(1.06) brightness(0.7); animation: tx-sheet-in 1.8s cubic-bezier(0.2, 0.7, 0.2, 1) both; }
+.tx-loupe {
+  position: absolute;
+  left: 0;
+  top: 0;
+  width: calc(var(--lr) * 2);
+  height: calc(var(--lr) * 2);
+  border-radius: 50%;
+  overflow: hidden;
+  box-shadow: 0 0 0 2px var(--signal), 0 0 0 7px rgb(var(--night-rgb) / 0.4), 0 26px 60px rgb(0 0 0 / 0.5);
+  will-change: transform;
+  animation: tx-loupe-in 0.9s cubic-bezier(0.2, 0.75, 0.2, 1) 1s both;
+}
+.tx-loupe::after { content: ""; position: absolute; inset: 0; border-radius: 50%; box-shadow: inset 0 0 26px rgb(0 0 0 / 0.45); pointer-events: none; }
+.tx-loupe-glass {
+  position: absolute;
+  left: 0;
+  top: 0;
+  width: var(--hw, 0px);
+  height: var(--hh, 0px);
+  transform-origin: 0 0;
+  will-change: transform;
+}
+.tx-cover-bg:not([data-ready]) .tx-loupe { visibility: hidden; }
+.tx-cover-bg[data-bare] .tx-loupe { display: none; }
+@keyframes tx-sheet-in { from { opacity: 0; scale: 1.05; } }
+@keyframes tx-loupe-in { from { opacity: 0; scale: 0.55; } }
+@media (prefers-reduced-motion: reduce) {
+  .tx-sheet-mono, .tx-loupe { animation: none; }
+}
+
+/*
+ * The product view (ProductView): slides up on phones and in from the right on wider screens.
+ * Radix keeps it mounted until the closing animation ends.
+ */
+.tx-pv-scrim[data-state="open"] { animation: tx-pv-fade-in 0.28s ease both; }
+.tx-pv-scrim[data-state="closed"] { animation: tx-pv-fade-out 0.24s ease both; }
+.tx-pv-sheet[data-state="open"] { animation: tx-pv-up 0.36s cubic-bezier(0.2, 0.8, 0.2, 1) both; }
+.tx-pv-sheet[data-state="closed"] { animation: tx-pv-down 0.24s cubic-bezier(0.4, 0, 1, 1) both; }
+@media (min-width: 1024px) {
+  .tx-pv-sheet[data-state="open"] { animation-name: tx-pv-from-right; }
+  .tx-pv-sheet[data-state="closed"] { animation-name: tx-pv-to-right; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .tx-pv-sheet[data-state="open"] { animation-name: tx-pv-fade-in; }
+  .tx-pv-sheet[data-state="closed"] { animation-name: tx-pv-fade-out; }
+}
+@keyframes tx-pv-fade-in { from { opacity: 0; } }
+@keyframes tx-pv-fade-out { to { opacity: 0; } }
+@keyframes tx-pv-up { from { transform: translateY(100%); } }
+@keyframes tx-pv-down { to { transform: translateY(100%); } }
+@keyframes tx-pv-from-right { from { transform: translateX(100%); } }
+@keyframes tx-pv-to-right { to { transform: translateX(100%); } }
+
+/* The product's photos as a strip of film beside the chosen one, numbered like the cover's contact sheet. */
+.tx-filmstrip {
+  --hole: color-mix(in oklab, var(--night) 62%, #fff);
+  flex: none;
+  flex-direction: column;
+  align-items: center;
+  gap: 28px;
+  width: 104px;
+  height: 100%;
+  overflow-y: auto;
+  scrollbar-width: none;
+  padding: 18px 0 32px;
+  background-color: var(--night);
+  background-image: linear-gradient(var(--hole) 0 8px, transparent 8px), linear-gradient(var(--hole) 0 8px, transparent 8px);
+  background-size: 8px 20px;
+  background-position: 7px 10px, calc(100% - 7px) 10px;
+  background-repeat: repeat-y;
+  background-attachment: local;
+}
+.tx-filmstrip::-webkit-scrollbar { display: none; }
+.tx-filmstrip-frame {
+  position: relative;
+  flex: none;
+  width: 60px;
+  aspect-ratio: 3 / 4;
+  background: color-mix(in oklab, var(--night) 72%, #fff);
+  outline: 2px solid transparent;
+  outline-offset: 3px;
+  transition: outline-color 0.15s ease;
+}
+.tx-filmstrip-frame:hover { outline-color: color-mix(in oklab, var(--signal) 45%, transparent); }
+.tx-filmstrip-frame[aria-pressed="true"] { outline-color: var(--signal); }
+.tx-filmstrip-frame > span {
+  position: absolute;
+  left: 0;
+  top: 100%;
+  margin-top: 6px;
+  font-size: 10px;
+  font-weight: 600;
+  line-height: 1;
+  letter-spacing: 0.06em;
+  color: color-mix(in oklab, var(--signal) 78%, transparent);
+}
+
+/*
+ * "The Indian Edit" palettes. Each sets the page colours (paper, ink, accent)
+ * plus the "night" bands (cover, heat index) and the signal highlight.
+ * Light values are scoped with :not(.dark) so the dark theme keeps its own.
+ */
+:root {
+  --night: #0e0e0e;
+  --night-rgb: 14 14 14;
+  --night-ink: #f4f1ec;
+  --night-muted: #c9c3ba;
+  --night-faint: #8a847b;
+  --night-line: #3a3631;
+  --signal: #ff5a2a;
+  --signal-soft: #ff7a52;
+  --on-signal: #0e0e0e;
+}
+
+html[data-palette]:not(.dark) {
+  --muted-foreground: color-mix(in oklab, var(--ink) 62%, transparent);
+  --border: color-mix(in oklab, var(--ink) 12%, transparent);
+  --input: color-mix(in oklab, var(--ink) 18%, transparent);
+  --sidebar-border: color-mix(in oklab, var(--ink) 12%, transparent);
+}
+
+/* Mocha & Cherry — chocolate ink, warm cream, cherry red. */
+html[data-palette="cherry"] {
+  --night: #2b1a14; --night-rgb: 43 26 20; --night-ink: #f6efe7; --night-muted: #dccbbd; --night-faint: #a88f7f; --night-line: #4d362c;
+  --signal: #d7263d; --signal-soft: #ff8a98; --on-signal: #fff7f0;
+}
+html[data-palette="cherry"]:not(.dark) {
+  --ink: #2b1a14; --paper: #f6efe7; --sand: #f6efe7; --cream: #ecdfd1; --raised: #fbf7f2; --deep: #e7d8c8;
+  --clay: #c8102e; --clay-ink: #a30d26; --stamp-clay: #a30d26; --clay-soft: #f3c9cf; --olive: #6b5a3e;
+}
+html.dark[data-palette="cherry"] {
+  --ink: #f6efe7; --paper: #1b110d; --sand: #1b110d; --cream: #2a1c16; --raised: #23160f; --deep: #130b08;
+  --clay: #ff4d63; --clay-ink: #ff8a98; --stamp-clay: #ff4d63; --night: #120a07; --night-rgb: 18 10 7;
+}
+
+/* Butter & Cobalt — navy ink, butter cream, cobalt accent, butter-yellow signal. */
+html[data-palette="butter"] {
+  --night: #0f1a3d; --night-rgb: 15 26 61; --night-ink: #faf4de; --night-muted: #cdd3ea; --night-faint: #8d97c0; --night-line: #27346a;
+  --signal: #f7d154; --signal-soft: #fbe08c; --on-signal: #0f1a3d;
+}
+html[data-palette="butter"]:not(.dark) {
+  --ink: #0f1a3d; --paper: #faf4de; --sand: #faf4de; --cream: #f1e6be; --raised: #fffbea; --deep: #eadcab;
+  --clay: #2340e0; --clay-ink: #1d35c0; --stamp-clay: #1d35c0; --clay-soft: #cfd8ff; --olive: #5d6b2e;
+}
+html.dark[data-palette="butter"] {
+  --ink: #faf4de; --paper: #0b1230; --sand: #0b1230; --cream: #16204a; --raised: #111a3e; --deep: #070c22;
+  --clay: #f7d154; --clay-ink: #fbe08c; --stamp-clay: #f7d154; --night: #070c22; --night-rgb: 7 12 34;
+}
+
+/* Wine & Blush — burgundy ink, blush paper, wine bands, blush-pink signal. */
+html[data-palette="wine"] {
+  --night: #3a0a16; --night-rgb: 58 10 22; --night-ink: #f7eeeb; --night-muted: #e6c8cd; --night-faint: #b88d95; --night-line: #5c2232;
+  --signal: #f2a7b5; --signal-soft: #f8c6cf; --on-signal: #3a0a16;
+}
+html[data-palette="wine"]:not(.dark) {
+  --ink: #2a0e15; --paper: #f7eeeb; --sand: #f7eeeb; --cream: #efdcd6; --raised: #fcf6f4; --deep: #e9d2cb;
+  --clay: #8e1b33; --clay-ink: #7a1229; --stamp-clay: #7a1229; --clay-soft: #f4cfd6; --olive: #6b4b3e;
+}
+html.dark[data-palette="wine"] {
+  --ink: #f7eeeb; --paper: #1c0910; --sand: #1c0910; --cream: #2e1119; --raised: #250d14; --deep: #140509;
+  --clay: #f2a7b5; --clay-ink: #f8c6cf; --stamp-clay: #f2a7b5; --night: #2a0710; --night-rgb: 42 7 16;
+}
+
+/* Olive & Lime — deep olive ink, oat paper, lime signal (loud, Gen Z). */
+html[data-palette="lime"] {
+  --night: #1b2215; --night-rgb: 27 34 21; --night-ink: #f1f0e6; --night-muted: #d2d6c2; --night-faint: #959c80; --night-line: #34402a;
+  --signal: #d4f15a; --signal-soft: #e4f79a; --on-signal: #1b2215;
+}
+html[data-palette="lime"]:not(.dark) {
+  --ink: #1b2215; --paper: #f1f0e6; --sand: #f1f0e6; --cream: #e4e3d2; --raised: #f8f7f0; --deep: #dcdbc6;
+  --clay: #4e6a1f; --clay-ink: #3f5718; --stamp-clay: #3f5718; --clay-soft: #e3f3a8; --olive: #4e6a1f;
+}
+html.dark[data-palette="lime"] {
+  --ink: #f1f0e6; --paper: #11160d; --sand: #11160d; --cream: #1e2617; --raised: #182012; --deep: #0b0f08;
+  --clay: #d4f15a; --clay-ink: #e4f79a; --stamp-clay: #d4f15a; --night: #0b0f08; --night-rgb: 11 15 8;
+}
+
+/* No darkened page edges in the editorial design. */
+html:root, html.dark { --vignette: transparent; }
+
+/* Landing entrance: one orchestrated moment. Words rise in reading order, the contact sheet settles in, the loupe lands. */
+.tx-rise { animation: tx-rise 0.95s cubic-bezier(0.2, 0.75, 0.2, 1) both; animation-delay: calc(var(--i, 0) * 70ms + 120ms); }
+.tx-fade { animation: tx-fade 0.9s ease-out both; animation-delay: calc(var(--i, 0) * 70ms + 200ms); }
+
+@keyframes tx-rise { from { transform: translateY(105%); } to { transform: translateY(0); } }
+@keyframes tx-fade { from { opacity: 0; transform: translateY(10px); } to { opacity: 1; transform: none; } }
+

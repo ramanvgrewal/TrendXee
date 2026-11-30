@@ -36,14 +36,14 @@ export function Cta({
 }
 
 const base =
-  "group/cta relative inline-flex select-none items-center justify-center gap-2.5 whitespace-nowrap rounded-full font-semibold tracking-[0.005em] transition-[background-color,color,box-shadow,opacity] duration-200 ease-out disabled:pointer-events-none disabled:opacity-45 disabled:shadow-none [&_svg]:shrink-0";
+  "group/cta relative inline-flex select-none items-center justify-center gap-2.5 whitespace-nowrap rounded-none font-semibold transition-[background-color,color,box-shadow,opacity] duration-200 ease-out disabled:pointer-events-none disabled:opacity-45 disabled:shadow-none [&_svg]:shrink-0";
 
 /**
  * A lacquered surface for the solid buttons: a soft top highlight that wakes
  * on hover and dulls on press, so the button reads as a physical object.
  */
 const sheen =
-  "isolate before:pointer-events-none before:absolute before:inset-0 before:-z-10 before:rounded-full before:bg-[linear-gradient(to_bottom,rgb(255_255_255/0.16),transparent_58%)] before:opacity-50 before:transition-opacity before:duration-300 hover:before:opacity-100 active:before:opacity-20";
+  "isolate before:pointer-events-none before:absolute before:inset-0 before:-z-10 before:bg-[linear-gradient(to_bottom,rgb(255_255_255/0.1),transparent_58%)] before:opacity-0 before:transition-opacity before:duration-300 hover:before:opacity-100 active:before:opacity-20";
 
 const variants = {
   /** The main action. Ink on paper, warms to clay on hover, compresses on press. */
@@ -52,7 +52,7 @@ const variants = {
   accent: `bg-clay text-paper shadow-print hover:bg-ink hover:shadow-lift active:shadow-press ${sheen}`,
   /** Quiet secondary action. Ring, not border, so states never shift layout. */
   outline:
-    "bg-raised/60 text-ink shadow-[inset_0_0_0_1px_color-mix(in_oklab,var(--ink)_18%,transparent)] hover:bg-raised hover:shadow-[inset_0_0_0_1px_color-mix(in_oklab,var(--ink)_45%,transparent),var(--shadow-card)] active:shadow-press",
+    "bg-transparent text-ink shadow-[inset_0_0_0_1px_var(--ink)] hover:bg-raised hover:shadow-[inset_0_0_0_1px_color-mix(in_oklab,var(--ink)_45%,transparent),var(--shadow-card)] active:shadow-press",
   ghost: "text-ink hover:bg-ink/[0.05] hover:text-clay",
   onScrim: "bg-on-scrim text-scrim shadow-print hover:bg-clay hover:text-on-scrim",
 } as const;
@@ -60,7 +60,7 @@ const variants = {
 /** Consistent heights: 36 / 44 / 52px. */
 const sizes = {
   sm: "h-9 px-4 text-[13px]",
-  md: "h-11 px-6 text-sm",
+  md: "h-11 px-6 text-[14px]",
   lg: "h-13 px-7 text-[15px]",
 } as const;
 

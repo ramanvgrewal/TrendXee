@@ -13,7 +13,7 @@ import { isSearchable, MAX_QUERY_LENGTH, normalizeSearchQuery, searchQuery, styl
 const IDEAS = ["baggy jeans", "waffle tee", "black oversized tee", "cargo pants", "hoodie"];
 const PREVIEW_SIZE = 6;
 const row = "flex min-h-11 items-center justify-between gap-4 rounded-xl px-3 py-2 transition-colors hover:bg-ink/[0.05] focus-visible:bg-ink/[0.05]";
-const chip = "inline-flex min-h-11 items-center rounded-full border border-border px-4 text-sm font-semibold text-ink/80 transition-colors hover:border-ink/40 hover:text-ink";
+const chip = "inline-flex min-h-11 items-center rounded-none border border-border px-4 text-sm font-semibold text-ink/80 transition-colors hover:border-ink/40 hover:text-ink";
 
 export function styleName(style: SearchStyle) {
   if (style.label) return style.label;
@@ -24,7 +24,7 @@ export function styleName(style: SearchStyle) {
 export function SearchButton({ onClick }: { onClick: () => void }) {
   return (
     <button type="button" aria-label="Search" title="Search" aria-haspopup="dialog" onClick={onClick}
-      className="group/search inline-flex h-11 min-w-11 items-center justify-center gap-2 rounded-full text-ink transition-colors hover:bg-clay/10 active:bg-clay/20 xl:h-10 xl:border xl:border-ink/15 xl:bg-raised/60 xl:pl-3 xl:pr-4 xl:hover:border-clay/60">
+      className="group/search inline-flex h-11 min-w-11 items-center justify-center gap-2 rounded-none text-ink transition-colors hover:bg-clay/10 active:bg-clay/20 xl:h-10 xl:border xl:border-ink/15 xl:bg-raised/60 xl:pl-3 xl:pr-4 xl:hover:border-clay/60">
       <SearchIcon />
       <span className="hidden text-[13px] font-semibold xl:inline">Search</span>
     </button>
@@ -34,7 +34,7 @@ export function SearchButton({ onClick }: { onClick: () => void }) {
 export function SearchDialog({ open, onOpenChange }: { open: boolean; onOpenChange: (open: boolean) => void }) {
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="inset-0 flex h-dvh max-h-none w-full max-w-none translate-x-0 translate-y-0 flex-col gap-0 overflow-hidden border-0 bg-paper p-0 pt-[env(safe-area-inset-top)] text-ink motion-reduce:animate-none sm:inset-auto sm:left-1/2 sm:top-[10dvh] sm:h-auto sm:max-h-[80dvh] sm:w-[640px] sm:max-w-[calc(100%-2rem)] sm:-translate-x-1/2 sm:rounded-[24px] sm:border sm:pt-0 [&>button:last-child]:top-[calc(0.5rem+env(safe-area-inset-top))] sm:[&>button:last-child]:top-2">
+      <DialogContent className="inset-0 flex h-dvh max-h-none w-full max-w-none translate-x-0 translate-y-0 flex-col gap-0 overflow-hidden border-0 bg-paper p-0 pt-[env(safe-area-inset-top)] text-ink motion-reduce:animate-none sm:inset-auto sm:left-1/2 sm:top-[10dvh] sm:h-auto sm:max-h-[80dvh] sm:w-[640px] sm:max-w-[calc(100%-2rem)] sm:-translate-x-1/2 sm:rounded-[2px] sm:border sm:pt-0 [&>button:last-child]:top-[calc(0.5rem+env(safe-area-inset-top))] sm:[&>button:last-child]:top-2">
         <DialogTitle className="sr-only">Search TrendXee</DialogTitle>
         <DialogDescription className="sr-only">Find brands, styles and products. Results appear as you type.</DialogDescription>
         <SearchPanel onClose={() => onOpenChange(false)} />

@@ -15,11 +15,14 @@ import appCss from "../styles.css?url";
 import { SiteHeader } from "@/components/SiteHeader";
 import { SiteFooter } from "@/components/SiteFooter";
 import { MotionProvider } from "@/motion/MotionProvider";
+import { SmoothScroll } from "@/motion/SmoothScroll";
 import { ctaClass } from "@/components/Cta";
 import { normalizeAudienceFilter, type AudienceFilter } from "@/lib/audience";
 import { Breadcrumbs } from "@/components/Breadcrumbs";
 import { pageSeo, notFoundSeo, siteSchema, jsonLd } from "@/lib/seo";
 import { GOOGLE_ANALYTICS_ID, googleAnalyticsBootstrap } from "@/lib/google-analytics";
+import { ProductViewHost } from "@/components/product/ProductView";
+import { validateProductSearch, type ProductSearch } from "@/lib/product-view";
 
 function NotFoundComponent() {
   return (
@@ -76,9 +79,10 @@ function ErrorComponent({ error, reset }: { error: unknown; reset: () => void })
 }
 
 export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()({
-  validateSearch: (search: Record<string, unknown>): { audience?: AudienceFilter } => {
+  // ?trend= and ?piece=&by= open the product view over any page (see ProductViewHost).
+  validateSearch: (search: Record<string, unknown>): { audience?: AudienceFilter } & ProductSearch => {
     const audience = normalizeAudienceFilter(search.audience);
-    return audience === "ALL" ? {} : { audience };
+    return { ...(audience === "ALL" ? {} : { audience }), ...validateProductSearch(search) };
   },
   search: { middlewares: [retainSearchParams(["audience"])] },
   head: ({ matches }) => ({
@@ -97,7 +101,7 @@ export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()(
       { rel: "preconnect", href: "https://fonts.gstatic.com", crossOrigin: "anonymous" },
       {
         rel: "stylesheet",
-        href: "https://fonts.googleapis.com/css2?family=Lora:ital,wght@0,400;0,500;0,600;1,400;1,500&family=Nunito+Sans:wght@400;600;700;800&display=swap",
+        href: "https://fonts.googleapis.com/css2?family=Eczar:wght@400..800&family=Mukta:wght@300;400;500;600;700;800&display=swap",
       },
       { rel: "icon", type: "image/x-icon", sizes: "16x16 32x32 48x48", href: "/favicon.ico?v=3" },
       { rel: "icon", type: "image/png", sizes: "32x32", href: "/favicon-32.png?v=3" },
@@ -122,7 +126,7 @@ function RootShell({ children }: { children: ReactNode }) {
         {/* Set the saved theme before first paint so the board never flashes. */}
         <script
           dangerouslySetInnerHTML={{
-            __html: `(function(){try{var t=localStorage.getItem('trendxee-theme');if(!t){t=window.matchMedia('(prefers-color-scheme: dark)').matches?'dark':'light';}if(t==='dark'){document.documentElement.classList.add('dark');}}catch(e){}})();`,
+            __html: `(function(){try{var t=localStorage.getItem('trendxee-theme');if(!t){t=window.matchMedia('(prefers-color-scheme: dark)').matches?'dark':'light';}if(t==='dark'){document.documentElement.classList.add('dark');}document.documentElement.setAttribute('data-palette','ink');}catch(e){}})();`,
           }}
         />
         <script
@@ -166,6 +170,7 @@ function RootComponent() {
     <QueryClientProvider client={queryClient}>
       {/* Mounted once at the root so the cursor and pointer state persist across routes. */}
       <MotionProvider>
+        <SmoothScroll />
         <div className="flex min-h-screen flex-col">
           <SiteHeader />
           <main id="main-content" className="flex-1">
@@ -175,6 +180,8 @@ function RootComponent() {
           <SiteFooter />
         </div>
         <Toaster />
+        {/* Every product on the site opens here, over the page it was found on. */}
+        <ProductViewHost />
         {/* Soft edge light over the whole board (static, pointer-transparent). */}
         <div aria-hidden className="page-vignette" />
       </MotionProvider>

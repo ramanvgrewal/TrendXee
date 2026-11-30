@@ -14,11 +14,11 @@ import {
 import { Sheet, SheetContent, SheetTitle, SheetTrigger } from "@/components/ui/sheet";
 import { ThemeIcon, ThemeToggle, useTheme } from "@/components/ThemeToggle";
 import { SearchButton, SearchDialog } from "@/components/SearchDialog";
-import { SnowToggle } from "@/motion/Snowfall";
+import { Snowfall, SnowToggle } from "@/motion/Snowfall";
 import { AuthModal } from "@/components/AuthModal";
 import { ContactDialog } from "@/components/ContactDialog";
 import { InstagramLink } from "@/components/InstagramLink";
-import { Cta, ctaClass } from "@/components/Cta";
+import { ctaClass } from "@/components/Cta";
 import { Magnetic } from "@/motion/Magnetic";
 import { ease, spring } from "@/motion/tokens";
 import { businessApiFetch } from "@/lib/api";
@@ -68,50 +68,47 @@ export function SiteHeader() {
     <>
     <header
       style={{ viewTransitionName: "site-header" }}
-      className={`sticky top-0 z-40 transition-[background-color,box-shadow,border-color] duration-300 ${
-        scrolled
-          ? "border-b border-border/70 bg-paper/75 shadow-[0_1px_0_var(--highlight),0_10px_30px_-20px_hsl(var(--shadow-color)/0.45)] backdrop-blur-xl backdrop-saturate-150"
-          : "border-b border-transparent bg-transparent"
+      className={`sticky top-0 z-40 border-b bg-paper/92 backdrop-blur-xl backdrop-saturate-150 transition-[border-color,box-shadow] duration-300 ${
+        scrolled ? "border-ink/15 shadow-[0_10px_30px_-24px_hsl(var(--shadow-color)/0.5)]" : "border-ink/10"
       }`}
     >
-      <div className="mx-auto flex h-16 w-full max-w-[1440px] items-center justify-between gap-3 px-5 sm:gap-6 sm:px-8">
-        <Link to="/" className="group flex items-center gap-2.5" aria-label="TrendXee home">
-          <img src="/brand/trendxee-mark.svg" alt="" width={32} height={32} className="size-8 shrink-0" />
-          <span className="font-display text-xl tracking-tight max-[359px]:hidden">
-            Trend<em className="italic text-clay">Xee</em>
-          </span>
-        </Link>
-
-        {/* Desktop */}
-        <nav aria-label="Main" className="hidden items-center gap-1 lg:flex">
-          <LanesMenu active={active === "lanes"} />
-          <NavLink to="/" hash="engine" label="Engine" />
-          <NavLink to="/about" label="About" active={active === "about"} />
-          <NavLink to="/journal" label="Journal" active={active === "journal"} />
-          <NavLink to="/archive" label="Archive" active={active === "archive"} />
-          <NavLink to="/contact" label="Feedback" active={pathname === "/contact"} />
-        </nav>
-
-        <div className="hidden items-center gap-2 lg:flex">
-          <SearchButton onClick={() => setSearchOpen(true)} />
-          <SnowToggle />
-          <ThemeToggle />
-          {user ? (
-            <ProfileMenu user={user} onContact={() => setContactOpen(true)} onLogout={handleLogout} />
-          ) : (
-            <Cta magnetic>
-              <button type="button" onClick={() => setAuthOpen(true)} className={ctaClass("primary", "sm")}>
-                Sign in
-              </button>
-            </Cta>
-          )}
+      <Snowfall />
+      <div className="relative z-[1] mx-auto grid h-16 w-full max-w-[1440px] grid-cols-[1fr_auto_1fr] items-center gap-3 px-5 sm:px-8">
+        {/* Left: sections on desktop, search on phones */}
+        <div className="flex min-w-0 items-center">
+          <nav aria-label="Main" className="hidden items-center gap-1 lg:flex">
+            <NavLink to="/" hash="edit" label="Winter edit" />
+            <NavLink to="/brands" label="Brands" />
+            <LanesMenu active={active === "lanes"} />
+            <NavLink to="/journal" label="Journal" active={active === "journal"} />
+          </nav>
+          <div className="lg:hidden">
+            <SearchButton onClick={() => setSearchOpen(true)} />
+          </div>
         </div>
 
-        {/* Mobile */}
-        <div className="flex items-center lg:hidden">
-          <SearchButton onClick={() => setSearchOpen(true)} />
+        {/* Centre: the masthead */}
+        <Link to="/" aria-label="TrendXee home" className="justify-self-center whitespace-nowrap font-display text-[clamp(1.55rem,2.4vw,2rem)] font-bold leading-none tracking-[-0.03em]">
+          Trend<span className="text-[var(--signal)]">X</span>ee
+        </Link>
+
+        {/* Right: tools */}
+        <div className="flex items-center justify-end gap-1 sm:gap-2">
+          <div className="hidden lg:block">
+            <SearchButton onClick={() => setSearchOpen(true)} />
+          </div>
           <SnowToggle />
           <ThemeToggle />
+          <div className="hidden lg:block">
+            {user ? (
+              <ProfileMenu user={user} onContact={() => setContactOpen(true)} onLogout={handleLogout} />
+            ) : (
+              <button type="button" onClick={() => setAuthOpen(true)} className="ml-1 inline-flex min-h-10 items-center border border-ink px-4 text-[15px] font-medium transition-colors hover:bg-ink hover:text-paper">
+                Sign in
+              </button>
+            )}
+          </div>
+          <div className="lg:hidden">
           <Sheet open={menuOpen} onOpenChange={setMenuOpen}>
             <SheetTrigger asChild>
               <button
@@ -147,6 +144,7 @@ export function SiteHeader() {
               onLogout={handleLogout}
             />
           </Sheet>
+          </div>
         </div>
       </div>
 
@@ -158,26 +156,19 @@ export function SiteHeader() {
   );
 }
 
-function NavLink({ to, hash, label, active = false }: { to: "/" | "/about" | "/archive" | "/journal" | "/contact"; hash?: string; label: string; active?: boolean }) {
+function NavLink({ to, hash, label, active = false }: { to: "/" | "/about" | "/archive" | "/journal" | "/contact" | "/brands"; hash?: string; label: string; active?: boolean }) {
   return (
-    <Magnetic max={4}>
-      <Link
-        to={to}
-        hash={hash}
-        aria-current={active ? "page" : undefined}
-        className={`group/nav relative inline-flex h-9 items-center rounded-full px-4 text-[13px] font-semibold transition-colors ${
-          active ? "text-ink" : "text-ink/70 hover:text-ink"
-        }`}
-      >
-        {active && <ActivePill />}
-        <span className="relative">
-          {label}
-          {!active && (
-            <span className="absolute -bottom-0.5 left-0 h-px w-full origin-left scale-x-0 bg-clay transition-transform duration-300 ease-out group-hover/nav:scale-x-100" />
-          )}
-        </span>
-      </Link>
-    </Magnetic>
+    <Link
+      to={to}
+      hash={hash}
+      aria-current={active ? "page" : undefined}
+      className={`group/nav relative inline-flex h-10 items-center px-3 text-[15px] font-medium transition-colors ${active ? "text-ink" : "text-ink/70 hover:text-ink"}`}
+    >
+      <span className="relative">
+        {label}
+        <span className={`absolute -bottom-1 left-0 h-px w-full origin-left bg-ink transition-transform duration-300 ease-out ${active ? "scale-x-100" : "scale-x-0 group-hover/nav:scale-x-100"}`} />
+      </span>
+    </Link>
   );
 }
 
@@ -196,11 +187,10 @@ function LanesMenu({ active }: { active: boolean }) {
     <DropdownMenu modal={false}>
       <Magnetic max={4}>
         <DropdownMenuTrigger
-          className={`group/nav relative inline-flex h-9 items-center gap-1 rounded-full px-4 text-[13px] font-semibold outline-none transition-colors data-[state=open]:text-ink ${
+          className={`group/nav relative inline-flex h-10 items-center gap-1 px-3 text-[15px] font-medium outline-none transition-colors data-[state=open]:text-ink ${
             active ? "text-ink" : "text-ink/70 hover:text-ink"
           }`}
         >
-          {active && <ActivePill />}
           <span className="relative">Lanes</span>
           <ChevronDown className="relative size-3.5 transition-transform duration-300 group-data-[state=open]/nav:rotate-180" />
         </DropdownMenuTrigger>

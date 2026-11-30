@@ -12,9 +12,9 @@ type StampProps = {
 
 // Bold numerals at ≥19px count as large text, so the stamp ink meets 3:1+.
 const sizes = {
-  sm: "size-9 text-[15px]",
-  md: "size-11 text-[19px]",
-  lg: "size-14 text-[22px]",
+  sm: "size-8 text-[13px]",
+  md: "size-10 text-[15px]",
+  lg: "size-12 text-[18px]",
 };
 
 /** The inked Brand Hype score, printed like a rubber stamp on the board. */
@@ -28,8 +28,8 @@ export function Stamp({ score, tone = "clay", size = "md", pressable = false, cl
       // Decorative press only: keep it out of the tab order.
       tabIndex={pressable ? -1 : undefined}
       transition={spring.tactile}
-      className={`stamp grid shrink-0 place-items-center rounded-full font-display font-bold tabular-nums text-paper ${
-        tone === "clay" ? "bg-stamp-clay" : "bg-stamp-olive"
+      className={`grid shrink-0 place-items-center font-sans font-bold tabular-nums ${
+        "bg-ink text-paper"
       } ${sizes[size]} ${className}`}
     >
       {score}

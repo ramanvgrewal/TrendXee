@@ -1,0 +1,268 @@
+import { apiUrl, CatalogRequestError, normalizeProduct, normalizeTrend } from "@/lib/api";
+import type { ProductMatch, Trend } from "@/lib/mock-data";
+
+/** "The Indian Edit" feeds served by /api/v2/edit. */
+
+export type Season = "WINTER" | "SUMMER";
+
+export type HeatBrand = {
+  brand: string;
+  handle?: string;
+  followers?: number;
+  postsPerWeek?: number;
+  engagementRate?: number;
+  daysSinceLastPost?: number;
+  score?: number;
+  pieces?: number;
+  imageUrl?: string;
+  pickTitle?: string;
+  /** Products in the brand's store catalogue. */
+  catalogCount?: number;
+};
+
+export type BrandGroup = {
+  /** Null for categories that come only from the brand's store catalogue. */
+  trendId: string | null;
+  category: string;
+  subcategory: string;
+  trendScore?: number;
+  pick: ProductMatch;
+  products: ProductMatch[];
+};
+
+export type BrandPageData = {
+  brand: string;
+  handle?: string;
+  signals?: { followers?: number; postsPerWeek?: number; engagementRate?: number; daysSinceLastPost?: number; trendScore?: number };
+  score?: number;
+  season: Season;
+  seasonPick?: (ProductMatch & { trendId: string; subcategory: string }) | null;
+  groups: BrandGroup[];
+  /** When the brand's own store was last read, and how many products it listed. */
+  catalogueFetchedAt?: string;
+  storeTotal?: number;
+  /** Shopper star rating of the brand (1-5) and how many shoppers gave one. */
+  ratingAverage?: number;
+  ratingCount?: number;
+};
+
+async function getJson(path: string, signal?: AbortSignal) {
+  const response = await fetch(apiUrl(path), { cache: "no-store", signal });
+  if (!response.ok) throw new CatalogRequestError(response.status);
+  return response.json();
+}
+
+export async function getSeasonEdit(limit = 9): Promise<{ season: Season; items: Trend[] }> {
+  const data = await getJson(`/api/v2/edit/season?limit=${limit}`);
+  return {
+    season: data?.season === "SUMMER" ? "SUMMER" : "WINTER",
+    items: (Array.isArray(data?.items) ? data.items : []).map(normalizeTrend).filter((t: Trend) => t.products.underdog?.imageUrl),
+  };
+}
+
+export async function getFreshEdit(limit = 8): Promise<Trend[]> {
+  const data = await getJson(`/api/v2/edit/fresh?days=7&limit=${limit}`);
+  return (Array.isArray(data) ? data : []).map(normalizeTrend).filter((t: Trend) => t.products.underdog?.imageUrl);
+}
+
+export async function getHeatIndex(limit = 12): Promise<{ brands: HeatBrand[]; hasHistory: boolean }> {
+  const data = await getJson(`/api/v2/edit/heat?limit=${limit}`);
+  return {
+    brands: (Array.isArray(data?.brands) ? data.brands : []).filter((b: HeatBrand) => b?.brand),
+    hasHistory: Boolean(data?.hasHistory),
+  };
+}
+
+export async function getBrandPage(name: string): Promise<BrandPageData> {
+  const data = await getJson(`/api/v2/edit/brand?name=${encodeURIComponent(name)}`);
+  const groups: BrandGroup[] = (Array.isArray(data?.groups) ? data.groups : []).map((g: any) => ({
+    ...g,
+    pick: normalizeProduct(g.pick)!,
+    products: (Array.isArray(g.products) ? g.products : []).map(normalizeProduct).filter(Boolean),
+  })).filter((g: BrandGroup) => g.pick && g.products.length);
+  const pick = data?.seasonPick ? { ...normalizeProduct(data.seasonPick)!, trendId: data.seasonPick.trendId, subcategory: data.seasonPick.subcategory } : null;
+  return { ...data, groups: mergeBrandGroups(groups), seasonPick: pick, season: data?.season === "SUMMER" ? "SUMMER" : "WINTER" };
+}
+
+/** Same key as the API's productKey: host plus /products/handle, so one product counts once. */
+export function productKeyOf(url?: string) {
+  if (!url) return "";
+  try {
+    const u = new URL(url.trim());
+    const host = u.hostname.toLowerCase().replace(/^www\./, "");
+    let path = u.pathname;
+    try { path = decodeURIComponent(path); } catch { /* keep it encoded */ }
+    path = path.toLowerCase().replace(/\/+$/, "");
+    const i = path.indexOf("/products/");
+    return host + (i >= 0 ? path.slice(i) : path);
+  } catch {
+    return url;
+  }
+}
+
+/**
+ * One tab per category and style, and every product once, where it first appears
+ * (cards arrive best first). /edit/lane counts a label's pieces the same way.
+ */
+export function mergeBrandGroups(groups: BrandGroup[]): BrandGroup[] {
+  const seen = new Set<string>();
+  const merged = new Map<string, BrandGroup>();
+  for (const g of groups) {
+    const products = g.products.filter((p) => {
+      const key = productKeyOf(p.shopUrl);
+      if (seen.has(key)) return false;
+      seen.add(key);
+      return true;
+    });
+    if (!products.length) continue;
+    const id = `${String(g.category).toUpperCase()}|${g.subcategory.toLowerCase()}`;
+    const existing = merged.get(id);
+    if (existing) existing.products.push(...products);
+    else merged.set(id, { ...g, pick: products[0], products });
+  }
+  return [...merged.values()];
+}
+
+/** 66269 → "66.3K", 1418636 → "1.4M". */
+export function compactCount(value?: number | null) {
+  if (value == null || !Number.isFinite(value) || value <= 0) return null;
+  if (value >= 1_000_000) return `${(value / 1_000_000).toFixed(1).replace(/\.0$/, "")}M`;
+  if (value >= 1_000) return `${(value / 1_000).toFixed(value >= 100_000 ? 0 : 1).replace(/\.0$/, "")}K`;
+  return String(Math.round(value));
+}
+
+/** "Winter '26" from November 2026 through February 2027; "Summer '27" otherwise. */
+export function seasonLabel(season: Season, now = new Date()) {
+  const india = new Date(now.toLocaleString("en-US", { timeZone: "Asia/Kolkata" }));
+  const month = india.getMonth() + 1;
+  const year = season === "WINTER" && month <= 2 ? india.getFullYear() - 1 : india.getFullYear();
+  return `${season === "WINTER" ? "Winter" : "Summer"} '${String(year).slice(-2)}`;
+}
+
+export function seasonTitle(season: Season) {
+  return season === "WINTER" ? { lead: "The", accent: "Cold", tail: "Edit." } : { lead: "The", accent: "Heat", tail: "Edit." };
+}
+
+export function lanePath(trend: Trend) {
+  return (trend.aestheticId || "tees").toLowerCase();
+}
+
+/** A product a label published on its own store recently. */
+export type Drop = ProductMatch & { brand: string; publishedAt: string; category?: string; subcategory?: string };
+
+export async function getDrops(limit = 14): Promise<{ items: Drop[]; days: number; readAt?: string }> {
+  const data = await getJson(`/api/v2/edit/drops?days=21&limit=${limit}&perBrand=1`);
+  const items = (Array.isArray(data?.items) ? data.items : [])
+    .map((raw: any) => {
+      const p = normalizeProduct({ ...raw, brandName: raw.brand });
+      return p && p.imageUrl && p.shopUrl ? ({ ...p, brand: raw.brand, publishedAt: raw.publishedAt, category: raw.category, subcategory: raw.subcategory } as Drop) : null;
+    })
+    .filter(Boolean) as Drop[];
+  return { items, days: Number(data?.days) || 21, readAt: typeof data?.readAt === "string" ? data.readAt : undefined };
+}
+
+export type DirectoryBrand = {
+  brand: string;
+  handle?: string;
+  followers?: number;
+  score?: number;
+  cards?: number;
+  pieces?: number;
+  imageUrl?: string;
+  ratingAverage?: number;
+  ratingCount?: number;
+};
+
+export async function getBrandDirectory(): Promise<{ total: number; brands: DirectoryBrand[] }> {
+  const data = await getJson("/api/v2/edit/brands");
+  const brands = (Array.isArray(data?.brands) ? data.brands : []).filter((b: DirectoryBrand) => b?.brand);
+  return { total: Number(data?.total) || brands.length, brands };
+}
+
+/** "today", "yesterday", "3 days ago", "2 weeks ago" — relative to a fixed "now" so server and browser agree. */
+export function timeAgo(iso: string, now: number) {
+  const then = Date.parse(iso);
+  if (!Number.isFinite(then)) return "";
+  const days = Math.floor((now - then) / 86_400_000);
+  if (days <= 0) return "today";
+  if (days === 1) return "yesterday";
+  if (days < 14) return `${days} days ago`;
+  return `${Math.floor(days / 7)} weeks ago`;
+}
+
+/** 29 Nov, in India time. */
+export function shortDate(iso?: string) {
+  if (!iso) return "";
+  const d = new Date(iso);
+  return Number.isNaN(d.getTime()) ? "" : d.toLocaleDateString("en-IN", { day: "numeric", month: "short", timeZone: "Asia/Kolkata" });
+}
+
+/** Card categories that make up a lane (the API's lane aliases). */
+const LANE_GROUP_CATEGORIES: Record<string, string[]> = { tees: ["TEES", "POLOS"], caps: ["CAPS", "ACCESSORIES"] };
+
+export function laneCategories(laneId: string) {
+  return LANE_GROUP_CATEGORIES[laneId] ?? [laneId.toUpperCase()];
+}
+
+/** How a lane's pieces read in a sentence: "shop shirts", "158 shirts". */
+const LANE_WORDS: Record<string, { noun: string; plural: string }> = {
+  tees: { noun: "tees", plural: "tees" },
+  outerwear: { noun: "outerwear", plural: "outerwear pieces" },
+  jeans: { noun: "jeans", plural: "jeans" },
+  bottoms: { noun: "bottoms", plural: "bottoms" },
+  anime: { noun: "anime wear", plural: "anime pieces" },
+  sneakers: { noun: "sneakers", plural: "sneakers" },
+  sportswear: { noun: "sportswear", plural: "sportswear pieces" },
+  shirts: { noun: "shirts", plural: "shirts" },
+  caps: { noun: "caps and accessories", plural: "pieces" },
+};
+
+export function laneNoun(laneId: string) {
+  return LANE_WORDS[laneId]?.noun ?? "pieces";
+}
+
+export function lanePlural(laneId: string) {
+  return LANE_WORDS[laneId]?.plural ?? "pieces";
+}
+
+/** 158 → "158 shirts", 1 → "1 piece". */
+export function laneCount(laneId: string, n: number) {
+  return `${n.toLocaleString("en-IN")} ${n === 1 ? "piece" : lanePlural(laneId)}`;
+}
+
+/** True for a style that is just the lane's own name: Sneakers has no styles, so every sneaker is "Sneakers". */
+export function namesTheLane(laneId: string, style: string) {
+  return style.trim().toLowerCase() === laneNoun(laneId);
+}
+
+/** A label with pieces in one lane. */
+export type LaneLabel = {
+  brand: string;
+  handle?: string;
+  followers?: number;
+  score?: number;
+  /** Pieces in this lane, counted the way the label's brand page lists them. */
+  count: number;
+  /** How many styles (brand page tabs) those pieces fall into. */
+  styles: number;
+  subcategories: { name: string; count: number }[];
+  images: string[];
+  ratingAverage?: number;
+  ratingCount?: number;
+};
+
+export type LaneLabels = { totalBrands: number; totalProducts: number; brands: LaneLabel[] };
+
+export async function getLaneBrands(laneId: string): Promise<LaneLabels> {
+  const data = await getJson(`/api/v2/edit/lane?category=${encodeURIComponent(laneId)}`);
+  const brands: LaneLabel[] = (Array.isArray(data?.brands) ? data.brands : [])
+    .filter((b: any) => b?.brand && Number(b.count) > 0)
+    .map((b: any) => ({
+      ...b,
+      count: Number(b.count),
+      styles: Number(b.styles) || 0,
+      subcategories: (Array.isArray(b.subcategories) ? b.subcategories : []).filter((s: any) => s?.name),
+      images: (Array.isArray(b.images) ? b.images : []).filter((src: unknown): src is string => typeof src === "string" && /^https?:\/\//.test(src)),
+    }));
+  return { totalBrands: Number(data?.totalBrands) || brands.length, totalProducts: Number(data?.totalProducts) || 0, brands };
+}

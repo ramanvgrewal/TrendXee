@@ -1,9 +1,8 @@
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useRef } from "react";
 import { useQuery } from "@tanstack/react-query";
-import { ArrowUpRight } from "lucide-react";
 import { Img } from "@/components/Img";
-import { TrendDetail } from "@/components/TrendDetail";
 import { Cta, CtaArrow, ctaClass } from "@/components/Cta";
+import { SectionTitle } from "@/components/edit/SectionTitle";
 import { ScrollReveal } from "@/motion/ScrollReveal";
 import { useAudience } from "@/components/AudienceFilter";
 import type { RotationItem } from "@/lib/lanes";
@@ -11,8 +10,7 @@ import type { Trend } from "@/lib/mock-data";
 import { getTrend } from "@/lib/api";
 import { getPairings, trackOutfit, type PairingResult } from "@/lib/pairings";
 import { formatPrice, isShoeCategory, productImageFit } from "@/lib/format";
-import { retailerHref } from "@/lib/outbound";
-import { trackProductClick } from "@/lib/useTrendActions";
+import { inPlace, trendHref, useProductView } from "@/lib/product-view";
 
 /** Try at most this many board products to find one with a reviewed outfit. */
 const MAX_CANDIDATES = 6;
@@ -48,7 +46,7 @@ export function publicReason(text?: string) {
 
 export function TodaysFit({ candidates, featured }: { candidates: RotationItem[]; featured: boolean }) {
   const audience = useAudience();
-  const [openTrend, setOpenTrend] = useState<Trend | null>(null);
+  const { openTrend } = useProductView();
   const impression = useRef<string | null>(null);
   const key = candidates.slice(0, MAX_CANDIDATES).map((item) => item.id).join(",");
 
@@ -80,78 +78,60 @@ export function TodaysFit({ candidates, featured }: { candidates: RotationItem[]
   const reason = publicReason(data?.outfit.reason || data?.outfit.slots[0]?.items[0]?.reason);
 
   return (
-    <section id="todays-fit" aria-labelledby="todays-fit-heading" aria-busy={isPending} className="mx-auto w-full max-w-[1440px] scroll-mt-20 px-5 pb-[clamp(2.5rem,5vw,4.5rem)] pt-[clamp(2.5rem,5vw,4rem)] sm:px-8">
-      <div className="flex flex-wrap items-end justify-between gap-x-6 gap-y-3">
-        <div>
-          <p className="eyebrow flex items-center gap-2 text-ink/70">
-            <span className="inline-block size-1.5 rounded-full bg-clay" /> The look of the day
-          </p>
-          <h2 id="todays-fit-heading" className="mt-3 font-display text-[clamp(2rem,3.6vw,3.25rem)] leading-none tracking-[-0.025em]">
-            Today's <em className="italic text-clay">fit</em>
-          </h2>
-        </div>
-        <p className="lede max-w-md">
-          {reason || "One underdog piece and a complete, reviewed outfit around it — every piece from an Indian label."}
-        </p>
-      </div>
+    <section id="todays-fit" aria-labelledby="todays-fit-heading" aria-busy={isPending} className="mx-auto w-full max-w-[1440px] scroll-mt-20 px-5 pb-[clamp(2.5rem,5vw,4.5rem)] pt-[clamp(3rem,6vw,5rem)] sm:px-8">
+      <SectionTitle id="todays-fit-heading" title="Today's fit" hindi="आज का लुक">
+        {reason || "One underdog piece and a complete, reviewed outfit around it, every piece from an Indian label."}
+      </SectionTitle>
 
       {isPending ? (
-        <ul className="mt-7 grid grid-cols-2 gap-3 sm:mt-10 sm:gap-6 md:grid-cols-4" aria-hidden>
+        <ul className="mt-8 grid grid-cols-2 gap-3 sm:mt-10 sm:gap-6 md:grid-cols-4" aria-hidden>
           {Array.from({ length: 4 }, (_, i) => (
-            <li key={i} className="aspect-[4/5] animate-pulse rounded-2xl bg-cream sm:rounded-[20px]" />
+            <li key={i} className="aspect-[4/5] animate-pulse bg-cream" />
           ))}
         </ul>
       ) : (
         <>
-          <ul className={`mt-7 grid grid-cols-2 gap-x-3 gap-y-6 sm:mt-10 sm:gap-x-6 sm:gap-y-10 ${pieces.length >= 4 ? "md:grid-cols-4" : "md:grid-cols-3"}`}>
+          <ul className={`mt-8 grid grid-cols-2 gap-x-3 gap-y-8 sm:mt-10 sm:gap-x-6 sm:gap-y-10 ${pieces.length >= 4 ? "md:grid-cols-4" : "md:grid-cols-3"}`}>
             {pieces.map(({ trend, label, hero }, i) => {
               const product = trend.products.underdog!;
               const price = formatPrice(product.price, product.currency);
               const category = trend.aestheticId;
-              const source = hero ? "todays-fit-hero" : "todays-fit";
+              const open = () => {
+                if (data) trackOutfit(data.outfit, "CLICK", trend.id);
+                openTrend(trend, hero ? "todays_fit_hero" : "todays_fit");
+              };
               return (
                 <ScrollReveal as="li" key={`${trend.id}-${i}`} index={i} y={20} className="group/fit relative min-w-0">
-                  <div className={`relative aspect-[4/5] overflow-hidden rounded-2xl bg-cream shadow-card transition-shadow duration-[350ms] group-hover/fit:shadow-lift sm:rounded-[20px] ${hero ? "ring-2 ring-clay" : ""}`}>
+                  <div className={`relative aspect-[4/5] overflow-hidden bg-cream ${hero ? "outline outline-2 outline-offset-4 outline-[var(--signal)]" : ""}`}>
                     <Img
                       src={product.imageUrl}
                       alt={`${product.title} by ${product.brandName || "an indie label"}`}
                       fallbackLabel={product.brandName}
-                      className={`h-full w-full ${productImageFit(category)} ${isShoeCategory(category) ? "" : "group-hover/fit:scale-[1.03]"}`}
+                      className={`h-full w-full ${productImageFit(category)} transition-transform duration-500 ${isShoeCategory(category) ? "" : "group-hover/fit:scale-[1.03]"}`}
                     />
-                    <span className={`absolute left-2.5 top-2.5 rounded-full px-2.5 py-1 text-[10.5px] font-bold uppercase tracking-[0.12em] sm:left-3.5 sm:top-3.5 ${hero ? "bg-stamp-clay text-paper" : "bg-paper/90 text-ink"}`}>
+                    <span className={`absolute left-2.5 top-2.5 px-2 py-0.5 text-[12px] font-semibold sm:left-3 sm:top-3 ${hero ? "bg-[var(--signal)] text-[var(--on-signal)]" : "bg-paper text-ink"}`}>
                       {label}
                     </span>
                   </div>
-                  <div className="pt-3 sm:pt-4">
-                    <p className="truncate font-display text-[14px] italic text-ink/75 sm:text-[15px]">{product.brandName || "Indie label"}</p>
-                    <h3 className="mt-1 line-clamp-2 font-display text-[15px] leading-[1.25] tracking-[-0.01em] sm:text-[1.15rem] sm:leading-[1.2]">
-                      {product.title || trend.name}
-                    </h3>
-                    <div className="mt-2 flex flex-wrap items-center justify-between gap-2">
-                      {price ? <span className="font-display text-base tabular-nums sm:text-lg">{price}</span> : <span className="text-[13px] text-ink/60">Price at the store</span>}
-                      <a
-                        href={retailerHref(product.shopUrl, hero ? "todays_fit_hero" : "todays_fit")}
-                        target="_blank"
-                        rel="noopener noreferrer"
-                        onClick={() => {
-                          trackProductClick(trend.id, product.shopUrl, source);
-                          if (data) trackOutfit(data.outfit, "SHOP_CLICK", trend.id);
-                        }}
-                        aria-label={`Shop ${product.title} by ${product.brandName || "the label"}`}
-                        className="inline-flex min-h-11 items-center gap-1 text-[13px] font-semibold text-clay-ink underline decoration-clay/30 underline-offset-4 hover:text-clay"
-                      >
-                        Shop <ArrowUpRight className="size-3.5" aria-hidden />
-                      </a>
-                    </div>
-                  </div>
+                  <p className="mt-3 truncate text-[13px] font-semibold sm:mt-4">{product.brandName || "Indie label"}</p>
+                  <h3 className="mt-1 line-clamp-2 text-[15px] leading-snug group-hover/fit:underline group-hover/fit:decoration-ink/30 group-hover/fit:underline-offset-4">
+                    {product.title || trend.name}
+                  </h3>
+                  {price ? <p className="mt-1.5 text-[15px] font-semibold tabular-nums">{price}</p> : <p className="mt-1.5 text-[13px] text-ink/60">Price at the store</p>}
+                  <a
+                    href={trendHref(trend)}
+                    onClick={(event) => inPlace(event, open)}
+                    aria-label={`${label}: ${product.title} by ${product.brandName || "an indie label"}${price ? `, ${price}` : ""}`}
+                    className="absolute inset-0 z-[1] focus-visible:outline-offset-4"
+                  />
                 </ScrollReveal>
               );
             })}
           </ul>
 
-          <div className="mt-8 flex flex-wrap items-center gap-x-6 gap-y-3">
+          <div className="mt-9 flex flex-wrap items-center gap-x-6 gap-y-3">
             <Cta magnetic>
-              <button type="button" onClick={() => data && setOpenTrend(data.source)} className={ctaClass("primary")}>
+              <button type="button" onClick={() => data && openTrend(data.source, "todays_fit")} className={ctaClass("primary")}>
                 Open the full look and swap pieces <CtaArrow />
               </button>
             </Cta>
@@ -159,8 +139,6 @@ export function TodaysFit({ candidates, featured }: { candidates: RotationItem[]
           </div>
         </>
       )}
-
-      <TrendDetail trend={openTrend} onClose={() => setOpenTrend(null)} />
     </section>
   );
 }

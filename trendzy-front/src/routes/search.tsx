@@ -1,5 +1,5 @@
-import { useEffect, useRef, useState, type FormEvent } from "react";
-import { createFileRoute, Link, useNavigate, useRouter } from "@tanstack/react-router";
+import { useEffect, useState, type FormEvent } from "react";
+import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
 import { keepPreviousData, useQuery } from "@tanstack/react-query";
 import { useAudience } from "@/components/AudienceFilter";
 import { ctaClass } from "@/components/Cta";
@@ -33,9 +33,8 @@ export const Route = createFileRoute("/search")({
 });
 
 function SearchPage() {
-  const { q = "", page = 1, trend: openId } = Route.useSearch();
+  const { q = "", page = 1 } = Route.useSearch();
   const audience = useAudience();
-  const router = useRouter();
   const navigate = useNavigate({ from: Route.fullPath });
   const [text, setText] = useState(q);
   useEffect(() => setText(q), [q]);
@@ -57,21 +56,6 @@ function SearchPage() {
     }
   }, [results, isPlaceholderData, pages, page, navigate]);
 
-  // Same behaviour as a lane: opening pushes ?trend=, closing steps back through it.
-  const pushed = useRef(false);
-  useEffect(() => {
-    if (!openId) pushed.current = false;
-  }, [openId]);
-  const setOpen = (id: string | null) => {
-    if (!id && pushed.current) {
-      pushed.current = false;
-      router.history.back();
-      return;
-    }
-    if (id) pushed.current = true;
-    void navigate({ search: (previous) => ({ ...previous, trend: id ?? undefined }), resetScroll: false, viewTransition: false, replace: !id });
-  };
-
   const submit = (event: FormEvent) => {
     event.preventDefault();
     const next = normalizeSearchQuery(text);
@@ -88,7 +72,7 @@ function SearchPage() {
       <form role="search" onSubmit={submit} className="mt-6 flex max-w-xl gap-2">
         <input type="search" enterKeyHint="search" autoComplete="off" spellCheck={false} maxLength={MAX_QUERY_LENGTH}
           value={text} onChange={(event) => setText(event.target.value)} aria-label="Search brands, styles and products" placeholder="Brand, style or product"
-          className="h-11 min-w-0 flex-1 rounded-full border border-ink/20 bg-raised/60 px-5 text-base placeholder:text-ink/50" />
+          className="h-11 min-w-0 flex-1 rounded-none border border-ink/20 bg-raised/60 px-5 text-base placeholder:text-ink/50" />
         <button type="submit" className={ctaClass("primary")}>Search</button>
       </form>
 
@@ -123,7 +107,7 @@ function SearchPage() {
           </Message>
         ) : !results ? (
           <div className="grid grid-cols-2 gap-x-3 gap-y-5 sm:gap-6 lg:grid-cols-3 xl:grid-cols-4" aria-hidden>
-            {Array.from({ length: 8 }, (_, i) => <div key={i} className="skeleton aspect-[4/5] rounded-[20px]" />)}
+            {Array.from({ length: 8 }, (_, i) => <div key={i} className="skeleton aspect-[4/5] rounded-[2px]" />)}
           </div>
         ) : total === 0 && !loading ? (
           <Message title={`Nothing found for “${q}”.`} body={audience === "ALL" ? "Check the spelling, use fewer words, or browse a lane." : "Try all fits, check the spelling, or browse a lane."}>
@@ -132,9 +116,8 @@ function SearchPage() {
           </Message>
         ) : null}
 
-        {searchable && (openId || !!results?.trends.length) && (
-          <TrendBoard trends={results?.trends ?? []} openId={openId} onOpenChange={setOpen} batchSize={SEARCH_PAGE_SIZE}
-            onTrendChanged={() => void refetch()} onTrendDeleted={() => void refetch()} />
+        {searchable && !!results?.trends.length && (
+          <TrendBoard trends={results.trends} from="search" batchSize={SEARCH_PAGE_SIZE} />
         )}
       </div>
 
@@ -145,7 +128,7 @@ function SearchPage() {
 
 function Pages({ page, pages }: { page: number; pages: number }) {
   const search = Route.useSearch();
-  const control = "inline-flex h-11 items-center rounded-full px-4 text-sm font-semibold transition-colors";
+  const control = "inline-flex h-11 items-center rounded-none px-4 text-sm font-semibold transition-colors";
   const step = (next: number, label: string, rel: string) => next < 1 || next > pages
     ? <span aria-disabled className={`${control} opacity-35`}>{label}</span>
     : <Link to="/search" search={{ ...search, page: next > 1 ? next : undefined, trend: undefined }} rel={rel} className={`${control} hover:bg-ink/[0.06]`}>{label}</Link>;

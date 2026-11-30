@@ -15,7 +15,7 @@ export function isSnowSeason(now = new Date()) {
 
 const STORAGE_KEY = "trendxee-snow";
 
-/** Visitor preference. Snow is on unless the visitor turned it off. */
+/** Visitor preference. In season, header snow is on unless the visitor switched it off. */
 export function readSnowPreference(): boolean {
   try {
     return localStorage.getItem(STORAGE_KEY) !== "off";

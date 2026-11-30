@@ -58,13 +58,13 @@ function JournalArticlePage() {
       <div className="mx-auto h-72 max-w-4xl sm:h-96 lg:h-[440px]"><JournalCover article={article} large /></div>
       <div className="mt-10 grid items-start gap-8 lg:mt-16 lg:grid-cols-[220px_minmax(0,1fr)] lg:gap-12">
         <aside className="lg:sticky lg:top-24">
-          <details className="rounded-[18px] border border-border p-5 lg:hidden">
+          <details className="rounded-[2px] border border-border p-5 lg:hidden">
             <summary className="min-h-6 cursor-pointer text-sm font-bold">In this story</summary>
             <nav aria-label="Article contents" className="mt-3">
               {article.sections.map((section) => <a key={section.id} href={`#${section.id}`} className="flex min-h-11 items-center py-2 text-sm leading-snug text-ink/65 hover:text-clay">{section.title}</a>)}
             </nav>
           </details>
-          <nav aria-label="Article contents" className="hidden rounded-[18px] border border-border p-5 lg:block">
+          <nav aria-label="Article contents" className="hidden rounded-[2px] border border-border p-5 lg:block">
             <p className="text-sm font-bold">In this story</p>
             {article.sections.map((section) => <a key={section.id} href={`#${section.id}`} className="mt-2 flex min-h-11 items-center py-2 text-sm leading-snug text-ink/65 hover:text-clay">{section.title}</a>)}
           </nav>
@@ -75,10 +75,10 @@ function JournalArticlePage() {
             <section key={section.id} id={section.id} className="scroll-mt-24 pt-10 sm:pt-12">
               <h2 className="font-display text-[clamp(1.8rem,3vw,2.3rem)] leading-tight tracking-tight">{section.title}</h2>
               {section.paragraphs.map((paragraph) => <p key={paragraph} className="mt-5 text-[17px] leading-[1.85] text-ink/75 sm:text-lg">{paragraph}</p>)}
-              {section.tips && <ul className="mt-6 space-y-3 rounded-[18px] border border-border bg-raised p-5 sm:p-6">{section.tips.map((tip) => <li key={tip} className="flex gap-3 text-base leading-relaxed text-ink/80"><span aria-hidden className="text-clay">↗</span>{tip}</li>)}</ul>}
+              {section.tips && <ul className="mt-6 space-y-3 rounded-[2px] border border-border bg-raised p-5 sm:p-6">{section.tips.map((tip) => <li key={tip} className="flex gap-3 text-base leading-relaxed text-ink/80"><span aria-hidden className="text-clay">↗</span>{tip}</li>)}</ul>}
             </section>
           ))}
-          <div className="mt-10 rounded-[22px] border border-border bg-raised p-6 sm:p-8">
+          <div className="mt-10 rounded-[2px] border border-border bg-raised p-6 sm:p-8">
             <p className="eyebrow text-clay-ink">Put it into practice</p>
             <p className="mt-3 font-display text-2xl">Find a piece to make your own.</p>
             <Link to="/aesthetic/$id" params={{ id: article.lane }} className={`${ctaClass("primary", "sm")} mt-5`}>{article.laneLabel} →</Link>
@@ -88,7 +88,7 @@ function JournalArticlePage() {
       <section aria-labelledby="keep-reading" className="mt-16 border-t border-border pt-10 sm:mt-24">
         <h2 id="keep-reading" className="font-display text-3xl">One more note</h2>
         <div className="mt-6 grid gap-5 sm:grid-cols-2">{related.map((item) => (
-          <Link key={item.slug} to="/journal/$slug" params={{ slug: item.slug }} className="rounded-[20px] border border-border p-6 transition-colors hover:bg-raised">
+          <Link key={item.slug} to="/journal/$slug" params={{ slug: item.slug }} className="rounded-[2px] border border-border p-6 transition-colors hover:bg-raised">
             <p className="eyebrow text-clay-ink">{item.category}</p><h3 className="mt-3 font-display text-2xl leading-tight">{item.title}</h3><p className="mt-4 text-sm text-ink/65">{readingMinutes(item)} min read <span aria-hidden>↗</span></p>
           </Link>
         ))}</div>

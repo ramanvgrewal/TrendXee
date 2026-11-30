@@ -13,7 +13,7 @@ export function LaneReading({ laneId }: { laneId: string }) {
         <ul className="mt-5 grid gap-4 md:grid-cols-2">
           {articles.map((article) => (
             <li key={article.slug}>
-              <Link to="/journal/$slug" params={{ slug: article.slug }} search={{ audience: undefined }} className="group block rounded-[18px] border border-border p-5 transition-colors hover:bg-raised sm:p-6">
+              <Link to="/journal/$slug" params={{ slug: article.slug }} search={{ audience: undefined }} className="group block rounded-[2px] border border-border p-5 transition-colors hover:bg-raised sm:p-6">
                 <h3 className="font-display text-xl leading-snug group-hover:text-clay-ink">
                   {article.seoTitle} <span aria-hidden>↗</span>
                 </h3>

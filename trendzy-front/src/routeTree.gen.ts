@@ -12,6 +12,7 @@ import { Route as rootRouteImport } from './routes/__root'
 import { Route as IndexRouteImport } from './routes/index'
 import { Route as AboutRouteImport } from './routes/about'
 import { Route as ArchiveRouteImport } from './routes/archive'
+import { Route as BrandsRouteImport } from './routes/brands'
 import { Route as ContactRouteImport } from './routes/contact'
 import { Route as ImageRouteImport } from './routes/image'
 import { Route as LanesRouteImport } from './routes/lanes'
@@ -22,6 +23,7 @@ import { Route as TermsRouteImport } from './routes/terms'
 import { Route as TrendingStreetwearRouteImport } from './routes/trending-streetwear'
 import { Route as AestheticIdRouteImport } from './routes/aesthetic.$id'
 import { Route as AuthCallbackRouteImport } from './routes/auth/callback'
+import { Route as BrandNameRouteImport } from './routes/brand.$name'
 import { Route as JournalIndexRouteImport } from './routes/journal.index'
 import { Route as JournalSlugRouteImport } from './routes/journal.$slug'
 
@@ -38,6 +40,11 @@ const AboutRoute = AboutRouteImport.update({
 const ArchiveRoute = ArchiveRouteImport.update({
   id: '/archive',
   path: '/archive',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const BrandsRoute = BrandsRouteImport.update({
+  id: '/brands',
+  path: '/brands',
   getParentRoute: () => rootRouteImport,
 } as any)
 const ContactRoute = ContactRouteImport.update({
@@ -90,6 +97,11 @@ const AuthCallbackRoute = AuthCallbackRouteImport.update({
   path: '/auth/callback',
   getParentRoute: () => rootRouteImport,
 } as any)
+const BrandNameRoute = BrandNameRouteImport.update({
+  id: '/brand/$name',
+  path: '/brand/$name',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const JournalIndexRoute = JournalIndexRouteImport.update({
   id: '/journal/',
   path: '/journal/',
@@ -105,6 +117,7 @@ export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
   '/about': typeof AboutRoute
   '/archive': typeof ArchiveRoute
+  '/brands': typeof BrandsRoute
   '/contact': typeof ContactRoute
   '/image': typeof ImageRoute
   '/lanes': typeof LanesRoute
@@ -115,6 +128,7 @@ export interface FileRoutesByFullPath {
   '/trending-streetwear': typeof TrendingStreetwearRoute
   '/aesthetic/$id': typeof AestheticIdRoute
   '/auth/callback': typeof AuthCallbackRoute
+  '/brand/$name': typeof BrandNameRoute
   '/journal/$slug': typeof JournalSlugRoute
   '/journal/': typeof JournalIndexRoute
 }
@@ -122,6 +136,7 @@ export interface FileRoutesByTo {
   '/': typeof IndexRoute
   '/about': typeof AboutRoute
   '/archive': typeof ArchiveRoute
+  '/brands': typeof BrandsRoute
   '/contact': typeof ContactRoute
   '/image': typeof ImageRoute
   '/lanes': typeof LanesRoute
@@ -132,6 +147,7 @@ export interface FileRoutesByTo {
   '/trending-streetwear': typeof TrendingStreetwearRoute
   '/aesthetic/$id': typeof AestheticIdRoute
   '/auth/callback': typeof AuthCallbackRoute
+  '/brand/$name': typeof BrandNameRoute
   '/journal/$slug': typeof JournalSlugRoute
   '/journal': typeof JournalIndexRoute
 }
@@ -140,6 +156,7 @@ export interface FileRoutesById {
   '/': typeof IndexRoute
   '/about': typeof AboutRoute
   '/archive': typeof ArchiveRoute
+  '/brands': typeof BrandsRoute
   '/contact': typeof ContactRoute
   '/image': typeof ImageRoute
   '/lanes': typeof LanesRoute
@@ -150,6 +167,7 @@ export interface FileRoutesById {
   '/trending-streetwear': typeof TrendingStreetwearRoute
   '/aesthetic/$id': typeof AestheticIdRoute
   '/auth/callback': typeof AuthCallbackRoute
+  '/brand/$name': typeof BrandNameRoute
   '/journal/$slug': typeof JournalSlugRoute
   '/journal/': typeof JournalIndexRoute
 }
@@ -159,6 +177,7 @@ export interface FileRouteTypes {
     | '/'
     | '/about'
     | '/archive'
+    | '/brands'
     | '/contact'
     | '/image'
     | '/lanes'
@@ -169,6 +188,7 @@ export interface FileRouteTypes {
     | '/trending-streetwear'
     | '/aesthetic/$id'
     | '/auth/callback'
+    | '/brand/$name'
     | '/journal/$slug'
     | '/journal/'
   fileRoutesByTo: FileRoutesByTo
@@ -176,6 +196,7 @@ export interface FileRouteTypes {
     | '/'
     | '/about'
     | '/archive'
+    | '/brands'
     | '/contact'
     | '/image'
     | '/lanes'
@@ -186,6 +207,7 @@ export interface FileRouteTypes {
     | '/trending-streetwear'
     | '/aesthetic/$id'
     | '/auth/callback'
+    | '/brand/$name'
     | '/journal/$slug'
     | '/journal'
   id:
@@ -193,6 +215,7 @@ export interface FileRouteTypes {
     | '/'
     | '/about'
     | '/archive'
+    | '/brands'
     | '/contact'
     | '/image'
     | '/lanes'
@@ -203,6 +226,7 @@ export interface FileRouteTypes {
     | '/trending-streetwear'
     | '/aesthetic/$id'
     | '/auth/callback'
+    | '/brand/$name'
     | '/journal/$slug'
     | '/journal/'
   fileRoutesById: FileRoutesById
@@ -211,6 +235,7 @@ export interface RootRouteChildren {
   IndexRoute: typeof IndexRoute
   AboutRoute: typeof AboutRoute
   ArchiveRoute: typeof ArchiveRoute
+  BrandsRoute: typeof BrandsRoute
   ContactRoute: typeof ContactRoute
   ImageRoute: typeof ImageRoute
   LanesRoute: typeof LanesRoute
@@ -221,6 +246,7 @@ export interface RootRouteChildren {
   TrendingStreetwearRoute: typeof TrendingStreetwearRoute
   AestheticIdRoute: typeof AestheticIdRoute
   AuthCallbackRoute: typeof AuthCallbackRoute
+  BrandNameRoute: typeof BrandNameRoute
   JournalSlugRoute: typeof JournalSlugRoute
   JournalIndexRoute: typeof JournalIndexRoute
 }
@@ -246,6 +272,13 @@ declare module '@tanstack/react-router' {
       path: '/archive'
       fullPath: '/archive'
       preLoaderRoute: typeof ArchiveRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/brands': {
+      id: '/brands'
+      path: '/brands'
+      fullPath: '/brands'
+      preLoaderRoute: typeof BrandsRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/contact': {
@@ -318,6 +351,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AuthCallbackRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/brand/$name': {
+      id: '/brand/$name'
+      path: '/brand/$name'
+      fullPath: '/brand/$name'
+      preLoaderRoute: typeof BrandNameRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/journal/': {
       id: '/journal/'
       path: '/journal'
@@ -339,6 +379,7 @@ const rootRouteChildren: RootRouteChildren = {
   IndexRoute: IndexRoute,
   AboutRoute: AboutRoute,
   ArchiveRoute: ArchiveRoute,
+  BrandsRoute: BrandsRoute,
   ContactRoute: ContactRoute,
   ImageRoute: ImageRoute,
   LanesRoute: LanesRoute,
@@ -349,6 +390,7 @@ const rootRouteChildren: RootRouteChildren = {
   TrendingStreetwearRoute: TrendingStreetwearRoute,
   AestheticIdRoute: AestheticIdRoute,
   AuthCallbackRoute: AuthCallbackRoute,
+  BrandNameRoute: BrandNameRoute,
   JournalSlugRoute: JournalSlugRoute,
   JournalIndexRoute: JournalIndexRoute,
 }

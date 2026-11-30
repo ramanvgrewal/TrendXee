@@ -13,11 +13,8 @@ export function SiteFooter() {
     <footer className={`fibre relative border-t border-border bg-deep before:pointer-events-none before:absolute before:inset-x-0 before:bottom-full before:h-20 before:bg-gradient-to-b before:from-transparent before:to-deep/70 ${hasAudienceDock ? "pb-[calc(5rem+env(safe-area-inset-bottom))]" : ""}`}>
       <div className="mx-auto grid w-full max-w-[1440px] grid-cols-2 gap-x-6 gap-y-12 px-5 py-16 sm:px-8 lg:grid-cols-12 lg:py-20">
         <div className="col-span-2 lg:col-span-5">
-          <Link to="/" className="inline-flex items-center gap-2.5">
-            <img src="/brand/trendxee-mark.svg" alt="" width={32} height={32} className="size-8 shrink-0" />
-            <span className="font-display text-2xl tracking-tight">
-              Trend<em className="italic text-clay">Xee</em>
-            </span>
+          <Link to="/" aria-label="TrendXee home" className="inline-block font-display text-[2rem] font-bold leading-none tracking-[-0.03em]">
+            Trend<span className="text-[var(--signal)]">X</span>ee
           </Link>
           <p className="mt-5 max-w-sm font-display text-xl leading-snug text-ink/75">
             Fits before they go viral — and the small brands making them first.

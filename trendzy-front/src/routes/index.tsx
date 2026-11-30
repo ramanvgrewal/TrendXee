@@ -1,37 +1,67 @@
 import { pageSeo } from "@/lib/seo";
 import { useEffect } from "react";
 import { createFileRoute, useRouter } from "@tanstack/react-router";
-import { Hero } from "@/components/home/Hero";
-import { RisingToday } from "@/components/home/RisingToday";
-import { StoryScene } from "@/components/home/StoryScene";
 import { TodaysFit } from "@/components/home/TodaysFit";
-import { LaneUniverse } from "@/components/home/LaneUniverse";
 import { EngineSection } from "@/components/home/EngineSection";
-import { FinalCta } from "@/components/home/FinalCta";
+import { HeroRail } from "@/components/edit/HeroRail";
+import { Lineup } from "@/components/edit/Lineup";
+import { EditGallery } from "@/components/edit/EditGallery";
+import { JustDropped } from "@/components/edit/JustDropped";
+import { HeatBoard } from "@/components/edit/HeatBoard";
+import { LaneIndex } from "@/components/edit/LaneIndex";
 import { ScrollProgress } from "@/motion/ScrollProgress";
-import { fetchLaneRotations, LANE_COVER_STALE_TIME } from "@/lib/lanes";
+import { fetchLaneRotations, LANE_COVER_STALE_TIME, type RotationMap } from "@/lib/lanes";
 import { buildDailyBoard, indiaDateKey, untilNextIndiaDay } from "@/lib/daily-board";
 import { normalizeAudienceFilter } from "@/lib/audience";
 import { getFeaturedToday } from "@/lib/featured";
+import { getCatalogPage } from "@/lib/api";
+import { aesthetics } from "@/lib/mock-data";
+import { laneLabel } from "@/lib/format";
+import { getBrandDirectory, getDrops, getHeatIndex, getSeasonEdit } from "@/lib/edit";
+
+function settled<T>(result: PromiseSettledResult<T>, fallback: T): T {
+  if (result.status === "fulfilled") return result.value;
+  console.error("Home feed failed", result.reason);
+  return fallback;
+}
 
 export const Route = createFileRoute("/")({
   loaderDeps: ({ search }) => ({ audience: normalizeAudienceFilter(search.audience) }),
   loader: async ({ deps }) => {
-    const [rotationMap, featuredLead] = await Promise.all([
+    const [rotations, featured, season, heat, drops, counts, directory] = await Promise.allSettled([
       fetchLaneRotations(deps.audience),
       getFeaturedToday(deps.audience),
+      getSeasonEdit(18),
+      getHeatIndex(80),
+      getDrops(14),
+      Promise.all(aesthetics.map(async (a) => {
+        try { return [a.id, (await getCatalogPage(a.id, 1, 0, deps.audience, {}, false)).total ?? 0] as const; }
+        catch { return [a.id, 0] as const; }
+      })),
+      getBrandDirectory(),
     ]);
+    const rotationMap = settled(rotations, {} as RotationMap);
     const dateKey = indiaDateKey();
-    return { rotationMap, dateKey, loadedAt: Date.now(), ...buildDailyBoard(rotationMap, dateKey, featuredLead) };
+    return {
+      rotationMap,
+      dateKey,
+      loadedAt: Date.now(),
+      ...buildDailyBoard(rotationMap, dateKey, settled(featured, null)),
+      season: settled(season, { season: "WINTER" as const, items: [] }),
+      heat: settled(heat, { brands: [], hasHistory: false }),
+      drops: settled(drops, { items: [], days: 21 }),
+      laneCounts: Object.fromEntries(settled(counts, [])) as Record<string, number>,
+      labels: settled(directory, { total: 0, brands: [] }).total,
+    };
   },
   staleTime: 0,
-  head: () => pageSeo({ title: "TrendXee — Discover Fashion Trends & Indian Indie Brands", description: "Discover fashion trends and emerging Indian indie brands on TrendXee. Explore oversized tees, baggy jeans, streetwear and fresh drops from the labels behind them.", path: "/" }),
+  head: () => pageSeo({ title: "TrendXee — Indian labels, before they go viral", description: "Independent Indian fashion labels, found on Instagram and ranked every week: this winter's lineup, the season's edit and fresh drops from the labels' own stores.", path: "/" }),
   component: Home,
 });
 
 function Home() {
   const { audience = "ALL" } = Route.useSearch();
-  const { rotationMap, dateKey, dailyFive, rising, lead, leadIsFeatured, story, loadedAt } = Route.useLoaderData();
+  const { dateKey, dailyFive, lead, leadIsFeatured, loadedAt, season, heat, drops, laneCounts, labels, rotationMap } = Route.useLoaderData();
   const router = useRouter();
   useEffect(() => {
     let refreshing = false;
@@ -43,37 +73,33 @@ function Home() {
         .finally(() => { refreshing = false; });
     };
     const timer = window.setTimeout(refresh, untilNextIndiaDay() + 100);
-    refresh(); // A server render can finish just before midnight and hydrate just after it.
     window.addEventListener("focus", refresh);
     document.addEventListener("visibilitychange", refresh);
     return () => { window.clearTimeout(timer); window.removeEventListener("focus", refresh); document.removeEventListener("visibilitychange", refresh); };
   }, [dateKey, loadedAt, router]);
 
+  const totalPieces = Object.values(laneCounts).reduce((sum, n) => sum + n, 0);
+  const lanes = aesthetics
+    .map((a) => ({
+      id: a.id,
+      name: laneLabel(a.name),
+      count: laneCounts[a.id] ?? 0,
+      cover: rotationMap[a.id]?.[0]?.image,
+    }))
+    .filter((a) => a.count > 0)
+    .sort((a, b) => b.count - a.count);
+
   return (
     <div key={audience} className="relative">
       <ScrollProgress />
-      <div data-chapter="01" data-chapter-title="The board" className="tone-hero -mt-16 pt-16">
-        <Hero key={`${dateKey}-${lead?.id ?? ""}`} lead={lead} featured={leadIsFeatured} dateKey={dateKey} />
-      </div>
-      {/* The hero's complete outfit, like the daily reel, then the browse grid. */}
-      <div data-chapter="02" data-chapter-title="Today's fit" className="tone-raised">
-        <TodaysFit key={`${dateKey}-${lead?.id ?? ""}`} candidates={lead ? [lead, ...dailyFive] : dailyFive} featured={leadIsFeatured} />
-        <RisingToday key={rising.map((item) => item.id).join("-")} items={rising} />
-      </div>
-      <div data-chapter="03" data-chapter-title="The lanes" className="tone-lanes">
-        <LaneUniverse rotationMap={rotationMap} />
-      </div>
-      {story.length >= 5 && (
-        <div data-chapter="04" data-chapter-title="The story" className="tone-deep">
-          <StoryScene items={story} />
-        </div>
-      )}
-      <div data-chapter="05" data-chapter-title="The engine">
-        <EngineSection />
-      </div>
-      <div data-chapter="06" data-chapter-title="Start" className="tone-cta">
-        <FinalCta rotationMap={rotationMap} />
-      </div>
+      <HeroRail backdrop={season.items} season={season.season} pieces={totalPieces} labels={labels} />
+      <Lineup brands={heat.brands} total={labels} />
+      <EditGallery items={season.items.slice(0, 12)} season={season.season} />
+      <JustDropped items={drops.items} days={drops.days} readAt={drops.readAt} now={loadedAt} />
+      <HeatBoard brands={heat.brands} hasHistory={heat.hasHistory} />
+      <TodaysFit key={`${dateKey}-${lead?.id ?? ""}`} candidates={lead ? [lead, ...dailyFive] : dailyFive} featured={leadIsFeatured} />
+      <EngineSection />
+      <LaneIndex lanes={lanes} />
     </div>
   );
 }

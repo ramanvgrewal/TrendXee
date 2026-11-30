@@ -197,7 +197,7 @@ function FeedPrint({
             <>
               <m.span
                 aria-hidden
-                className="pointer-events-none absolute -inset-1.5 rounded-[16px] ring-2 ring-clay"
+                className="pointer-events-none absolute -inset-1.5 rounded-[2px] ring-2 ring-clay"
                 style={{ opacity: ring }}
               />
               <m.p

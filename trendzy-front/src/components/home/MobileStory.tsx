@@ -49,7 +49,7 @@ export function MobileStory({ products, chosen, reduced }: { products: RotationI
     </div>
     <div className="grid grid-cols-3 gap-1" role="group" aria-label="Story chapters">
       {CHAPTERS.map((step, index) => <button key={step.label} type="button" aria-pressed={chapter === index} onClick={() => selectChapter(index)}
-        className={`flex min-h-11 items-center justify-center gap-1.5 rounded-full text-[10px] font-semibold transition-colors ${chapter === index ? "bg-ink text-paper" : "text-ink/55 hover:bg-ink/5"}`}>
+        className={`flex min-h-11 items-center justify-center gap-1.5 rounded-none text-[10px] font-semibold transition-colors ${chapter === index ? "bg-ink text-paper" : "text-ink/55 hover:bg-ink/5"}`}>
         <span className={`font-mono text-[9px] ${chapter === index ? "text-paper/60" : "text-clay-ink"}`}>0{index + 1}</span>{step.label}
       </button>)}
     </div>
@@ -75,7 +75,7 @@ export function MobileStory({ products, chosen, reduced }: { products: RotationI
         </div>
 
         <div className="mobile-story-art relative isolate flex min-h-0 items-center justify-center">
-          <div aria-hidden className="pointer-events-none absolute inset-0 rounded-full bg-[radial-gradient(ellipse_at_center,color-mix(in_oklab,var(--clay)_15%,transparent),transparent_70%)]" />
+          <div aria-hidden className="pointer-events-none absolute inset-0 rounded-none bg-[radial-gradient(ellipse_at_center,color-mix(in_oklab,var(--clay)_15%,transparent),transparent_70%)]" />
           {sideProducts.map((item, index) => <m.div key={item.id} aria-hidden
             style={still ? { x: index ? 36 : -36, rotate: index ? 9 : -10, opacity: .5 } : { x: index ? rightX : leftX, rotate: index ? rightRotate : leftRotate, opacity: sideOpacity }}
             className="mobile-story-print pointer-events-none absolute top-1/2 -translate-y-1/2 rounded-2xl border border-border bg-cream p-1.5 shadow-print">
@@ -86,7 +86,7 @@ export function MobileStory({ products, chosen, reduced }: { products: RotationI
               aria-label={`Explore ${chosen.title} by ${chosen.brand}`} className="group block rounded-2xl border border-border bg-raised p-1.5 shadow-lift focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-clay">
               <div className="relative overflow-hidden rounded-xl">
                 <Img src={chosen.image} alt={chosen.title} eager fallbackLabel={chosen.brand} className={`aspect-[4/5] w-full ${productImageFit(chosen.category)}`} />
-                <span className="absolute left-2 top-2 rounded-full bg-paper/95 px-2.5 py-1 text-[8px] font-bold uppercase tracking-[.12em] text-ink">On today’s board</span>
+                <span className="absolute left-2 top-2 rounded-none bg-paper/95 px-2.5 py-1 text-[8px] font-bold uppercase tracking-[.12em] text-ink">On today’s board</span>
               </div>
               <div className="flex min-h-11 items-center justify-between gap-2 px-2 py-2">
                 <span className="min-w-0"><span className="block truncate font-display text-[15px] italic leading-tight">{chosen.brand}</span><span className="mt-0.5 block text-[9px] text-ink/60">Explore the drop</span></span>

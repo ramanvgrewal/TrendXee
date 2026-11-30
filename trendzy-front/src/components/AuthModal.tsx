@@ -14,7 +14,7 @@ export function AuthModal({ isOpen, onClose }: { isOpen: boolean; onClose: () =>
 
   return (
     <Dialog open={isOpen} onOpenChange={(open) => !open && onClose()}>
-      <DialogContent className="max-w-md overflow-y-auto rounded-[28px] border border-0 bg-raised shadow-lift p-0 text-ink">
+      <DialogContent className="max-w-md overflow-y-auto rounded-[2px] border border-0 bg-raised shadow-lift p-0 text-ink">
         <div className="linen px-5 pb-8 pt-10 sm:px-8">
           <p className="hand text-lg text-clay-ink">pin what you like</p>
           <DialogHeader className="mt-1 space-y-3 text-left">

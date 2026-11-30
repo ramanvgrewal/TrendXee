@@ -12,7 +12,7 @@ type TrustBadgeProps = {
 };
 
 const chip =
-  "relative z-20 pointer-events-auto inline-flex shrink-0 cursor-default items-center gap-1 rounded-full border border-border bg-cream px-2 py-0.5 font-body text-[12px] font-semibold not-italic leading-4 text-ink/80";
+  "relative z-20 pointer-events-auto inline-flex shrink-0 cursor-default items-center gap-1 rounded-none border border-border bg-cream px-2 py-0.5 font-body text-[12px] font-semibold not-italic leading-4 text-ink/80";
 
 /**
  * What we actually know about a brand, and nothing more: a star rating only

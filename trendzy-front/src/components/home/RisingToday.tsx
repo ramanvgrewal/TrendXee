@@ -44,7 +44,7 @@ export function RisingToday({ items }: { items: RotationItem[] }) {
       <div className="flex flex-wrap items-end justify-between gap-x-6 gap-y-3">
         <div>
           <p className="eyebrow flex items-center gap-2 text-ink/70">
-            <span className="inline-block size-1.5 rounded-full bg-clay" /> On the board now
+            <span className="inline-block size-1.5 rounded-none bg-clay" /> On the board now
           </p>
           <h2 id="rising-heading" className="mt-3 font-display text-[clamp(2rem,3.6vw,3.25rem)] leading-none tracking-[-0.025em]">
             Rising <em className="italic text-clay">this week</em>
@@ -63,7 +63,7 @@ export function RisingToday({ items }: { items: RotationItem[] }) {
           return (
             <ScrollReveal as="li" key={item.id} index={i} y={20} className="group/rise relative min-w-0">
               <div className="relative">
-                <div className="relative aspect-[4/5] overflow-hidden rounded-2xl bg-cream shadow-card transition-shadow duration-[350ms] group-hover/rise:shadow-lift sm:rounded-[20px]">
+                <div className="relative aspect-[4/5] overflow-hidden rounded-2xl bg-cream shadow-card transition-shadow duration-[350ms] group-hover/rise:shadow-lift sm:rounded-[2px]">
                   <Img
                     src={item.image}
                     alt={`${item.title} by ${item.brand || "an indie label"}`}
@@ -71,7 +71,7 @@ export function RisingToday({ items }: { items: RotationItem[] }) {
                     className={`h-full w-full ${productImageFit(item.category)} ${shoe ? "" : "group-hover/rise:scale-[1.03]"}`}
                   />
                   {off && (
-                    <span className="absolute left-2.5 top-2.5 rounded-full bg-stamp-clay px-2 py-0.5 text-[11px] font-bold text-paper sm:left-3.5 sm:top-3.5">−{off}%</span>
+                    <span className="absolute left-2.5 top-2.5 rounded-none bg-stamp-clay px-2 py-0.5 text-[11px] font-bold text-paper sm:left-3.5 sm:top-3.5">−{off}%</span>
                   )}
                   {busy && <span role="status" className="absolute inset-0 grid place-items-center bg-paper/60 text-[13px] font-semibold text-ink">Opening…</span>}
                 </div>
@@ -93,7 +93,7 @@ export function RisingToday({ items }: { items: RotationItem[] }) {
                     onClick={() => void open(item)}
                     data-cursor="explore"
                     data-cursor-label="Open"
-                    className="text-left transition-colors after:absolute after:inset-0 after:rounded-[20px] group-hover/rise:text-clay disabled:cursor-wait"
+                    className="text-left transition-colors after:absolute after:inset-0 after:rounded-[2px] group-hover/rise:text-clay disabled:cursor-wait"
                   >
                     {item.title || item.trendName}
                   </button>
