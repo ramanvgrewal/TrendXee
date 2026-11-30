@@ -3,7 +3,9 @@ package com.trendzy.api.controller;
 import com.trendzy.api.config.SecurityConfigAccess;
 import com.trendzy.api.model.BrandReview;
 import com.trendzy.api.repository.BrandReviewRepository;
+import com.trendzy.api.service.BrandRatingService;
 import org.junit.jupiter.api.Test;
+import org.springframework.data.mongodb.core.ReactiveMongoTemplate;
 import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
 import org.springframework.security.core.authority.SimpleGrantedAuthority;
 import org.springframework.security.core.context.ReactiveSecurityContextHolder;
@@ -18,7 +20,7 @@ import static org.mockito.Mockito.*;
 
 class BrandAndRatingSafetyTest {
     private final BrandReviewRepository reviews = mock(BrandReviewRepository.class);
-    private final BrandController brands = new BrandController(reviews);
+    private final BrandController brands = new BrandController(reviews, mock(BrandRatingService.class), mock(ReactiveMongoTemplate.class));
 
     private static <T> Mono<T> asUser(Mono<T> mono, String userId) {
         var auth = new UsernamePasswordAuthenticationToken(userId, null, List.of(new SimpleGrantedAuthority("ROLE_USER")));
