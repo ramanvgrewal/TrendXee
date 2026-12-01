@@ -364,6 +364,8 @@ public class EditController {
                             .onErrorReturn(List.of())
                             .map(catalogues -> {
                                 mergeCatalogue(groups, catalogues);
+                                // Tabs follow the store's own categories ("Shirts", "Cargo Pants") where it has them.
+                                StoreTypes.label(groups, catalogues);
                                 Map<String, Object> pick = cardSeasonPick;
                                 if (pick == null) {
                                     for (Map<String, Object> g : groups) {
@@ -386,6 +388,50 @@ public class EditController {
                 })
                 .zipWith(shopperRatings())
                 .map(t -> withRating(t.getT1(), t.getT2(), String.valueOf(t.getT1().get("brand"))));
+    }
+
+    /** $lookup stage: product counts of the catalogues of any of a label's spellings, as "cat": [{n}]. */
+    static Document catalogueCountAny(String keysField) {
+        return new Document("$lookup", new Document("from", "brand_catalog")
+                .append("let", new Document("k", keysField))
+                .append("pipeline", List.of(
+                        new Document("$match", new Document("$expr", new Document("$in", List.of("$brandKey", "$$k")))),
+                        new Document("$project", new Document("n", new Document("$size", "$products")))))
+                .append("as", "cat"));
+    }
+
+    /** The most used spelling in a list of card brand names, best card first on a tie. */
+    static String commonName(List<String> names) {
+        if (names == null || names.isEmpty()) return null;
+        Map<String, Integer> counts = new LinkedHashMap<>();
+        for (String n : names) if (n != null && !n.isBlank()) counts.merge(n.trim(), 1, Integer::sum);
+        String best = null;
+        int most = 0;
+        for (Map.Entry<String, Integer> e : counts.entrySet()) if (e.getValue() > most) { best = e.getKey(); most = e.getValue(); }
+        return best;
+    }
+
+    /** How the heat index and the directory name one label: its Instagram handle, else its name. */
+    static String labelKey(Object handle, Object brand) {
+        String h = handle == null ? "" : handle.toString().trim();
+        return (h.isEmpty() ? Objects.toString(brand, "").trim() : h).toLowerCase(Locale.ROOT);
+    }
+
+    /**
+     * Each label's place in the heat index (independent labels that post, best first). Every brand list
+     * orders by this, then by score, so "highest hype" means the same thing everywhere on the site.
+     */
+    private Mono<Map<String, Integer>> hypeRanks() {
+        return heat(80, 150_000).map(heat -> {
+            Map<String, Integer> ranks = new HashMap<>();
+            if (heat.get("brands") instanceof List<?> list) {
+                int rank = 0;
+                for (Object o : list) {
+                    if (o instanceof Map<?, ?> row) ranks.putIfAbsent(labelKey(row.get("handle"), row.get("brand")), ++rank);
+                }
+            }
+            return ranks;
+        }).onErrorReturn(Map.of());
     }
 
     /** $lookup stage: product counts of the brand's store catalogue(s), as "cat": [{n}]. */
@@ -491,7 +537,10 @@ public class EditController {
         List<Document> pipeline = List.of(
                 new Document("$match", match),
                 new Document("$sort", new Document("trendScore", -1)),
-                new Document("$group", new Document("_id", new Document("$toLower", "$signalProducts.underdog.brandName"))
+                // One row per label, as in the heat index: spellings that share an Instagram handle ("Off Duty", "Offduty") are one label.
+                new Document("$group", new Document("_id", new Document("$toLower", new Document("$ifNull", List.of("$brandInstagramHandle", "$signalProducts.underdog.brandName"))))
+                        .append("brandKeys", new Document("$addToSet", new Document("$toLower", "$signalProducts.underdog.brandName")))
+                        .append("names", new Document("$push", "$signalProducts.underdog.brandName"))
                         .append("brand", new Document("$first", "$signalProducts.underdog.brandName"))
                         .append("handle", new Document("$first", "$brandInstagramHandle"))
                         .append("followers", new Document("$max", "$brandHypeSignals.followers"))
@@ -499,25 +548,40 @@ public class EditController {
                         .append("cards", new Document("$sum", 1))
                         .append("pooled", new Document("$sum", new Document("$size", new Document("$ifNull", List.of("$underdogProductsPool", List.of())))))
                         .append("imageUrl", new Document("$first", "$signalProducts.underdog.imageUrl"))),
-                catalogueCount("$_id"),
+                catalogueCountAny("$brandKeys"),
                 new Document("$addFields", new Document("catalogCount", new Document("$sum", "$cat.n"))),
-                new Document("$project", new Document("cat", 0)),
-                new Document("$sort", new Document("_id", 1)));
+                new Document("$project", new Document("cat", 0).append("brandKeys", 0)),
+                new Document("$sort", new Document("brand", 1)));
         return mongo.getCollection("trends")
                 .flatMapMany(col -> Flux.from(col.aggregate(pipeline)))
                 .map(doc -> {
                     Map<String, Object> row = new LinkedHashMap<>(doc);
                     row.remove("_id");
+                    row.remove("names");
+                    // A label written several ways goes by the spelling most of its cards use (best card first on a tie).
+                    String name = commonName(doc.getList("names", String.class));
+                    if (name != null) row.put("brand", name);
                     int catalog = doc.get("catalogCount") instanceof Number n ? n.intValue() : 0;
                     int pooled = doc.get("pooled") instanceof Number n ? n.intValue() : 0;
                     row.put("pieces", Math.max(catalog, pooled));
                     return row;
                 })
                 .collectList()
+                .map(rows -> {
+                    List<Map<String, Object>> sorted = new ArrayList<>(rows);
+                    sorted.sort(Comparator.comparing(r -> String.valueOf(r.get("brand")), String.CASE_INSENSITIVE_ORDER));
+                    return sorted;
+                })
                 .zipWith(shopperRatings())
+                .zipWith(hypeRanks())
                 .map(t -> {
-                    List<Map<String, Object>> rows = t.getT1().stream()
-                            .map(row -> withRating(row, t.getT2(), String.valueOf(row.get("brand")))).toList();
+                    Map<String, Integer> ranks = t.getT2();
+                    List<Map<String, Object>> rows = t.getT1().getT1().stream()
+                            .map(row -> {
+                                Map<String, Object> rated = withRating(row, t.getT1().getT2(), String.valueOf(row.get("brand")));
+                                rated.put("hypeRank", ranks.get(labelKey(row.get("handle"), row.get("brand"))));
+                                return rated;
+                            }).toList();
                     Map<String, Object> result = new LinkedHashMap<>();
                     result.put("total", rows.size());
                     result.put("brands", rows);

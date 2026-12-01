@@ -137,6 +137,33 @@ export function mergeBrandGroups(groups: BrandGroup[]): BrandGroup[] {
   return [...merged.values()];
 }
 
+/** A brand page product with its store's own category ("Shirts", "Cargo Pants"), as the brand endpoint tags it. */
+export type StoreProduct = ProductMatch & { type?: string };
+export type ShelfItem = { product: StoreProduct; category: string; subcategory: string; isPick: boolean };
+export type Shelf = { label: string; items: ShelfItem[] };
+
+/**
+ * A brand's products by its own store's categories, biggest first. Each product keeps
+ * TrendXee's category and subcategory for the product view, and TrendXee picks lead their shelf.
+ * A product without a store category stays under TrendXee's subcategory.
+ */
+export function storeShelves(groups: BrandGroup[]): Shelf[] {
+  const shelves = new Map<string, Shelf>();
+  for (const group of groups) {
+    group.products.forEach((product: StoreProduct, i) => {
+      const label = product.type?.trim() || group.subcategory;
+      if (!label) return;
+      const key = label.toLowerCase();
+      let shelf = shelves.get(key);
+      if (!shelf) shelves.set(key, (shelf = { label, items: [] }));
+      shelf.items.push({ product, category: group.category, subcategory: group.subcategory, isPick: i === 0 && !!group.trendId });
+    });
+  }
+  const list = [...shelves.values()];
+  for (const shelf of list) shelf.items.sort((a, b) => Number(b.isPick) - Number(a.isPick));
+  return list.sort((a, b) => b.items.length - a.items.length || a.label.localeCompare(b.label));
+}
+
 /** 66269 → "66.3K", 1418636 → "1.4M". */
 export function compactCount(value?: number | null) {
   if (value == null || !Number.isFinite(value) || value <= 0) return null;
@@ -185,12 +212,31 @@ export type DirectoryBrand = {
   imageUrl?: string;
   ratingAverage?: number;
   ratingCount?: number;
+  /** Place in the heat index (independent labels that post, as in the lineup); none for the rest. */
+  hypeRank?: number | null;
 };
 
 export async function getBrandDirectory(): Promise<{ total: number; brands: DirectoryBrand[] }> {
   const data = await getJson("/api/v2/edit/brands");
   const brands = (Array.isArray(data?.brands) ? data.brands : []).filter((b: DirectoryBrand) => b?.brand);
   return { total: Number(data?.total) || brands.length, brands };
+}
+
+/** The brand list for the menus and the search box: fetched when one opens, then shared across pages. */
+export const brandDirectoryQuery = {
+  queryKey: ["brand-directory"] as const,
+  queryFn: () => getBrandDirectory(),
+  staleTime: 10 * 60_000,
+};
+
+/**
+ * Highest hype first, the same order everywhere: the lineup's labels in its order, then every
+ * other label by score, then A to Z.
+ */
+export function byHype<T extends { brand: string; score?: number; hypeRank?: number | null }>(brands: T[]): T[] {
+  const rank = (b: T) => b.hypeRank ?? Number.POSITIVE_INFINITY;
+  return [...brands].sort((a, b) =>
+    (rank(a) === rank(b) ? 0 : rank(a) - rank(b)) || (b.score ?? 0) - (a.score ?? 0) || a.brand.localeCompare(b.brand, "en", { sensitivity: "base" }));
 }
 
 /** "today", "yesterday", "3 days ago", "2 weeks ago" — relative to a fixed "now" so server and browser agree. */

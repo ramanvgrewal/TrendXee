@@ -86,7 +86,6 @@ export function LaneBrands({ laneId, labels, failed }: { laneId: string; labels?
                 <Link
                   to="/brand/$name"
                   params={{ name: b.brand }}
-                  search={{ lane: laneId }}
                   {...bind(b.images[0], b.brand)}
                   className="group/row flex min-h-14 items-center justify-between gap-4 border-b border-ink/15 py-3"
                 >
@@ -130,7 +129,6 @@ function LabelRow({ label: b, laneId, eager }: { label: LaneLabel; laneId: strin
       <Link
         to="/brand/$name"
         params={{ name: b.brand }}
-        search={{ lane: laneId }}
         className="group/row grid gap-4 border-b border-ink/15 py-5 hover:bg-ink/[0.03] sm:py-6 lg:grid-cols-[minmax(0,1fr)_minmax(0,30rem)] lg:items-center lg:gap-10 xl:grid-cols-[minmax(0,1fr)_minmax(0,36rem)]"
       >
         <span className="min-w-0">

@@ -1,11 +1,9 @@
 import { Link, useLocation } from "@tanstack/react-router";
 import { InstagramLink } from "@/components/InstagramLink";
-import { aesthetics } from "@/lib/mock-data";
-import { laneLabel } from "@/lib/format";
 
 export function SiteFooter() {
   const { pathname } = useLocation();
-  const hasAudienceDock = pathname === "/" || pathname === "/lanes" || pathname.startsWith("/aesthetic/");
+  const hasAudienceDock = pathname === "/" || pathname.startsWith("/aesthetic/");
 
   const linkClass = "ed-link inline-flex min-h-11 items-center py-1 text-left text-[14px] text-ink/70 hover:text-clay";
 
@@ -26,27 +24,45 @@ export function SiteFooter() {
           <InstagramLink className="mt-4 text-[14px] text-ink/70 transition-colors hover:text-clay" />
         </div>
 
-        <nav aria-label="Lanes" className="col-span-2 lg:col-span-3">
-          <p className="eyebrow text-ink/70">Lanes</p>
+        <nav aria-label="Brands" className="col-span-2 lg:col-span-3">
+          <p className="eyebrow text-ink/70">Brands</p>
           <ul className="mt-4 grid grid-cols-2 gap-x-6 gap-y-2.5">
-            {aesthetics.map((a) => (
-              <li key={a.id}>
-                <Link to="/aesthetic/$id" params={{ id: a.id }} className={linkClass}>
-                  {laneLabel(a.name)}
-                </Link>
-              </li>
-            ))}
+            <li>
+              <Link to="/brands" className={linkClass}>
+                All brands, A to Z
+              </Link>
+            </li>
+            <li>
+              <Link to="/brands" search={{ order: "hype" }} className={linkClass}>
+                Highest hype
+              </Link>
+            </li>
+            <li>
+              <Link to="/" hash="heat" className={linkClass}>
+                Whose hype is rising
+              </Link>
+            </li>
+            <li>
+              <Link to="/" hash="lineup" className={linkClass}>
+                This week's lineup
+              </Link>
+            </li>
+            <li>
+              <Link to="/" hash="edit" className={linkClass}>
+                The winter edit
+              </Link>
+            </li>
+            <li>
+              <Link to="/" hash="brands" className={linkClass}>
+                Every label, by hype
+              </Link>
+            </li>
           </ul>
         </nav>
 
         <nav aria-label="TrendXee" className="lg:col-span-2">
           <p className="eyebrow text-ink/70">TrendXee</p>
           <ul className="mt-4 space-y-2.5">
-            <li>
-              <Link to="/trending-streetwear" className={linkClass}>
-                Discover streetwear
-              </Link>
-            </li>
             <li>
               <Link to="/about" className={linkClass}>
                 About

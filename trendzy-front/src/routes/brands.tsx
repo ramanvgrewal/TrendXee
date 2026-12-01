@@ -1,13 +1,15 @@
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { pageSeo } from "@/lib/seo";
 import { Img } from "@/components/Img";
 import { SectionTitle } from "@/components/edit/SectionTitle";
 import { RatingChip } from "@/components/edit/Stars";
 import { useFollowPreview } from "@/components/edit/FollowPreview";
-import { compactCount, getBrandDirectory, type DirectoryBrand } from "@/lib/edit";
+import { byHype, compactCount, getBrandDirectory, type DirectoryBrand } from "@/lib/edit";
 
 export const Route = createFileRoute("/brands")({
+  // ?order=hype opens the list highest hype first (the menus link to it).
+  validateSearch: (search: Record<string, unknown>): { order?: "hype" } => (search.order === "hype" ? { order: "hype" } : {}),
   loader: () => getBrandDirectory(),
   staleTime: 5 * 60_000,
   head: () => pageSeo({
@@ -25,15 +27,18 @@ function letterOf(name: string) {
 
 function BrandsPage() {
   const { total, brands } = Route.useLoaderData();
+  const { order: requested } = Route.useSearch();
   const [query, setQuery] = useState("");
-  const [order, setOrder] = useState<"az" | "hype">("az");
+  const [order, setOrder] = useState<"az" | "hype">(requested === "hype" ? "hype" : "az");
+  // A second "by hype" link while already here still switches the list.
+  useEffect(() => { if (requested === "hype") setOrder("hype"); }, [requested]);
   const { bind, layer } = useFollowPreview();
 
   const shown = useMemo(() => {
     const q = query.trim().toLowerCase();
     const list = q ? brands.filter((b) => b.brand.toLowerCase().includes(q) || (b.handle ?? "").toLowerCase().includes(q)) : brands;
     return order === "hype"
-      ? [...list].sort((a, b) => (b.score ?? 0) - (a.score ?? 0))
+      ? byHype(list)
       : [...list].sort((a, b) => a.brand.localeCompare(b.brand, "en", { sensitivity: "base" }));
   }, [brands, query, order]);
 
@@ -51,7 +56,7 @@ function BrandsPage() {
     <div className="px-5 pb-[clamp(4rem,8vw,7rem)] pt-[clamp(2.5rem,6vw,5rem)] sm:px-8">
       <div className="mx-auto max-w-[1360px]">
         <SectionTitle id="brands-heading" title="Every label on TrendXee" hindi="सारे लेबल, एक जगह">
-          {total} independent Indian labels. Open one to see every piece from its own store, sorted into TrendXee categories.
+          {total} independent Indian labels. Open one to see every piece from its own store, in the store's own categories.
         </SectionTitle>
 
         <div className="mt-10 flex flex-wrap items-center gap-3 border-y border-ink/15 py-4">

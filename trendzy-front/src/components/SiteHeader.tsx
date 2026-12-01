@@ -23,13 +23,12 @@ import { Magnetic } from "@/motion/Magnetic";
 import { ease, spring } from "@/motion/tokens";
 import { businessApiFetch } from "@/lib/api";
 import { currentUserQuery, type CurrentUser } from "@/lib/user";
-import { aesthetics } from "@/lib/mock-data";
-import { laneLabel } from "@/lib/format";
+import { brandDirectoryQuery, byHype } from "@/lib/edit";
 
-type NavKey = "lanes" | "about" | "archive" | "journal" | null;
+type NavKey = "brands" | "about" | "archive" | "journal" | null;
 
 function activeKey(pathname: string): NavKey {
-  if (pathname === "/lanes" || pathname === "/trending-streetwear" || pathname.startsWith("/aesthetic/")) return "lanes";
+  if (pathname === "/brands" || pathname.startsWith("/brand/")) return "brands";
   if (pathname === "/about") return "about";
   if (pathname === "/archive") return "archive";
   if (pathname.startsWith("/journal")) return "journal";
@@ -78,8 +77,8 @@ export function SiteHeader() {
         <div className="flex min-w-0 items-center">
           <nav aria-label="Main" className="hidden items-center gap-1 lg:flex">
             <NavLink to="/" hash="edit" label="Winter edit" />
-            <NavLink to="/brands" label="Brands" />
-            <LanesMenu active={active === "lanes"} />
+            <BrandsMenu active={active === "brands"} />
+            <NavLink to="/" hash="heat" label="Hype" />
             <NavLink to="/journal" label="Journal" active={active === "journal"} />
           </nav>
           <div className="lg:hidden">
@@ -182,16 +181,22 @@ function ActivePill() {
   );
 }
 
-function LanesMenu({ active }: { active: boolean }) {
+const piecesLabel = (n?: number) => `${(n ?? 0).toLocaleString("en-IN")} ${n === 1 ? "piece" : "pieces"}`;
+
+/** The brands with the highest hype, and the ways to every brand. Loads when first opened. */
+function BrandsMenu({ active }: { active: boolean }) {
+  const [open, setOpen] = useState(false);
+  const { data, isError } = useQuery({ ...brandDirectoryQuery, enabled: open });
+  const top = data ? byHype(data.brands).slice(0, 10) : [];
   return (
-    <DropdownMenu modal={false}>
+    <DropdownMenu modal={false} open={open} onOpenChange={setOpen}>
       <Magnetic max={4}>
         <DropdownMenuTrigger
           className={`group/nav relative inline-flex h-10 items-center gap-1 px-3 text-[15px] font-medium outline-none transition-colors data-[state=open]:text-ink ${
             active ? "text-ink" : "text-ink/70 hover:text-ink"
           }`}
         >
-          <span className="relative">Lanes</span>
+          <span className="relative">Brands</span>
           <ChevronDown className="relative size-3.5 transition-transform duration-300 group-data-[state=open]/nav:rotate-180" />
         </DropdownMenuTrigger>
       </Magnetic>
@@ -200,28 +205,37 @@ function LanesMenu({ active }: { active: boolean }) {
         sideOffset={10}
         className="w-[30rem] rounded-[20px] border-0 bg-raised p-3 shadow-lift data-[state=open]:duration-200"
       >
-        <div className="grid grid-cols-2 gap-1">
-          {aesthetics.map((a, i) => (
-            <DropdownMenuItem key={a.id} asChild className="rounded-xl p-0 focus:bg-ink/[0.05]">
-              <Link to="/aesthetic/$id" params={{ id: a.id }} className="flex items-start gap-3 px-3 py-2.5">
-                <span className="mt-0.5 font-mono text-[10px] font-bold text-clay-ink">{String(i + 1).padStart(2, "0")}</span>
-                <span className="min-w-0">
-                  <span className="block font-display text-lg leading-tight">{laneLabel(a.name)}</span>
-                  <span className="block truncate text-[12px] text-ink/70">{a.vibeTags.slice(0, 3).join(" · ")}</span>
-                </span>
-              </Link>
-            </DropdownMenuItem>
-          ))}
-        </div>
+        <p className="px-3 pb-2 pt-1 text-[13px] font-semibold text-ink/60">Highest hype right now</p>
+        {top.length > 0 ? (
+          <div className="grid grid-cols-2 gap-1">
+            {top.map((b, i) => (
+              <DropdownMenuItem key={b.brand} asChild className="rounded-xl p-0 focus:bg-ink/[0.05]">
+                <Link to="/brand/$name" params={{ name: b.brand }} className="flex items-baseline gap-3 px-3 py-2.5">
+                  <span className="w-5 shrink-0 text-[12px] font-semibold tabular-nums text-clay-ink">{i + 1}</span>
+                  <span className="min-w-0">
+                    <span className="block truncate font-display text-lg leading-tight">{b.brand}</span>
+                    <span className="block text-[12px] text-ink/70">{piecesLabel(b.pieces)}</span>
+                  </span>
+                </Link>
+              </DropdownMenuItem>
+            ))}
+          </div>
+        ) : isError ? (
+          <p className="px-3 py-2 text-[13px] text-ink/70">The list didn't load. Every brand is one click below.</p>
+        ) : (
+          <div className="grid grid-cols-2 gap-1" aria-hidden>
+            {Array.from({ length: 10 }, (_, i) => <div key={i} className="mx-3 my-2.5 h-9 animate-pulse rounded-md bg-ink/[0.06]" />)}
+          </div>
+        )}
         <DropdownMenuSeparator className="my-2 bg-border" />
         <DropdownMenuItem asChild className="rounded-xl focus:bg-ink/[0.05]">
-          <Link to="/lanes" className="flex items-center justify-between px-3 py-2 text-[13px] font-semibold">
-            See every lane <span aria-hidden>→</span>
+          <Link to="/brands" className="flex items-center justify-between px-3 py-2 text-[13px] font-semibold">
+            All brands, A to Z <span aria-hidden>→</span>
           </Link>
         </DropdownMenuItem>
         <DropdownMenuItem asChild className="rounded-xl focus:bg-ink/[0.05]">
-          <Link to="/trending-streetwear" className="flex items-center justify-between px-3 py-2 text-[13px] font-semibold">
-            Discover Indian streetwear <span aria-hidden>→</span>
+          <Link to="/brands" search={{ order: "hype" }} className="flex items-center justify-between px-3 py-2 text-[13px] font-semibold">
+            Every brand by hype <span aria-hidden>→</span>
           </Link>
         </DropdownMenuItem>
       </DropdownMenuContent>
@@ -304,6 +318,9 @@ function MobileMenu({
     hidden: { opacity: 0, y: 16 },
     show: (i: number) => ({ opacity: 1, y: 0, transition: { delay: 0.08 + i * 0.035, duration: 0.4, ease: ease.drift } }),
   };
+  // The sheet mounts only while open, so the brand list loads when the menu is first opened.
+  const { data, isError } = useQuery(brandDirectoryQuery);
+  const top = data ? byHype(data.brands).slice(0, 8) : [];
   let i = 0;
   return (
     <SheetContent side="right" aria-describedby={undefined} className="fibre flex h-dvh w-full flex-col overflow-y-auto overscroll-contain border-l border-border bg-raised p-0 pt-[env(safe-area-inset-top)] pb-[env(safe-area-inset-bottom)] ease-[cubic-bezier(0.32,0.72,0,1)] data-[state=closed]:duration-200 data-[state=open]:duration-300 sm:max-w-md">
@@ -311,27 +328,42 @@ function MobileMenu({
       <div className="flex h-16 items-center px-6 eyebrow text-ink/70">Menu</div>
       <AnimatePresence>
         <nav aria-label="Mobile" className="flex flex-1 flex-col px-6 pb-8">
-          <p className="mt-2 eyebrow text-clay-ink">Lanes</p>
-          <ul className="mt-3 grid grid-cols-2 gap-x-4">
-            {aesthetics.map((a, idx) => (
-              <m.li key={a.id} custom={i++} variants={item} initial="hidden" animate="show">
-                <Link
-                  to="/aesthetic/$id"
-                  params={{ id: a.id }}
-                  onClick={onNavigate}
-                  className="grid min-w-0 grid-cols-[auto_minmax(0,1fr)] items-baseline gap-2 border-b border-border py-3 font-display text-xl active:text-clay sm:text-2xl"
-                >
-                  <span className="font-mono text-[10px] font-bold text-clay-ink">{String(idx + 1).padStart(2, "0")}</span>
-                  <span className="min-w-0 [overflow-wrap:anywhere]">{laneLabel(a.name)}</span>
-                </Link>
-              </m.li>
-            ))}
-          </ul>
+          <p className="mt-2 eyebrow text-clay-ink">Brands with the highest hype</p>
+          <ol className="mt-2">
+            {top.length > 0
+              ? top.map((b, idx) => (
+                  <m.li key={b.brand} custom={i++} variants={item} initial="hidden" animate="show">
+                    <Link
+                      to="/brand/$name"
+                      params={{ name: b.brand }}
+                      onClick={onNavigate}
+                      className="grid min-h-14 min-w-0 grid-cols-[1.5rem_minmax(0,1fr)_auto] items-baseline gap-3 border-b border-border py-3 active:text-clay"
+                    >
+                      <span className="text-[13px] font-semibold tabular-nums text-clay-ink">{idx + 1}</span>
+                      <span className="min-w-0 truncate font-display text-[1.7rem] font-bold leading-tight tracking-[-0.02em]">{b.brand}</span>
+                      <span className="text-[13px] tabular-nums text-ink/60">{piecesLabel(b.pieces)}</span>
+                    </Link>
+                  </m.li>
+                ))
+              : !isError && Array.from({ length: 8 }, (_, idx) => (
+                  <li key={idx} aria-hidden className="flex min-h-14 items-center border-b border-border">
+                    <span className="h-6 w-2/3 animate-pulse rounded-md bg-ink/[0.06]" />
+                  </li>
+                ))}
+          </ol>
+          <m.div custom={i++} variants={item} initial="hidden" animate="show" className="mt-5 grid grid-cols-2 gap-2">
+            <Link to="/brands" onClick={onNavigate} className={`${ctaClass("primary", "lg")} w-full`}>
+              All brands
+            </Link>
+            <Link to="/brands" search={{ order: "hype" }} onClick={onNavigate} className={`${ctaClass("outline", "lg")} w-full`}>
+              By hype
+            </Link>
+          </m.div>
 
           <ul className="mt-8 space-y-1">
             {[
-              { to: "/lanes" as const, label: "All lanes" },
-              { to: "/trending-streetwear" as const, label: "Discover Indian streetwear" },
+              { to: "/" as const, hash: "edit", label: "The winter edit" },
+              { to: "/" as const, hash: "heat", label: "Whose hype is rising" },
               { to: "/" as const, hash: "engine", label: "How the engine works" },
               { to: "/about" as const, label: "About TrendXee" },
               { to: "/journal" as const, label: "The Journal" },

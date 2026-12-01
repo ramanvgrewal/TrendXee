@@ -8,16 +8,13 @@ import { Lineup } from "@/components/edit/Lineup";
 import { EditGallery } from "@/components/edit/EditGallery";
 import { JustDropped } from "@/components/edit/JustDropped";
 import { HeatBoard } from "@/components/edit/HeatBoard";
-import { LaneIndex } from "@/components/edit/LaneIndex";
+import { BrandIndex } from "@/components/edit/BrandIndex";
 import { ScrollProgress } from "@/motion/ScrollProgress";
 import { fetchLaneRotations, LANE_COVER_STALE_TIME, type RotationMap } from "@/lib/lanes";
 import { buildDailyBoard, indiaDateKey, untilNextIndiaDay } from "@/lib/daily-board";
 import { normalizeAudienceFilter } from "@/lib/audience";
 import { getFeaturedToday } from "@/lib/featured";
-import { getCatalogPage } from "@/lib/api";
-import { aesthetics } from "@/lib/mock-data";
-import { laneLabel } from "@/lib/format";
-import { getBrandDirectory, getDrops, getHeatIndex, getSeasonEdit } from "@/lib/edit";
+import { byHype, getBrandDirectory, getDrops, getHeatIndex, getSeasonEdit, type DirectoryBrand } from "@/lib/edit";
 
 function settled<T>(result: PromiseSettledResult<T>, fallback: T): T {
   if (result.status === "fulfilled") return result.value;
@@ -28,20 +25,19 @@ function settled<T>(result: PromiseSettledResult<T>, fallback: T): T {
 export const Route = createFileRoute("/")({
   loaderDeps: ({ search }) => ({ audience: normalizeAudienceFilter(search.audience) }),
   loader: async ({ deps }) => {
-    const [rotations, featured, season, heat, drops, counts, directory] = await Promise.allSettled([
+    const [rotations, featured, season, heat, drops, directory] = await Promise.allSettled([
       fetchLaneRotations(deps.audience),
       getFeaturedToday(deps.audience),
       getSeasonEdit(18),
       getHeatIndex(80),
       getDrops(14),
-      Promise.all(aesthetics.map(async (a) => {
-        try { return [a.id, (await getCatalogPage(a.id, 1, 0, deps.audience, {}, false)).total ?? 0] as const; }
-        catch { return [a.id, 0] as const; }
-      })),
       getBrandDirectory(),
     ]);
     const rotationMap = settled(rotations, {} as RotationMap);
     const dateKey = indiaDateKey();
+    const labels = settled(directory, { total: 0, brands: [] as DirectoryBrand[] });
+    // Only what the brand index shows, so the page carries no more than it needs.
+    const brands = byHype(labels.brands).map(({ brand, score, pieces, imageUrl, hypeRank }) => ({ brand, score, pieces, imageUrl, hypeRank }));
     return {
       rotationMap,
       dateKey,
@@ -50,8 +46,9 @@ export const Route = createFileRoute("/")({
       season: settled(season, { season: "WINTER" as const, items: [] }),
       heat: settled(heat, { brands: [], hasHistory: false }),
       drops: settled(drops, { items: [], days: 21 }),
-      laneCounts: Object.fromEntries(settled(counts, [])) as Record<string, number>,
-      labels: settled(directory, { total: 0, brands: [] }).total,
+      brands,
+      labels: labels.total,
+      totalPieces: brands.reduce((sum, b) => sum + (b.pieces ?? 0), 0),
     };
   },
   staleTime: 0,
@@ -61,7 +58,7 @@ export const Route = createFileRoute("/")({
 
 function Home() {
   const { audience = "ALL" } = Route.useSearch();
-  const { dateKey, dailyFive, lead, leadIsFeatured, loadedAt, season, heat, drops, laneCounts, labels, rotationMap } = Route.useLoaderData();
+  const { dateKey, dailyFive, lead, leadIsFeatured, loadedAt, season, heat, drops, brands, labels, totalPieces } = Route.useLoaderData();
   const router = useRouter();
   useEffect(() => {
     let refreshing = false;
@@ -78,17 +75,6 @@ function Home() {
     return () => { window.clearTimeout(timer); window.removeEventListener("focus", refresh); document.removeEventListener("visibilitychange", refresh); };
   }, [dateKey, loadedAt, router]);
 
-  const totalPieces = Object.values(laneCounts).reduce((sum, n) => sum + n, 0);
-  const lanes = aesthetics
-    .map((a) => ({
-      id: a.id,
-      name: laneLabel(a.name),
-      count: laneCounts[a.id] ?? 0,
-      cover: rotationMap[a.id]?.[0]?.image,
-    }))
-    .filter((a) => a.count > 0)
-    .sort((a, b) => b.count - a.count);
-
   return (
     <div key={audience} className="relative">
       <ScrollProgress />
@@ -99,7 +85,7 @@ function Home() {
       <HeatBoard brands={heat.brands} hasHistory={heat.hasHistory} />
       <TodaysFit key={`${dateKey}-${lead?.id ?? ""}`} candidates={lead ? [lead, ...dailyFive] : dailyFive} featured={leadIsFeatured} />
       <EngineSection />
-      <LaneIndex lanes={lanes} />
+      <BrandIndex brands={brands} total={labels} />
     </div>
   );
 }

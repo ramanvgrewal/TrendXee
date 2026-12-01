@@ -9,6 +9,7 @@ import { trendImage } from "@/components/TrendCard";
 import { formatPrice, laneLabel, productImageFit } from "@/lib/format";
 import { aesthetics } from "@/lib/mock-data";
 import { isSearchable, MAX_QUERY_LENGTH, normalizeSearchQuery, searchQuery, styleTarget, type SearchStyle } from "@/lib/search";
+import { brandDirectoryQuery, byHype } from "@/lib/edit";
 
 const IDEAS = ["baggy jeans", "waffle tee", "black oversized tee", "cargo pants", "hoodie"];
 const PREVIEW_SIZE = 6;
@@ -100,7 +101,7 @@ function SearchPanel({ onClose }: { onClose: () => void }) {
                 ))}
               </div>
             </Group>
-            <Lanes onClose={onClose} />
+            <Brands onClose={onClose} />
           </>
         ) : isError && !waiting ? (
           <div className="px-3 py-8" role="status">
@@ -111,8 +112,8 @@ function SearchPanel({ onClose }: { onClose: () => void }) {
           <p className="px-3 py-8 text-ink/70" role="status">Searching…</p>
         ) : empty ? (
           <>
-            <p className="px-3 py-6 text-ink/70" role="status">{waiting ? "Searching…" : `Nothing found for “${query}”. Check the spelling or browse a lane.`}</p>
-            {!waiting && <Lanes onClose={onClose} />}
+            <p className="px-3 py-6 text-ink/70" role="status">{waiting ? "Searching…" : `Nothing found for “${query}”. Check the spelling or open a brand below.`}</p>
+            {!waiting && <Brands onClose={onClose} />}
           </>
         ) : (
           <div className={`transition-opacity ${waiting ? "opacity-50" : ""}`}>
@@ -185,14 +186,21 @@ function Count({ value }: { value: number }) {
   return <span className="shrink-0 text-[13px] text-ink/60">{value} {value === 1 ? "piece" : "pieces"}</span>;
 }
 
-function Lanes({ onClose }: { onClose: () => void }) {
+/** The highest-hype brands as ways in while the box is empty or finds nothing. */
+function Brands({ onClose }: { onClose: () => void }) {
+  const { data } = useQuery(brandDirectoryQuery);
+  const top = data ? byHype(data.brands).slice(0, 8) : [];
+  if (!top.length) return null;
   return (
-    <Group title="Lanes">
+    <Group title="Brands with the highest hype">
       <div className="grid grid-cols-2">
-        {aesthetics.map((lane) => (
-          <Link key={lane.id} to="/aesthetic/$id" params={{ id: lane.id }} onClick={onClose} className={`${row} font-display text-lg`}>{laneLabel(lane.name)}</Link>
+        {top.map((b) => (
+          <Link key={b.brand} to="/brand/$name" params={{ name: b.brand }} onClick={onClose} className={`${row} min-w-0 font-display text-lg`}>
+            <span className="truncate">{b.brand}</span>
+          </Link>
         ))}
       </div>
+      <Link to="/brands" onClick={onClose} className={`${row} text-sm font-semibold underline underline-offset-4`}>All brands, A to Z</Link>
     </Group>
   );
 }

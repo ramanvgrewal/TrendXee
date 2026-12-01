@@ -1,0 +1,130 @@
+package com.trendzy.api.controller;
+
+import org.bson.Document;
+import org.junit.jupiter.api.Test;
+
+import java.util.ArrayList;
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Map;
+
+import static org.junit.jupiter.api.Assertions.*;
+
+class StoreTypesTest {
+
+    @Test void keepsTheStoresOwnNames() {
+        assertEquals("Shirts", StoreTypes.clean("Shirts"));
+        assertEquals("Cargo Pants", StoreTypes.clean("Cargo Pants"));
+        assertEquals("Y2K Fitted Shirt", StoreTypes.clean("Y2K Fitted Shirt"));
+        assertEquals("Co-ord Sets", StoreTypes.clean("Co-ord Sets"));
+    }
+
+    @Test void tidiesShoutingAndLowercase() {
+        assertEquals("T-Shirt", StoreTypes.clean("T-SHIRT"));
+        assertEquals("Caps", StoreTypes.clean("CAPS"));
+        assertEquals("Jacket", StoreTypes.clean("jacket"));
+    }
+
+    /** Real types from the stores we read. */
+    @Test void stripsCodesPricesAndGender() {
+        assertEquals("Sweatshirt", StoreTypes.clean("sweatshirt-300"));
+        assertEquals("Regular Tshirt", StoreTypes.clean("regular-tshirt-180"));
+        assertEquals("Shirt", StoreTypes.clean("Shirt, Men"));
+        assertEquals("T-shirts", StoreTypes.clean("T-shirts @799"));
+        assertEquals("Bracelet", StoreTypes.clean("Bracelet [22k gold plated ]"));
+        assertEquals("Compression Fit", StoreTypes.clean("Women’s Compression Fit"));
+        assertEquals("Handbag / Sling Bag", StoreTypes.clean("Women Handbag/ Sling Bag"));
+        assertEquals("Joggers", StoreTypes.clean("Jogger's"));
+        assertEquals("Bags", StoreTypes.clean("Acc_bags"));
+        assertEquals("T-Shirt", StoreTypes.clean("Apparel T-Shirt"));
+        assertEquals("Shirt", StoreTypes.clean("Apparel Shirt"));
+        assertEquals("Linen", StoreTypes.clean("label | 100% Linen - #000000"));
+    }
+
+    @Test void takesTheTypeFromDescriptivePipes() {
+        assertEquals("T-Shirt", StoreTypes.clean("T-Shirt | Oversized | Printed | Print Club | BAU"));
+        assertEquals("Sneakers", StoreTypes.clean("Sneakers for men | Casual Shoes for men"));
+        assertEquals("Hoodie", StoreTypes.clean("Winter | Hoodie | Oversized | Puff Printed | Centre Stage"));
+        assertEquals("Shorts", StoreTypes.clean("Bottom | Shorts | Centre Stage"));
+        assertEquals("Jacket", StoreTypes.clean("WINTER | JACKET | BOMBER | PLAIN | CENTRE STAGE"));
+        assertEquals("Oversized Fit", StoreTypes.clean("label | Oversized Fit - #000000"));
+        assertEquals("Bottoms", StoreTypes.clean("Bottoms"));
+    }
+
+    @Test void dropsTypesThatSayNothing() {
+        for (String junk : new String[] {null, "", "  ", "T", "Clothing", "Men", "men", "Women's", "Apparel", "product", "Others",
+                "100% cotton 240GSM standard oversized T-shirt"}) {
+            assertNull(StoreTypes.clean(junk), junk);
+        }
+    }
+
+    @Test void spellingsOfOneTypeShareAKey() {
+        assertEquals(StoreTypes.key("T-Shirts"), StoreTypes.key("Tshirt"));
+        assertEquals(StoreTypes.key("T-Shirt"), StoreTypes.key("T Shirts"));
+        assertEquals(StoreTypes.key("Tote Bags"), StoreTypes.key("Tote bag"));
+        assertEquals(StoreTypes.key("Jeans"), StoreTypes.key("jean"));
+        assertNotEquals(StoreTypes.key("Dress"), StoreTypes.key("Dres"));
+        assertNotEquals(StoreTypes.key("Shirts"), StoreTypes.key("T-Shirts"));
+    }
+
+    private static Map<String, Object> group(String sub, String... urls) {
+        Map<String, Object> g = new LinkedHashMap<>();
+        g.put("subcategory", sub);
+        List<Map<String, Object>> products = new ArrayList<>();
+        for (String url : urls) products.add(new LinkedHashMap<>(Map.of("shopUrl", "https://store.in/products/" + url)));
+        g.put("products", products);
+        return g;
+    }
+
+    private static Document catalogue(String... urlAndType) {
+        List<Document> products = new ArrayList<>();
+        for (int i = 0; i < urlAndType.length; i += 2) {
+            Document d = new Document("shopUrl", "https://www.store.in/products/" + urlAndType[i]);
+            if (urlAndType[i + 1] != null) d.put("productType", urlAndType[i + 1]);
+            products.add(d);
+        }
+        return new Document("products", products);
+    }
+
+    @SuppressWarnings("unchecked")
+    private static List<String> types(Map<String, Object> group) {
+        return ((List<Map<String, Object>>) group.get("products")).stream().map(p -> String.valueOf(p.get("type"))).toList();
+    }
+
+    @Test void productsTakeTheStoresTypeAndMergeSpellings() {
+        var tees = group("Graphic Tees", "a", "b", "c");
+        var shirts = group("Casual & Cuban Collar Shirts", "d");
+        StoreTypes.label(List.of(tees, shirts), List.of(catalogue("a", "T-Shirt", "b", "T-SHIRT", "c", "Oversized T-Shirt", "d", "SHIRT")));
+        assertEquals(List.of("T-Shirt", "T-Shirt", "Oversized T-Shirt"), types(tees));
+        assertEquals(List.of("Shirt"), types(shirts));
+    }
+
+    @Test void untypedProductsFollowTheirSubcategorysType() {
+        var tees = group("Graphic Tees", "a", "b", "c");
+        var caps = group("Caps & Headwear", "d");
+        StoreTypes.label(List.of(tees, caps), List.of(catalogue("a", "T-Shirts", "b", "T-Shirts", "c", null, "d", "Caps")));
+        assertEquals(List.of("T-Shirts", "T-Shirts", "T-Shirts"), types(tees));
+        assertEquals(List.of("Caps"), types(caps));
+    }
+
+    @Test void storesWithoutUsableTypesKeepOurSubcategories() {
+        var tees = group("Graphic Tees", "a");
+        var polos = group("Polo Tees", "b");
+        var shorts = group("Shorts & Jorts", "c");
+        StoreTypes.label(List.of(tees, polos, shorts), List.of(catalogue("a", "Clothing", "b", null, "c", "Men")));
+        assertEquals(List.of("Graphic Tees"), types(tees));
+        assertEquals(List.of("Shorts & Jorts"), types(shorts));
+        // One catch-all store type over three of our subcategories is no better.
+        var t2 = group("Graphic Tees", "a");
+        var p2 = group("Polo Tees", "b");
+        var s2 = group("Shorts & Jorts", "c");
+        StoreTypes.label(List.of(t2, p2, s2), List.of(catalogue("a", "Tops", "b", "Tops", "c", "Tops")));
+        assertEquals(List.of("Polo Tees"), types(p2));
+    }
+
+    @Test void aSingleTypeIsFineForASingleKindOfProduct() {
+        var sneakers = group("Sneakers", "a", "b");
+        StoreTypes.label(List.of(sneakers), List.of(catalogue("a", "Sneaker", "b", "Sneaker")));
+        assertEquals(List.of("Sneaker", "Sneaker"), types(sneakers));
+    }
+}

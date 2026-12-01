@@ -1,0 +1,161 @@
+package com.trendzy.api.controller;
+
+import java.util.ArrayList;
+import java.util.Collections;
+import java.util.Comparator;
+import java.util.HashMap;
+import java.util.HashSet;
+import java.util.List;
+import java.util.Locale;
+import java.util.Map;
+import java.util.Objects;
+import java.util.Set;
+import java.util.regex.Pattern;
+import org.bson.Document;
+
+/**
+ * Brand page tabs in the store's own words. Each product gets the brand's own product
+ * type ("Shirts", "Cargo Pants"), tidied, as "type". A store with no usable types keeps
+ * TrendXee's subcategories, and a product the store left untyped follows the type most
+ * of its subcategory has.
+ */
+final class StoreTypes {
+    private StoreTypes() {}
+
+    /** Longer than this is a product description, not a category. */
+    private static final int MAX_LENGTH = 30;
+    private static final Pattern BRACKETS = Pattern.compile("\\[[^\\]]*\\]|\\([^)]*\\)|\\{[^}]*\\}");
+    private static final Pattern COLOUR_CODE = Pattern.compile("#[0-9a-fA-F]{3,8}\\b");
+    private static final Pattern PRICE = Pattern.compile("(?i)(?:@|\\brs\\.?|\\binr|₹)\\s*\\d[\\d,]*");
+    private static final Pattern MEASURE = Pattern.compile("(?i)\\b\\d+(?:\\.\\d+)?\\s*(?:%|gsm\\b|k\\b)");
+    private static final Pattern NUMBER = Pattern.compile("\\b\\d+\\b");
+    private static final Pattern GENDER = Pattern.compile("(?i)\\b(?:for\\s+)?(?:men|man|women|woman|unisex|ladies|gents|boys|girls)(?:'?s)?\\b");
+    /** "Acc_bags", "Apparel Shirt": a store's filing word in front of the real type. */
+    private static final Pattern ACC_PREFIX = Pattern.compile("(?i)^\\s*(?:acc|apparel|clothing|fashion)\\s+(?=\\p{L})");
+    private static final Pattern POSSESSIVE = Pattern.compile("(?<=\\p{L})'s\\b");
+    /** "regular-tshirt" -> "regular tshirt", but "T-Shirt" and "Co-ord" keep their hyphen. */
+    private static final Pattern WORD_HYPHEN = Pattern.compile("(?<=\\p{L}{3})-(?=\\p{L}{3})");
+    private static final Pattern EDGES = Pattern.compile("^[\\s\\-,/&.:+]+|[\\s\\-,/&.:+]+$");
+    private static final Set<String> GENERIC = Set.of("", "clothing", "clothes", "apparel", "apparels", "product", "products",
+            "default", "all", "new", "new arrival", "new arrivals", "sale", "fashion", "other", "others", "misc", "general",
+            "item", "items", "label", "collection", "shop", "wear", "garment", "garments", "outfit", "outfits", "winter",
+            "summer", "season", "na", "n/a", "none", "null", "test", "merch");
+    /** Broad words a store writes before the real type: "Bottom | Shorts". */
+    private static final Set<String> LEADING = Set.of("top", "tops", "bottom", "bottoms", "accessories");
+
+    /** The store's product type as a tab label, or null when it says nothing useful. */
+    static String clean(String raw) {
+        if (raw == null || raw.isBlank()) return null;
+        String text = raw.replace('’', '\'').replace('‘', '\'').replace('_', ' ');
+        List<String> parts = new ArrayList<>();
+        // "T-Shirt | Oversized | Printed | BAU": the first segment is the type, the rest describe it.
+        for (String segment : text.split("\\|")) {
+            String part = tidy(segment);
+            if (part != null) parts.add(part);
+        }
+        for (int i = 0; i < parts.size(); i++) {
+            if (i < parts.size() - 1 && LEADING.contains(parts.get(i).toLowerCase(Locale.ROOT))) continue;
+            return parts.get(i);
+        }
+        return null;
+    }
+
+    private static String tidy(String segment) {
+        String t = BRACKETS.matcher(segment).replaceAll(" ");
+        t = COLOUR_CODE.matcher(t).replaceAll(" ");
+        t = PRICE.matcher(t).replaceAll(" ");
+        t = MEASURE.matcher(t).replaceAll(" ");
+        t = NUMBER.matcher(t).replaceAll(" ");
+        t = GENDER.matcher(t).replaceAll(" ");
+        t = ACC_PREFIX.matcher(t).replaceAll(" ");
+        t = POSSESSIVE.matcher(t).replaceAll("s");
+        t = WORD_HYPHEN.matcher(t).replaceAll(" ");
+        t = t.replaceAll("\\s*/\\s*", " / ").replaceAll("\\s+", " ");
+        t = EDGES.matcher(t).replaceAll("");
+        if (t.length() < 2 || t.length() > MAX_LENGTH || GENERIC.contains(t.toLowerCase(Locale.ROOT))) return null;
+        return casing(t);
+    }
+
+    /** "T-SHIRT" and "t-shirt" -> "T-Shirt"; a store's own mixed case is kept. */
+    static String casing(String text) {
+        boolean upper = text.equals(text.toUpperCase(Locale.ROOT));
+        boolean lower = text.equals(text.toLowerCase(Locale.ROOT));
+        if (!upper && !lower) return text;
+        StringBuilder out = new StringBuilder(text.length());
+        boolean start = true;
+        for (char ch : text.toLowerCase(Locale.ROOT).toCharArray()) {
+            out.append(start ? Character.toUpperCase(ch) : ch);
+            start = !Character.isLetterOrDigit(ch) && ch != '\'';
+        }
+        return out.toString();
+    }
+
+    /** One key for spellings of the same type: "T-Shirts", "Tshirt" and "T-SHIRT" match. */
+    static String key(String label) {
+        String k = label.toLowerCase(Locale.ROOT).replace("'", "").replace("&", " and ");
+        k = k.replaceAll("[^\\p{L}\\p{N}]+", " ").trim().replaceAll("\\bt shirt", "tshirt");
+        StringBuilder out = new StringBuilder();
+        for (String word : k.split(" ")) {
+            if (word.isEmpty()) continue;
+            if (word.length() > 3 && word.endsWith("s") && !word.endsWith("ss")) word = word.substring(0, word.length() - 1);
+            if (out.length() > 0) out.append(' ');
+            out.append(word);
+        }
+        return out.toString();
+    }
+
+    private record Item(Map<String, Object> product, String sub, String type) {}
+
+    /** Puts "type" on every product of a brand page's groups. */
+    @SuppressWarnings("unchecked")
+    static void label(List<Map<String, Object>> groups, List<Document> catalogues) {
+        Map<String, String> raw = new HashMap<>();
+        for (Document catalogue : catalogues) {
+            if (!(catalogue.get("products") instanceof List<?> list)) continue;
+            for (Object o : list) {
+                if (o instanceof Document d && d.getString("shopUrl") != null && d.get("productType") instanceof String type) {
+                    raw.putIfAbsent(EditController.productKey(d.getString("shopUrl")), type);
+                }
+            }
+        }
+        List<Item> items = new ArrayList<>();
+        Set<String> subs = new HashSet<>();
+        Map<String, Map<String, Integer>> spellings = new HashMap<>();
+        for (Map<String, Object> group : groups) {
+            String sub = Objects.toString(group.get("subcategory"), "");
+            subs.add(sub);
+            for (Map<String, Object> product : (List<Map<String, Object>>) group.get("products")) {
+                String type = clean(raw.get(EditController.productKey(String.valueOf(product.get("shopUrl")))));
+                if (type != null) spellings.computeIfAbsent(key(type), k -> new HashMap<>()).merge(type, 1, Integer::sum);
+                items.add(new Item(product, sub, type));
+            }
+        }
+        // One label per type: the store's most used spelling.
+        Map<String, String> names = new HashMap<>();
+        spellings.forEach((k, counts) -> names.put(k, top(counts)));
+        // One catch-all type over several of our subcategories ("Tops" for tees, polos and shirts) says nothing.
+        boolean useStore = names.size() > 1 || (names.size() == 1 && subs.size() < 3);
+        Map<String, Map<String, Integer>> votes = new HashMap<>();
+        if (useStore) {
+            for (Item item : items) {
+                if (item.type() != null) votes.computeIfAbsent(item.sub(), s -> new HashMap<>()).merge(key(item.type()), 1, Integer::sum);
+            }
+        }
+        for (Item item : items) {
+            String label;
+            if (!useStore) label = item.sub();
+            else if (item.type() != null) label = names.get(key(item.type()));
+            else {
+                Map<String, Integer> vote = votes.get(item.sub());
+                label = vote != null ? names.get(top(vote)) : names.getOrDefault(key(item.sub()), item.sub());
+            }
+            item.product().put("type", label == null || label.isBlank() ? item.sub() : label);
+        }
+    }
+
+    /** The most counted entry; ties go to the alphabetically first, so results are stable. */
+    private static String top(Map<String, Integer> counts) {
+        return Collections.max(counts.entrySet(), Map.Entry.<String, Integer>comparingByValue()
+                .thenComparing(Map.Entry.comparingByKey(Comparator.reverseOrder()))).getKey();
+    }
+}

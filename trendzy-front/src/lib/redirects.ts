@@ -2,6 +2,8 @@ import { SITE_ORIGIN } from "./seo";
 
 const aliases: Record<string, string> = {
   "/blog": "/journal", "/aesthetic/shoes": "/aesthetic/sneakers",
+  // Lanes gave way to brands: the old lane index lands on every brand.
+  "/lanes": "/brands",
   "/aesthetic/footwear": "/aesthetic/sneakers",
   "/aesthetic/accessories": "/aesthetic/caps",
   "/aesthetic/polos-and-regular": "/aesthetic/tees",
