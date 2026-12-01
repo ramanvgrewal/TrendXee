@@ -4,16 +4,14 @@ import { keepPreviousData, useQuery } from "@tanstack/react-query";
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from "@/components/ui/dialog";
 import { useAudience } from "@/components/AudienceFilter";
 import { SearchIcon } from "@/components/SearchIcon";
-import { Img } from "@/components/Img";
-import { trendImage } from "@/components/TrendCard";
-import { formatPrice, laneLabel, productImageFit } from "@/lib/format";
+import { laneLabel } from "@/lib/format";
 import { aesthetics } from "@/lib/mock-data";
-import { isSearchable, MAX_QUERY_LENGTH, normalizeSearchQuery, searchQuery } from "@/lib/search";
+import { brandPreviewQuery, isSearchable, MAX_QUERY_LENGTH, normalizeSearchQuery } from "@/lib/search";
 import { brandDirectoryQuery, byHype } from "@/lib/edit";
-import { WhoMakesIt } from "@/components/search/WhoMakesIt";
+import { BrandRow } from "@/components/search/BrandResults";
 
 const IDEAS = ["baggy jeans", "waffle tee", "black oversized tee", "cargo pants", "hoodie"];
-const PREVIEW_SIZE = 6;
+const PREVIEW_BRANDS = 5;
 const row = "flex min-h-11 items-center justify-between gap-4 rounded-xl px-3 py-2 transition-colors hover:bg-ink/[0.05] focus-visible:bg-ink/[0.05]";
 const chip = "inline-flex min-h-11 items-center rounded-none border border-border px-4 text-sm font-semibold text-ink/80 transition-colors hover:border-ink/40 hover:text-ink";
 
@@ -54,11 +52,11 @@ function SearchPanel({ onClose }: { onClose: () => void }) {
   }, [query]);
 
   const { data, isError, isFetching, refetch } = useQuery({
-    ...searchQuery(settled, audience, 1, PREVIEW_SIZE),
+    ...brandPreviewQuery(settled, audience, PREVIEW_BRANDS),
     placeholderData: keepPreviousData,
   });
   const waiting = isFetching || query !== settled;
-  const empty = data && !data.total && !data.brands.length && !data.styles.length;
+  const empty = data && !data.brands.length;
 
   /** Arrow keys walk from the input through the visible links. */
   const onKeyDown = (event: KeyboardEvent) => {
@@ -109,47 +107,18 @@ function SearchPanel({ onClose }: { onClose: () => void }) {
         ) : empty ? (
           <>
             <p className="px-3 py-6 text-ink/70" role="status">{waiting ? "Searching…" : `Nothing found for “${query}”. Check the spelling, or browse a lane or a brand below.`}</p>
-            {!waiting && <><WhoMakesIt query={settled} compact onNavigate={onClose} /><Lanes onClose={onClose} /><Brands onClose={onClose} /></>}
+            {!waiting && <><Lanes onClose={onClose} /><Brands onClose={onClose} /></>}
           </>
         ) : (
           <div className={`transition-opacity ${waiting ? "opacity-50" : ""}`}>
-            <WhoMakesIt query={settled} compact onNavigate={onClose} />
-            {data.brands.length > 0 && (
-              <Group title="Brands">
-                {data.brands.map((brand) => (
-                  <Link key={brand.name} to="/search" search={(previous) => ({ audience: previous.audience, q: normalizeSearchQuery(brand.name) })} onClick={onClose} className={row}>
-                    <span className="truncate font-display text-lg italic">{brand.name}</span>
-                    <Count value={brand.count} />
-                  </Link>
-                ))}
-              </Group>
-            )}
-            {data.trends.length > 0 && (
-              <Group title="Products">
-                {data.trends.map((trend) => {
-                  const product = trend.products.underdog;
-                  return (
-                    <Link key={trend.id} to="/search" search={(previous) => ({ audience: previous.audience, q: settled, trend: trend.id })} onClick={onClose} className={row}>
-                      <span className="flex min-w-0 items-center gap-3">
-                        <span className="block h-16 w-[52px] shrink-0 overflow-hidden rounded-lg bg-cream">
-                          <Img src={trendImage(trend)} alt="" className={`h-full w-full ${productImageFit(trend.aestheticId, true)}`} />
-                        </span>
-                        <span className="min-w-0">
-                          <span className="line-clamp-2 font-semibold leading-snug">{trend.name}</span>
-                          <span className="block truncate text-[13px] text-ink/70">{product?.brandName}</span>
-                        </span>
-                      </span>
-                      <span className="shrink-0 font-display tabular-nums">{formatPrice(product?.price, product?.currency)}</span>
-                    </Link>
-                  );
-                })}
-              </Group>
-            )}
-            {data.total > 0 && (
-              <Link to="/search" search={(previous) => ({ audience: previous.audience, q: settled })} onClick={onClose} className={`${row} mt-2 border-t border-border font-semibold text-clay-ink`}>
-                <span>{data.total === 1 ? "See the result" : `See all ${data.total} results`}</span> <span aria-hidden>→</span>
-              </Link>
-            )}
+            <Group title="Brands, highest hype first">
+              <ul>
+                {data.brands.map((maker) => <BrandRow key={maker.brand} maker={maker} compact onNavigate={onClose} />)}
+              </ul>
+            </Group>
+            <Link to="/search" search={(previous) => ({ audience: previous.audience, q: settled })} onClick={onClose} className={`${row} mt-2 border-t border-border font-semibold text-clay-ink`}>
+              <span>{data.totalBrands > data.brands.length ? `See all ${data.totalBrands} brands` : `See ${data.totalBrands === 1 ? "the brand" : `all ${data.totalBrands} brands`} with every match`}</span> <span aria-hidden>→</span>
+            </Link>
           </div>
         )}
       </div>
@@ -164,10 +133,6 @@ function Group({ title, children }: { title: string; children: ReactNode }) {
       {children}
     </section>
   );
-}
-
-function Count({ value }: { value: number }) {
-  return <span className="shrink-0 text-[13px] text-ink/60">{value} {value === 1 ? "piece" : "pieces"}</span>;
 }
 
 function Lanes({ onClose }: { onClose: () => void }) {

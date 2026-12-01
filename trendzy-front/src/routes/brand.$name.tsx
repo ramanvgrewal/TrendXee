@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import { useQueryClient } from "@tanstack/react-query";
-import { createFileRoute, Link, notFound } from "@tanstack/react-router";
+import { createFileRoute, Link, notFound, useRouter, type ErrorComponentProps } from "@tanstack/react-router";
 import { brandPageQuery, inPlace, pickTrendId, pieceHref, useProductView, type Piece } from "@/lib/product-view";
 import { pageSeo } from "@/lib/seo";
 import { Img } from "@/components/Img";
@@ -10,16 +10,22 @@ import { CatalogRequestError } from "@/lib/api";
 import { formatPrice, laneLabel } from "@/lib/format";
 import { retailerHref } from "@/lib/outbound";
 import { aesthetics } from "@/lib/mock-data";
-import { compactCount, getBrandPage, laneCategories, laneCount, laneNoun, seasonLabel, storeShelves, type BrandPageData, type BrandSignals } from "@/lib/edit";
+import { compactCount, getBrandPage, laneCategories, laneCount, laneNoun, productKeyOf, seasonLabel, storeShelves, type BrandPageData, type BrandSignals } from "@/lib/edit";
 
 /** More tabs than this fold behind a "more" button, so a store with 38 types stays readable. */
 const TAB_LIMIT = 10;
 const LANE_IDS = new Set(aesthetics.map((a) => a.id));
 
 export const Route = createFileRoute("/brand/$name")({
-  // ?lane=outerwear: arrived from a lane, so show that lane's store categories first (the page itself keeps one URL for search engines).
-  validateSearch: (search: Record<string, unknown>): { lane?: string } =>
-    typeof search.lane === "string" && LANE_IDS.has(search.lane) ? { lane: search.lane } : {},
+  // ?lane=outerwear: arrived from a lane, so show that lane's subcategories first (the page itself keeps one URL for search engines).
+  // ?tab=Baggy Jeans: arrived from a search, so open on that subcategory.
+  validateSearch: (search: Record<string, unknown>): { lane?: string; tab?: string } => {
+    const tab = typeof search.tab === "string" && search.tab.trim() && search.tab.length <= 80 ? search.tab.trim() : undefined;
+    return {
+      ...(typeof search.lane === "string" && LANE_IDS.has(search.lane) ? { lane: search.lane } : {}),
+      ...(tab ? { tab } : {}),
+    };
+  },
   loader: async ({ params }) => {
     try {
       return await getBrandPage(params.name);
@@ -29,6 +35,11 @@ export const Route = createFileRoute("/brand/$name")({
     }
   },
   staleTime: 5 * 60_000,
+  // A page the API has not built yet can take a few seconds: show its outline at once instead of a frozen click.
+  pendingMs: 150,
+  pendingMinMs: 300,
+  pendingComponent: BrandPending,
+  errorComponent: BrandError,
   head: ({ loaderData, params }) => {
     const brand = loaderData?.brand ?? params.name;
     return pageSeo({
@@ -94,15 +105,48 @@ function CreatorBuzz({ signals: s }: { signals: BrandSignals }) {
 
 const textLink = "underline decoration-ink/30 underline-offset-4 hover:text-[var(--signal)] hover:decoration-[var(--signal)]";
 
+function BrandPending() {
+  return (
+    <div className="mx-auto w-full max-w-[1440px] px-5 pb-24 sm:px-8" role="status" aria-label="Loading the brand">
+      <div className="border-b border-ink py-4"><div className="skeleton h-5 w-28" /></div>
+      <section className="grid gap-10 py-10 lg:grid-cols-2 lg:gap-12">
+        <div className="skeleton h-[clamp(26rem,60vw,45rem)]" />
+        <div className="flex flex-col justify-center gap-6">
+          <div className="skeleton h-8 w-48" />
+          <div className="skeleton h-24 w-3/4" />
+          <div className="skeleton h-20 w-full" />
+        </div>
+      </section>
+      <div className="grid grid-cols-2 gap-x-4 gap-y-10 border-t border-ink pt-10 md:grid-cols-3 lg:grid-cols-4">
+        {Array.from({ length: 8 }, (_, i) => <div key={i} className="skeleton aspect-[4/5]" />)}
+      </div>
+    </div>
+  );
+}
+
+function BrandError({ reset }: ErrorComponentProps) {
+  const router = useRouter();
+  return (
+    <section className="mx-auto w-full max-w-xl px-5 py-24 sm:px-8">
+      <h1 className="font-display text-4xl tracking-tight">This brand didn't load.</h1>
+      <p className="mt-3 text-ink/70">It's taking longer than it should on our side. Try again in a moment.</p>
+      <div className="mt-6 flex flex-wrap gap-3">
+        <button type="button" onClick={() => { reset(); void router.invalidate(); }} className="inline-flex min-h-11 items-center bg-ink px-6 text-[15px] font-semibold text-paper hover:opacity-85">Try again</button>
+        <Link to="/brands" className="inline-flex min-h-11 items-center border border-ink px-6 text-[15px] font-semibold hover:bg-ink hover:text-paper">All brands</Link>
+      </div>
+    </section>
+  );
+}
+
 function BrandPage() {
   const data = Route.useLoaderData();
   const { name } = Route.useParams();
-  const { lane } = Route.useSearch();
-  // Tabs and paging start fresh for each label and each lane.
-  return <BrandView key={`${data.brand}|${lane ?? ""}`} data={data} name={name} laneId={lane} />;
+  const { lane, tab, piece } = Route.useSearch();
+  // Tabs and paging start fresh for each label, lane and requested tab.
+  return <BrandView key={`${data.brand}|${lane ?? ""}|${tab ?? ""}`} data={data} name={name} laneId={lane} tabName={tab} pieceKey={piece} />;
 }
 
-function BrandView({ data, name, laneId }: { data: BrandPageData; name: string; laneId?: string }) {
+function BrandView({ data, name, laneId, tabName, pieceKey }: { data: BrandPageData; name: string; laneId?: string; tabName?: string; pieceKey?: string }) {
   const all = data.groups;
   const cats = laneId ? laneCategories(laneId) : [];
   const inLane = all.filter((g) => cats.includes(String(g.category).toUpperCase()));
@@ -115,9 +159,13 @@ function BrandView({ data, name, laneId }: { data: BrandPageData; name: string; 
   const seasonPick = data.seasonPick && (!lane || groups.some((g) => g.subcategory === data.seasonPick!.subcategory)) ? data.seasonPick : null;
   const seasonKey = seasonPick?.shopUrl;
   const seasonTab = seasonKey ? shelves.findIndex((shelf) => shelf.items.some((i) => i.product.shopUrl === seasonKey)) : -1;
-  const [tab, setTab] = useState(Math.max(0, seasonTab));
+  // Opened from a search: the tab it asked for, else the tab of the piece it opened; else the season pick's.
+  const askedTab = tabName ? shelves.findIndex((shelf) => shelf.label.toLowerCase() === tabName.toLowerCase()) : -1;
+  const pieceTab = pieceKey ? shelves.findIndex((shelf) => shelf.items.some((i) => productKeyOf(i.product.shopUrl) === pieceKey)) : -1;
+  const startTab = askedTab >= 0 ? askedTab : pieceTab >= 0 ? pieceTab : seasonTab;
+  const [tab, setTab] = useState(Math.max(0, startTab));
   const [shown, setShown] = useState(24);
-  const [allTabs, setAllTabs] = useState(seasonTab >= TAB_LIMIT);
+  const [allTabs, setAllTabs] = useState(startTab >= TAB_LIMIT);
   const current = shelves[Math.min(tab, shelves.length - 1)];
   // On phones the tabs scroll sideways: bring a tab that opens selected (the season pick's) into view.
   // Only the row scrolls, never the page.
@@ -311,7 +359,7 @@ function BrandView({ data, name, laneId }: { data: BrandPageData; name: string; 
             </div>
           )}
           <p className="mt-10 text-[13px] text-ink/60">
-            Every in-stock piece from {data.brand}'s own store, in the store's own categories, read at our last weekly refresh. Prices and stock can change; Buy takes you to the brand's own site.
+            Every in-stock piece from {data.brand}'s own store, sorted into TrendXee's styles, read at our last weekly refresh. Prices and stock can change; Buy takes you to the brand's own site.
           </p>
         </section>
       )}

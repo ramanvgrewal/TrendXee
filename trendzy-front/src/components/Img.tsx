@@ -37,7 +37,10 @@ function ProductImage({
   const ref = useRef<HTMLImageElement>(null);
   const [status, setStatus] = useState<"ssr" | "loading" | "loaded" | "error">("ssr");
   const [useOriginal, setUseOriginal] = useState(false);
-  const displaySource = useOriginal ? src : (width ? cdnSizedSource(src, width) : null) ?? thumbnailSource(src, width ?? (priority ? 1440 : 960));
+  // Shopify's CDN resizes (and serves WebP/AVIF) on its own, so its photos never queue behind our image
+  // service, which works on only a few images at a time and answers 503 when a page asks for dozens at once.
+  const size = width ?? (priority ? 1440 : 960);
+  const displaySource = useOriginal ? src : cdnSizedSource(src, size) ?? thumbnailSource(src, size);
 
   useEffect(() => {
     const img = ref.current;

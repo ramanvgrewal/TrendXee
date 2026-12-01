@@ -84,10 +84,10 @@ export type BrandPageData = {
 /** Longest an edit feed may hold up a page: the home loader waits on all of them before it renders. */
 const EDIT_TIMEOUT_MS = 8_000;
 
-async function getJson(path: string, signal?: AbortSignal) {
+async function getJson(path: string, signal?: AbortSignal, timeoutMs = EDIT_TIMEOUT_MS) {
   // No dependency on AbortSignal.timeout/any support; a caller's signal still cancels.
   const controller = new AbortController();
-  const timeout = setTimeout(() => controller.abort(), EDIT_TIMEOUT_MS);
+  const timeout = setTimeout(() => controller.abort(), timeoutMs);
   const cancel = () => controller.abort();
   if (signal?.aborted) controller.abort();
   else signal?.addEventListener("abort", cancel, { once: true });
@@ -117,8 +117,20 @@ export async function getHeatIndex(limit = 12): Promise<{ brands: HeatBrand[]; h
   };
 }
 
+/** A brand page the API has not built yet can take several seconds: give it time before giving up. */
+const BRAND_TIMEOUT_MS = 15_000;
+
 export async function getBrandPage(name: string): Promise<BrandPageData> {
-  const data = await getJson(`/api/v2/edit/brand?name=${encodeURIComponent(name)}`);
+  const path = `/api/v2/edit/brand?name=${encodeURIComponent(name)}`;
+  let data;
+  try {
+    data = await getJson(path, undefined, BRAND_TIMEOUT_MS);
+  } catch (error) {
+    // One more try for a dropped connection or a server error; a 404 or a timeout is final.
+    const retryable = error instanceof TypeError || (error instanceof CatalogRequestError && error.status >= 500);
+    if (!retryable) throw error;
+    data = await getJson(path, undefined, BRAND_TIMEOUT_MS);
+  }
   const groups: BrandGroup[] = (Array.isArray(data?.groups) ? data.groups : []).map((g: any) => ({
     ...g,
     pick: normalizeProduct(g.pick)!,
@@ -173,15 +185,16 @@ export type ShelfItem = { product: StoreProduct; category: string; subcategory: 
 export type Shelf = { label: string; items: ShelfItem[] };
 
 /**
- * A brand's products by its own store's categories, biggest first. Each product keeps
- * TrendXee's category and subcategory for the product view, and TrendXee picks lead their shelf.
- * A product without a store category stays under TrendXee's subcategory.
+ * A brand's products by TrendXee subcategory (Baggy Jeans, Bootcut & Flared Jeans, Graphic Tees),
+ * biggest first, so every label is browsed the same way however its own store files things.
+ * TrendXee picks lead their shelf. The store's own category is only a fallback for a product
+ * that has no subcategory.
  */
 export function storeShelves(groups: BrandGroup[]): Shelf[] {
   const shelves = new Map<string, Shelf>();
   for (const group of groups) {
     group.products.forEach((product: StoreProduct, i) => {
-      const label = product.type?.trim() || group.subcategory;
+      const label = group.subcategory?.trim() || product.type?.trim();
       if (!label) return;
       const key = label.toLowerCase();
       let shelf = shelves.get(key);

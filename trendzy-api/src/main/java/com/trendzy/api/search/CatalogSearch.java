@@ -2,7 +2,9 @@ package com.trendzy.api.search;
 
 import jakarta.annotation.PreDestroy;
 import java.time.Duration;
+import com.trendzy.api.repository.TrendRepository;
 import java.util.ArrayList;
+import java.util.Comparator;
 import java.util.HashMap;
 import java.util.HashSet;
 import java.util.LinkedHashMap;
@@ -25,7 +27,7 @@ import reactor.core.publisher.Mono;
 
 /**
  * "Who makes black jeans?": every product of every brand's own store, held in memory, searched by
- * words and grouped by brand. Loaded at start and every six hours (the catalogue changes weekly),
+ * words and grouped by brand, highest hype score first. Loaded at start and every six hours (the catalogue changes weekly),
  * so searches never touch Atlas.
  */
 @Service
@@ -43,10 +45,13 @@ public class CatalogSearch {
             Map.entry("hoodie", List.of("hoody", "sweatshirt")), Map.entry("jogger", List.of("sweatpant", "trackpant")),
             Map.entry("jean", List.of("denim")), Map.entry("grey", List.of("gray")), Map.entry("gray", List.of("grey")));
 
-    record Piece(int brand, Set<String> words, String title, String imageUrl, String shopUrl, Object price, Object currency) {}
+    record Piece(int brand, Set<String> words, String title, String imageUrl, String shopUrl, Object price, Object currency,
+                 String audience, Object category, Object subcategory) {}
 
     private final ReactiveMongoTemplate mongo;
     private volatile List<String> brands = List.of();
+    /** Each indexed brand's hype score (its best card's trend score), by position in {@code brands}. */
+    private volatile List<Double> scores = List.of();
     private volatile List<Piece> pieces = List.of();
     private Disposable refreshing;
 
@@ -70,38 +75,63 @@ public class CatalogSearch {
         // Only what a search and a thumbnail need: no image galleries, no descriptions.
         Document slim = new Document("$map", new Document("input", "$products").append("in", new Document("t", "$$this.title")
                 .append("y", "$$this.productType").append("s", "$$this.subcategory").append("i", "$$this.imageUrl")
-                .append("u", "$$this.shopUrl").append("p", "$$this.price").append("c", "$$this.currency").append("a", "$$this.available")));
+                .append("u", "$$this.shopUrl").append("p", "$$this.price").append("c", "$$this.currency").append("a", "$$this.available")
+                .append("g", "$$this.audience").append("k", "$$this.category")));
         List<Document> pipeline = List.of(new Document("$project", new Document("brand", 1).append("brandKey", 1).append("items", slim)));
+        Document visible = Document.parse("{" + TrendRepository.VISIBLE + "}");
+        visible.put("signalProducts.underdog.brandName", new Document("$type", "string"));
         List<Document> names = List.of(
-                new Document("$match", new Document("signalProducts.underdog.brandName", new Document("$type", "string"))),
+                new Document("$match", visible),
+                new Document("$sort", new Document("trendScore", -1)),
                 new Document("$group", new Document("_id", new Document("$toLower", "$signalProducts.underdog.brandName"))
-                        .append("name", new Document("$first", "$signalProducts.underdog.brandName"))));
-        return Mono.zip(
-                        mongo.getCollection("brand_catalog").flatMapMany(c -> Flux.from(c.aggregate(pipeline))).collectList(),
-                        mongo.getCollection("trends").flatMapMany(c -> Flux.from(c.aggregate(names)))
-                                .collectMap(d -> String.valueOf(d.get("_id")), d -> String.valueOf(d.get("name"))))
-                .doOnNext(t -> index(t.getT1(), t.getT2()))
+                        .append("name", new Document("$first", "$signalProducts.underdog.brandName"))
+                        .append("score", new Document("$max", "$trendScore"))));
+        return mongo.getCollection("trends").flatMapMany(c -> Flux.from(c.aggregate(names))).collectList()
+                .zipWith(mongo.getCollection("brand_catalog").flatMapMany(c -> Flux.from(c.aggregate(pipeline))).collectList())
+                .doOnNext(t -> {
+                    Map<String, String> cardNames = new HashMap<>();
+                    Map<String, Double> cardScores = new HashMap<>();
+                    for (Document d : t.getT1()) {
+                        String key = String.valueOf(d.get("_id"));
+                        cardNames.put(key, String.valueOf(d.get("name")));
+                        cardScores.put(key, d.get("score") instanceof Number n ? n.doubleValue() : 0.0);
+                    }
+                    index(t.getT2(), cardNames, cardScores);
+                })
                 .then();
     }
 
     void index(List<Document> stores, Map<String, String> cardNames) {
+        index(stores, cardNames, Map.of());
+    }
+
+    /**
+     * When the live cards are known (scores given), only stores whose label has one are indexed, so every
+     * brand a search shows has a brand page to open.
+     */
+    void index(List<Document> stores, Map<String, String> cardNames, Map<String, Double> cardScores) {
         List<String> brandList = new ArrayList<>();
+        List<Double> scoreList = new ArrayList<>();
         List<Piece> list = new ArrayList<>();
         for (Document store : stores) {
             String key = Objects.toString(store.get("brandKey"), "").trim().toLowerCase(Locale.ROOT);
             // The name the brand page knows it by (its cards), else the store's own.
+            if (!cardScores.isEmpty() && !cardNames.containsKey(key)) continue;
             String name = cardNames.getOrDefault(key, Objects.toString(store.get("brand"), key));
             if (name.isBlank() || !(store.get("items") instanceof List<?> items)) continue;
             int b = brandList.size();
             brandList.add(name);
+            scoreList.add(cardScores.getOrDefault(key, 0.0));
             for (Object o : items) {
                 if (!(o instanceof Document d) || Boolean.FALSE.equals(d.get("a"))) continue;
                 String title = d.getString("t"), image = d.getString("i"), url = d.getString("u");
                 if (title == null || image == null || url == null || KIDS.matcher(title).find()) continue;
                 Set<String> words = words(title + " " + Objects.toString(d.get("y"), "") + " " + Objects.toString(d.get("s"), ""));
-                list.add(new Piece(b, words, title, image, url, d.get("p"), d.get("c")));
+                String audience = Objects.toString(d.get("g"), "").trim().toUpperCase(Locale.ROOT);
+                list.add(new Piece(b, words, title, image, url, d.get("p"), d.get("c"), audience, d.get("k"), d.get("s")));
             }
         }
+        scores = scoreList;
         brands = brandList;
         pieces = list;
         log.info("[CATALOG-SEARCH] Indexed {} pieces from {} stores", list.size(), brandList.size());
@@ -126,43 +156,60 @@ public class CatalogSearch {
         return false;
     }
 
-    /** Brands with pieces matching every word of the query, most matches first, each with a few of them. */
+    /** A piece shows for an audience when it is cut for it or for everyone (untagged pieces count as unisex). */
+    static boolean fits(String pieceAudience, String audience) {
+        if (audience == null || audience.isEmpty() || "ALL".equals(audience)) return true;
+        if ("UNISEX".equals(audience)) return !"MEN".equals(pieceAudience) && !"WOMEN".equals(pieceAudience);
+        return !("MEN".equals(audience) ? "WOMEN" : "MEN").equals(pieceAudience);
+    }
+
+    /** The first {@code limit} brands for every audience, highest hype first. */
     public Map<String, Object> search(String query, int limit, int perBrand) {
+        return search(query, "ALL", 0, limit, perBrand);
+    }
+
+    /**
+     * Brands with pieces matching every word of the query, highest hype score first (most matches on a tie),
+     * each with a few of them; {@code offset} pages through the brands.
+     */
+    public Map<String, Object> search(String query, String audience, int offset, int limit, int perBrand) {
         Set<String> q = words(query);
         List<Piece> all = pieces;
         List<String> names = brands;
-        Map<Integer, List<Piece>> byBrand = new LinkedHashMap<>();
+        List<Double> hype = scores;
+        // One store saved under two keys counts as one brand.
+        Map<String, List<Piece>> byBrand = new LinkedHashMap<>();
+        Map<String, String> display = new HashMap<>();
+        Map<String, Double> score = new HashMap<>();
         int total = 0;
         if (!q.isEmpty()) {
             for (Piece p : all) {
+                if (!fits(p.audience(), audience)) continue;
                 boolean match = true;
                 for (String w : q) if (!has(p.words(), w)) { match = false; break; }
                 if (!match) continue;
                 total++;
-                byBrand.computeIfAbsent(p.brand(), k -> new ArrayList<>()).add(p);
+                String name = names.get(p.brand());
+                String key = name.toLowerCase(Locale.ROOT);
+                display.putIfAbsent(key, name);
+                score.merge(key, p.brand() < hype.size() ? hype.get(p.brand()) : 0.0, Math::max);
+                byBrand.computeIfAbsent(key, k -> new ArrayList<>()).add(p);
             }
         }
-        List<Map.Entry<Integer, List<Piece>>> ranked = new ArrayList<>(byBrand.entrySet());
-        ranked.sort((a, b) -> Integer.compare(b.getValue().size(), a.getValue().size()));
+        List<String> ranked = new ArrayList<>(byBrand.keySet());
+        ranked.sort(Comparator.comparingDouble((String k) -> -score.getOrDefault(k, 0.0))
+                .thenComparingInt(k -> -byBrand.get(k).size())
+                .thenComparing(k -> k));
         List<Map<String, Object>> rows = new ArrayList<>();
-        Map<String, Map<String, Object>> seen = new HashMap<>();
-        for (Map.Entry<Integer, List<Piece>> e : ranked) {
-            String name = names.get(e.getKey());
-            // One store saved under two keys counts as one brand.
-            Map<String, Object> row = seen.get(name.toLowerCase(Locale.ROOT));
-            if (row == null) {
-                if (rows.size() >= limit) continue;
-                row = new LinkedHashMap<>();
-                row.put("brand", name);
-                row.put("count", 0);
-                row.put("pieces", new ArrayList<Map<String, Object>>());
-                rows.add(row);
-                seen.put(name.toLowerCase(Locale.ROOT), row);
-            }
-            row.put("count", (Integer) row.get("count") + e.getValue().size());
-            @SuppressWarnings("unchecked")
-            List<Map<String, Object>> shown = (List<Map<String, Object>>) row.get("pieces");
-            for (Piece p : e.getValue()) {
+        int from = Math.min(Math.max(0, offset), ranked.size());
+        for (String key : ranked.subList(from, Math.min(from + limit, ranked.size()))) {
+            List<Piece> matched = byBrand.get(key);
+            Map<String, Object> row = new LinkedHashMap<>();
+            row.put("brand", display.get(key));
+            row.put("score", score.get(key));
+            row.put("count", matched.size());
+            List<Map<String, Object>> shown = new ArrayList<>();
+            for (Piece p : matched) {
                 if (shown.size() >= perBrand) break;
                 Map<String, Object> piece = new LinkedHashMap<>();
                 piece.put("title", p.title());
@@ -170,14 +217,19 @@ public class CatalogSearch {
                 piece.put("shopUrl", p.shopUrl());
                 piece.put("price", p.price());
                 piece.put("currency", p.currency());
+                piece.put("category", p.category());
+                piece.put("subcategory", p.subcategory());
                 shown.add(piece);
             }
+            row.put("pieces", shown);
+            rows.add(row);
         }
         Map<String, Object> result = new LinkedHashMap<>();
         result.put("query", query);
         result.put("ready", !all.isEmpty());
         result.put("totalPieces", total);
         result.put("totalBrands", byBrand.size());
+        result.put("offset", from);
         result.put("brands", rows);
         return result;
     }

@@ -1,27 +1,21 @@
 import { useEffect, useState, type FormEvent } from "react";
 import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
-import { keepPreviousData, useQuery } from "@tanstack/react-query";
+import { keepPreviousData, useInfiniteQuery, useQuery } from "@tanstack/react-query";
 import { useAudience } from "@/components/AudienceFilter";
 import { ctaClass } from "@/components/Cta";
 import { LaneFilters } from "@/components/LaneFilters";
-import { WhoMakesIt } from "@/components/search/WhoMakesIt";
-import { TrendBoard } from "@/components/TrendBoard";
-import { normalizeLanePage } from "@/lib/lane-filters";
+import { BrandRow } from "@/components/search/BrandResults";
 import { aesthetics } from "@/lib/mock-data";
 import { audienceLabel } from "@/lib/audience";
 import { laneLabel } from "@/lib/format";
-import { isSearchable, MAX_QUERY_LENGTH, normalizeSearchQuery, SEARCH_PAGE_SIZE, searchQuery } from "@/lib/search";
+import { brandDirectoryQuery, byHype } from "@/lib/edit";
+import { brandSearchQuery, isSearchable, MAX_QUERY_LENGTH, normalizeSearchQuery } from "@/lib/search";
 import { pageSeo } from "@/lib/seo";
 
 export const Route = createFileRoute("/search")({
-  validateSearch: (search: Record<string, unknown>): { q?: string; page?: number; trend?: string } => {
+  validateSearch: (search: Record<string, unknown>): { q?: string } => {
     const q = normalizeSearchQuery(search.q);
-    const page = normalizeLanePage(search.page);
-    return {
-      ...(q ? { q } : {}),
-      ...(page > 1 ? { page } : {}),
-      ...(typeof search.trend === "string" && search.trend ? { trend: search.trend } : {}),
-    };
+    return q ? { q } : {};
   },
   head: ({ match }) => pageSeo({
     title: match.search.q ? `“${match.search.q}” — Search TrendXee` : "Search — TrendXee",
@@ -33,28 +27,21 @@ export const Route = createFileRoute("/search")({
 });
 
 function SearchPage() {
-  const { q = "", page = 1 } = Route.useSearch();
+  const { q = "" } = Route.useSearch();
   const audience = useAudience();
   const navigate = useNavigate({ from: Route.fullPath });
   const [text, setText] = useState(q);
   useEffect(() => setText(q), [q]);
 
   const searchable = isSearchable(q);
-  const { data, isError, isFetching, isPlaceholderData, refetch } = useQuery({
-    ...searchQuery(q, audience, page),
+  const { data, isError, isFetching, isPlaceholderData, refetch, hasNextPage, fetchNextPage, isFetchingNextPage } = useInfiniteQuery({
+    ...brandSearchQuery(q, audience),
     placeholderData: keepPreviousData,
   });
   const results = searchable ? data : undefined;
-  const total = results?.total ?? 0;
-  const pages = Math.ceil(total / SEARCH_PAGE_SIZE);
+  const first = results?.pages[0];
+  const brands = results?.pages.flatMap((page) => page.brands) ?? [];
   const loading = searchable && (!results || isPlaceholderData) && !isError;
-
-  // A shared link can point past the last page once products are removed.
-  useEffect(() => {
-    if (results && !isPlaceholderData && pages > 0 && page > pages) {
-      void navigate({ search: (previous) => ({ ...previous, page: pages > 1 ? pages : undefined }), replace: true });
-    }
-  }, [results, isPlaceholderData, pages, page, navigate]);
 
   const submit = (event: FormEvent) => {
     event.preventDefault();
@@ -62,7 +49,7 @@ function SearchPage() {
     if (isSearchable(next)) void navigate({ search: (previous) => ({ audience: previous.audience, q: next }) });
   };
 
-  const showAll = () => void navigate({ search: (previous) => ({ ...previous, audience: undefined, page: undefined, trend: undefined }), resetScroll: false });
+  const showAll = () => void navigate({ search: (previous) => ({ ...previous, audience: undefined }), resetScroll: false });
 
   return (
     <div className="mx-auto w-full max-w-[1440px] px-5 pb-28 pt-10 sm:px-8 lg:pt-14">
@@ -76,62 +63,84 @@ function SearchPage() {
         <button type="submit" className={ctaClass("primary")}>Search</button>
       </form>
 
-      {searchable && <WhoMakesIt query={q} />}
-
       {searchable && (
-        <div className="mt-8 flex flex-wrap items-center justify-between gap-4">
+        <div className="mt-8 flex flex-wrap items-center justify-between gap-4 border-b border-ink pb-4">
           <p className="meta" role="status" aria-live="polite">
-            {loading ? "Searching…" : isError ? "Search is temporarily unavailable" : `${total} ${total === 1 ? "product" : "products"}${audience !== "ALL" ? ` · ${audienceLabel(audience)} + unisex` : ""}`}
+            {loading
+              ? "Searching…"
+              : isError && !first
+                ? "Search is temporarily unavailable"
+                : `${(first?.totalBrands ?? 0).toLocaleString("en-IN")} ${first?.totalBrands === 1 ? "brand" : "brands"} · ${(first?.totalPieces ?? 0).toLocaleString("en-IN")} ${first?.totalPieces === 1 ? "piece" : "pieces"}, highest hype first${audience !== "ALL" ? ` · ${audienceLabel(audience)} + unisex` : ""}`}
           </p>
           <LaneFilters audience={audience} laneName="Search results" pending={loading}
             onApply={(next) => void navigate({
-              search: (previous) => ({ ...previous, audience: next === "ALL" ? undefined : next, page: undefined, trend: undefined }),
+              search: (previous) => ({ ...previous, audience: next === "ALL" ? undefined : next }),
               resetScroll: false, viewTransition: false,
             })} />
         </div>
       )}
 
-
-      <div className={`mt-8 transition-opacity ${isFetching && isPlaceholderData ? "opacity-50" : ""}`} aria-busy={loading}>
+      <div className={`transition-opacity ${isFetching && isPlaceholderData ? "opacity-50" : ""}`} aria-busy={loading}>
         {!searchable ? (
-          <Message title="Type at least two letters." body="Try a brand, a style like baggy jeans, or a colour." />
-        ) : isError && !results ? (
+          <>
+            <Message title="Type at least two letters." body="Try a brand, a style like baggy jeans, or a colour." />
+            <TopBrands />
+          </>
+        ) : isError && !first ? (
           <Message title="Search didn't load." body="Check your connection and try again.">
             <button type="button" onClick={() => void refetch()} className={ctaClass("primary")}>Try again</button>
           </Message>
-        ) : !results ? (
-          <div className="grid grid-cols-2 gap-x-3 gap-y-5 sm:gap-6 lg:grid-cols-3 xl:grid-cols-4" aria-hidden>
-            {Array.from({ length: 8 }, (_, i) => <div key={i} className="skeleton aspect-[4/5] rounded-[2px]" />)}
-          </div>
-        ) : total === 0 && !loading ? (
-          <Message title={`Nothing found for “${q}”.`} body={audience === "ALL" ? "Check the spelling, use fewer words, or browse a lane." : "Try all fits, check the spelling, or browse a lane."}>
-            {audience !== "ALL" && <button type="button" onClick={showAll} className={ctaClass("primary", "sm")}>Show all fits</button>}
-            {aesthetics.map((lane) => <Link key={lane.id} to="/aesthetic/$id" params={{ id: lane.id }} className={ctaClass("outline", "sm")}>{laneLabel(lane.name)}</Link>)}
-          </Message>
-        ) : null}
-
-        {searchable && !!results?.trends.length && (
-          <TrendBoard trends={results.trends} from="search" batchSize={SEARCH_PAGE_SIZE} />
+        ) : !first ? (
+          <ul aria-hidden className="mt-2">
+            {Array.from({ length: 3 }, (_, i) => (
+              <li key={i} className="border-b border-ink/15 py-7">
+                <div className="skeleton mb-4 h-8 w-48" />
+                <div className="grid grid-cols-2 gap-5 sm:grid-cols-4 lg:grid-cols-6">
+                  {Array.from({ length: 6 }, (_, j) => <div key={j} className={`skeleton aspect-[3/4] ${j >= 2 ? "hidden sm:block" : ""} ${j >= 4 ? "sm:hidden lg:block" : ""}`} />)}
+                </div>
+              </li>
+            ))}
+          </ul>
+        ) : brands.length === 0 && !loading ? (
+          <>
+            <Message title={`Nothing found for “${q}”.`} body={audience === "ALL" ? "Check the spelling, use fewer words, or browse a lane." : "Try all fits, check the spelling, or browse a lane."}>
+              {audience !== "ALL" && <button type="button" onClick={showAll} className={ctaClass("primary", "sm")}>Show all fits</button>}
+              {aesthetics.map((lane) => <Link key={lane.id} to="/aesthetic/$id" params={{ id: lane.id }} className={ctaClass("outline", "sm")}>{laneLabel(lane.name)}</Link>)}
+            </Message>
+            <TopBrands />
+          </>
+        ) : (
+          <ul aria-label={`Brands with ${q}`}>
+            {brands.map((maker) => <BrandRow key={maker.brand} maker={maker} />)}
+          </ul>
         )}
       </div>
 
-      {pages > 1 && !isError && <Pages page={Math.min(page, pages)} pages={pages} />}
+      {searchable && hasNextPage && !isPlaceholderData && (
+        <div className="mt-12 flex flex-col items-center gap-3">
+          <p className="text-[13px] text-ink/60">Showing {brands.length} of {first?.totalBrands} brands</p>
+          <button type="button" disabled={isFetchingNextPage} onClick={() => void fetchNextPage()}
+            className="inline-flex min-h-[52px] items-center border border-ink px-8 text-[15px] font-semibold hover:bg-ink hover:text-paper disabled:cursor-wait disabled:opacity-60">
+            {isFetchingNextPage ? "Loading…" : "Show more brands"}
+          </button>
+        </div>
+      )}
     </div>
   );
 }
 
-function Pages({ page, pages }: { page: number; pages: number }) {
-  const search = Route.useSearch();
-  const control = "inline-flex h-11 items-center rounded-none px-4 text-sm font-semibold transition-colors";
-  const step = (next: number, label: string, rel: string) => next < 1 || next > pages
-    ? <span aria-disabled className={`${control} opacity-35`}>{label}</span>
-    : <Link to="/search" search={{ ...search, page: next > 1 ? next : undefined, trend: undefined }} rel={rel} className={`${control} hover:bg-ink/[0.06]`}>{label}</Link>;
+/** Ways in when there is nothing to show yet: the highest-hype labels. */
+function TopBrands() {
+  const { data } = useQuery(brandDirectoryQuery);
+  const top = data ? byHype(data.brands).slice(0, 12) : [];
+  if (!top.length) return null;
   return (
-    <nav aria-label="Result pages" className="mx-auto mt-12 flex max-w-lg items-center justify-between border-t border-border pt-5">
-      {step(page - 1, "Previous", "prev")}
-      <p className="text-sm text-ink/60">Page {page} of {pages}</p>
-      {step(page + 1, "Next", "next")}
-    </nav>
+    <section className="mt-4 max-w-3xl">
+      <h2 className="text-[13px] font-semibold text-ink/60">Brands with the highest hype</h2>
+      <div className="mt-3 flex flex-wrap gap-2">
+        {top.map((b) => <Link key={b.brand} to="/brand/$name" params={{ name: b.brand }} className={ctaClass("outline", "sm")}>{b.brand}</Link>)}
+      </div>
+    </section>
   );
 }
 

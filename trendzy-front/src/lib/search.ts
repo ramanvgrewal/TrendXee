@@ -1,20 +1,10 @@
-import { apiUrl, CatalogRequestError, normalizeTrendList } from "@/lib/api";
+import { apiUrl, CatalogRequestError } from "@/lib/api";
 import type { AudienceFilter } from "@/lib/audience";
-import type { Trend } from "@/lib/mock-data";
 
-export const SEARCH_PAGE_SIZE = 24;
 export const MAX_QUERY_LENGTH = 80;
 const MIN_QUERY_LENGTH = 2;
-
-export type SearchBrand = { name: string; count: number };
-/** A null label is a whole lane. */
-export type SearchStyle = { category: string; label: string | null; count: number };
-export type SearchResults = {
-  brands: SearchBrand[];
-  styles: SearchStyle[];
-  trends: Trend[];
-  total: number;
-};
+/** Brands per page of results; the search box preview shows fewer. */
+export const BRANDS_PER_PAGE = 12;
 
 /** URL values can arrive parsed as numbers ("710"). */
 export function normalizeSearchQuery(value: unknown): string {
@@ -26,65 +16,76 @@ export function isSearchable(query: string) {
   return query.length >= MIN_QUERY_LENGTH;
 }
 
-export function styleTarget(style: SearchStyle) {
-  return { id: style.category.toLowerCase(), collection: style.label ?? undefined };
-}
+/** A piece from a label's own store that matches the search, with where TrendXee files it. */
+export type MakerPiece = {
+  title: string;
+  imageUrl: string;
+  shopUrl: string;
+  price?: number;
+  currency?: string;
+  category?: string;
+  subcategory?: string;
+};
+/** A label whose store sells matching pieces: its hype score, how many match, and a few of them. */
+export type Maker = { brand: string; score?: number; count: number; pieces: MakerPiece[] };
+export type MakersPage = { totalPieces: number; totalBrands: number; offset: number; brands: Maker[] };
 
-async function fetchSearch(query: string, audience: AudienceFilter, page: number, size: number, signal: AbortSignal): Promise<SearchResults> {
-  const params = new URLSearchParams({ q: query, audience, page: String(page - 1), size: String(size) });
-  const response = await fetch(apiUrl(`/api/v2/search?${params}`), { signal });
-  if (!response.ok) throw new CatalogRequestError(response.status);
-  const data = await response.json();
-  return {
-    brands: Array.isArray(data.brands) ? data.brands : [],
-    styles: Array.isArray(data.styles) ? data.styles : [],
-    trends: normalizeTrendList(data),
-    total: Number(data.totalElements) || 0,
-  };
-}
+/** The catalogue index is still loading after a deploy: worth asking again shortly. */
+export class SearchWarmingUp extends Error {}
 
-/** A brand whose own store sells pieces matching the search, with a few of them. */
-export type MakerPiece = { title: string; imageUrl: string; shopUrl: string; price?: number; currency?: string };
-export type Maker = { brand: string; count: number; pieces: MakerPiece[] };
-export type Makers = { ready: boolean; totalPieces: number; totalBrands: number; brands: Maker[] };
-
-async function fetchMakers(query: string, limit: number, signal: AbortSignal): Promise<Makers> {
-  const params = new URLSearchParams({ q: query, limit: String(limit), perBrand: "4" });
+async function fetchMakers(query: string, audience: AudienceFilter, offset: number, limit: number, perBrand: number, signal: AbortSignal): Promise<MakersPage> {
+  const params = new URLSearchParams({ q: query, audience, offset: String(offset), limit: String(limit), perBrand: String(perBrand) });
   const response = await fetch(apiUrl(`/api/v2/search/brands?${params}`), { signal });
   if (!response.ok) throw new CatalogRequestError(response.status);
   const data = await response.json();
+  if (data?.ready === false) throw new SearchWarmingUp("Search is starting up");
+  const brands: Maker[] = (Array.isArray(data?.brands) ? data.brands : [])
+    .filter((b: Maker) => b?.brand && Array.isArray(b.pieces))
+    .map((b: Maker) => ({ ...b, pieces: b.pieces.filter((p) => p?.shopUrl && p.imageUrl) }));
   return {
-    ready: data?.ready !== false,
     totalPieces: Number(data?.totalPieces) || 0,
     totalBrands: Number(data?.totalBrands) || 0,
-    brands: Array.isArray(data?.brands) ? data.brands.filter((b: Maker) => b?.brand && Array.isArray(b.pieces)) : [],
+    offset: Number(data?.offset) || offset,
+    brands,
   };
 }
 
-/** "Who makes black jeans": brands from every store's full catalogue, most matching pieces first. */
-export function makersQuery(query: string, limit = 12) {
+const retry = (failures: number, error: Error) =>
+  error instanceof SearchWarmingUp || (error instanceof CatalogRequestError && error.status === 503)
+    ? failures < 8
+    : failures < 2 && !(error instanceof CatalogRequestError && error.status >= 400 && error.status < 500);
+
+const retryDelay = (failures: number, error: Error) =>
+  error instanceof SearchWarmingUp || (error instanceof CatalogRequestError && error.status === 503) ? 6_000 : Math.min(1_000 * 2 ** failures, 6_000);
+
+/**
+ * Search results, answered by brand: every label whose own store sells matching pieces, highest hype score
+ * first, each with a few of those pieces. Pages through the labels ("Show more brands").
+ */
+export function brandSearchQuery(query: string, audience: AudienceFilter, perBrand = 8, limit = BRANDS_PER_PAGE) {
   return {
-    queryKey: ["makers", query, limit] as const,
-    queryFn: ({ signal }: { signal: AbortSignal }) => fetchMakers(query, limit, signal),
+    queryKey: ["brand-search", query, audience, perBrand, limit] as const,
+    queryFn: ({ pageParam, signal }: { pageParam: number; signal: AbortSignal }) => fetchMakers(query, audience, pageParam, limit, perBrand, signal),
+    initialPageParam: 0,
+    getNextPageParam: (last: MakersPage) => {
+      const next = last.offset + last.brands.length;
+      return last.brands.length > 0 && next < last.totalBrands ? next : undefined;
+    },
     enabled: isSearchable(query),
     staleTime: 5 * 60_000,
-    retry: 1,
+    retry,
+    retryDelay,
   };
 }
 
-/** Runs in the browser only, so visitors never share the server's rate limit. */
-export function searchQuery(query: string, audience: AudienceFilter, page = 1, size = SEARCH_PAGE_SIZE) {
+/** The search box preview: the first few labels only. */
+export function brandPreviewQuery(query: string, audience: AudienceFilter, limit = 5, perBrand = 4) {
   return {
-    queryKey: ["search", query, audience, page, size] as const,
-    queryFn: ({ signal }: { signal: AbortSignal }) => fetchSearch(query, audience, page, size, signal),
+    queryKey: ["brand-search-preview", query, audience, limit, perBrand] as const,
+    queryFn: ({ signal }: { signal: AbortSignal }) => fetchMakers(query, audience, 0, limit, perBrand, signal),
     enabled: isSearchable(query),
-    staleTime: 60_000,
-    // 503 means the index is still loading after a deploy: keep trying for about a minute.
-    retry: (failures: number, error: Error) =>
-      error instanceof CatalogRequestError && error.status === 503
-        ? failures < 8
-        : failures < 1 && !(error instanceof CatalogRequestError && error.status >= 400 && error.status < 500),
-    retryDelay: (failures: number, error: Error) =>
-      error instanceof CatalogRequestError && error.status === 503 ? 8_000 : Math.min(1_000 * 2 ** failures, 8_000),
+    staleTime: 5 * 60_000,
+    retry,
+    retryDelay,
   };
 }

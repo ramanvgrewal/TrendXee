@@ -14,5 +14,8 @@ export function initSentry() {
     dsn: import.meta.env.VITE_SENTRY_DSN || DEFAULT_DSN,
     environment: "production",
     tracesSampleRate: 0,
+    // The browser cancels a page cross-fade when the tab is hidden or the window resizes mid-navigation.
+    // The page still changes, so this is not an error anyone sees.
+    ignoreErrors: [/Transition was aborted because of invalid state/],
   });
 }

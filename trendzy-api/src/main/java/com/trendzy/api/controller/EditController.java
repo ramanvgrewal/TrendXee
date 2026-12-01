@@ -55,8 +55,44 @@ public class EditController {
                         quiet("heat:80:150000", feeds.rebuild("heat:80:150000", () -> loadHeat(80, 150000))),
                         quiet("drops:21:14:1:150000", feeds.rebuild("drops:21:14:1:150000", () -> loadDrops(21, 14, 1, 150000))),
                         quiet("brands", feeds.rebuild("brands", this::loadBrands)),
-                        Flux.fromIterable(LANES).concatMap(l -> quiet("lane:" + l, feeds.rebuild("lane:" + l, () -> laneLabels(l))))))
+                        Flux.fromIterable(LANES).concatMap(l -> quiet("lane:" + l, feeds.rebuild("lane:" + l, () -> laneLabels(l)))),
+                        quiet("card-ids", loadCardIds()),
+                        warmBrandPages()))
                 .subscribe();
+    }
+
+    /** How many of the highest-hype brand pages are built ahead of visitors (the cache holds 40). */
+    static final int WARM_BRAND_PAGES = 30;
+
+    /**
+     * Each label's card ids by lower-case brand name. A brand page reads its cards by _id with this instead
+     * of scanning every card for a case-insensitive name, which took 5 to 6 seconds on Atlas.
+     */
+    private volatile Map<String, List<Object>> cardIds = Map.of();
+
+    private Mono<Object> loadCardIds() {
+        List<Document> pipeline = List.of(
+                new Document("$match", new Document("signalProducts.underdog.brandName", new Document("$type", "string"))),
+                new Document("$group", new Document("_id", new Document("$toLower", new Document("$trim", new Document("input", "$signalProducts.underdog.brandName"))))
+                        .append("ids", new Document("$push", "$_id"))));
+        return mongo.getCollection("trends")
+                .flatMapMany(col -> Flux.from(col.aggregate(pipeline)))
+                .collectMap(d -> String.valueOf(d.get("_id")), d -> (List<Object>) new ArrayList<Object>(d.getList("ids", Object.class)))
+                .doOnNext(map -> cardIds = map)
+                .map(map -> (Object) map.size());
+    }
+
+    /** Builds the highest-hype brand pages in the background, one at a time, so most clicks never wait on Atlas. */
+    @SuppressWarnings("unchecked")
+    private Flux<Object> warmBrandPages() {
+        return feeds.<Map<String, Object>>peek("brands")
+                .flatMapMany(directory -> {
+                    List<Map<String, Object>> rows = new ArrayList<>((List<Map<String, Object>>) directory.getOrDefault("brands", List.of()));
+                    rows.sort(Comparator.comparingDouble(r -> -(r.get("score") instanceof Number n ? n.doubleValue() : 0)));
+                    return Flux.fromIterable(rows.subList(0, Math.min(WARM_BRAND_PAGES, rows.size())));
+                })
+                .map(row -> String.valueOf(row.get("brand")))
+                .concatMap(name -> quiet("brand:" + name, brandPages.rebuild(name.trim().toLowerCase(Locale.ROOT), () -> loadBrand(name))));
     }
 
     private static Mono<Object> quiet(String key, Mono<Object> build) {
@@ -284,7 +320,10 @@ public class EditController {
     @SuppressWarnings("unchecked")
     private Mono<Map<String, Object>> loadBrand(String name) {
         Document match = visible();
-        match.put("signalProducts.underdog.brandName", new Document("$regex", "^" + Pattern.quote(name.trim()) + "$").append("$options", "i"));
+        match.put("signalProducts.underdog.brandName", new Document("$regex", "^\\s*" + Pattern.quote(name.trim()) + "\\s*$").append("$options", "i"));
+        // Known label: read its cards by _id (index) rather than scanning every card for the name.
+        List<Object> ids = cardIds.get(name.trim().toLowerCase(Locale.ROOT));
+        if (ids != null && !ids.isEmpty()) match.put("_id", new Document("$in", ids));
         List<Document> pipeline = List.of(
                 new Document("$match", match),
                 new Document("$sort", new Document("trendScore", -1)),

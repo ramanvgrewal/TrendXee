@@ -38,15 +38,22 @@ public class SearchController {
         return Mono.fromSupplier(() -> searchService.search(query, normalizedAudience, page, size));
     }
 
-    @Operation(summary = "Who makes it", description = "Brands whose own stores sell pieces matching every word (black jeans), most matches first, with a few of each.")
+    @Operation(summary = "Who makes it", description = "Brands whose own stores sell pieces matching every word (black jeans), "
+            + "highest hype score first, with a few of each. offset pages through the brands.")
     @GetMapping("/brands")
     public Mono<Map<String, Object>> brands(@RequestParam String q,
+                                            @RequestParam(defaultValue = "ALL") String audience,
+                                            @RequestParam(defaultValue = "0") int offset,
                                             @RequestParam(defaultValue = "12") int limit,
                                             @RequestParam(defaultValue = "4") int perBrand) {
         String query = q.trim();
+        String normalizedAudience = audience.trim().toUpperCase(Locale.ROOT);
         if (query.length() < 2 || query.length() > 80) throw badRequest("q must be 2..80 characters");
-        int l = Math.max(1, Math.min(30, limit)), p = Math.max(1, Math.min(8, perBrand));
-        return Mono.fromSupplier(() -> catalogSearch.search(query, l, p));
+        if (!List.of("ALL", "MEN", "WOMEN", "UNISEX").contains(normalizedAudience)) {
+            throw badRequest("audience must be ALL, MEN, WOMEN or UNISEX");
+        }
+        int o = Math.max(0, Math.min(1000, offset)), l = Math.max(1, Math.min(40, limit)), p = Math.max(1, Math.min(12, perBrand));
+        return Mono.fromSupplier(() -> catalogSearch.search(query, normalizedAudience, o, l, p));
     }
 
     private static ResponseStatusException badRequest(String message) {
