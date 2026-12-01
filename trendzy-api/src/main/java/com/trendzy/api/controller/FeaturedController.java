@@ -68,13 +68,6 @@ public class FeaturedController {
                 .defaultIfEmpty(ResponseEntity.noContent().cacheControl(CacheControl.maxAge(Duration.ofMinutes(5))).build());
     }
 
-    @Operation(summary = "Upcoming featured picks (Admin only)")
-    @PreAuthorize("hasRole('ADMIN')")
-    @GetMapping
-    public Flux<FeaturedPick> upcoming() {
-        return featuredPickRepository.findByDateGreaterThanEqualOrderByDateAsc(indiaToday().toString());
-    }
-
     @Operation(summary = "Feature a product on a date (Admin only)", description = "Date is yyyy-MM-dd in India time, today up to 60 days ahead. Replaces any existing pick for that date.")
     @PreAuthorize("hasRole('ADMIN')")
     @PutMapping("/{date}")

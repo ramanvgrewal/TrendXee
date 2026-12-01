@@ -54,7 +54,9 @@ cookies and keys must be configured separately; see [development](docs/developme
 
 - Nine lanes use paginated catalog results and a compact gender/style filter.
   Unisex products appear for both Men and Women.
-- Instagram analytics determine brand hype. Uncalculated hype is displayed as zero.
+- Brand hype is Instagram creator buzz: how many creators posted about the label in the
+  last 7 days, the likes and comments they got, and whether that is rising. Uncalculated
+  hype is displayed as zero.
 - The daily board uses the current day in India and changes at midnight there.
 - Product stories include original galleries, zoom, saves and retailer links.
 - Pair up with serves saved, reviewed complete outfits. A missing or stale review

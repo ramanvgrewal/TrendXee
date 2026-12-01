@@ -33,10 +33,6 @@ async function adminRequest(path: string, init: RequestInit) {
   return response;
 }
 
-export async function listFeaturedPicks(): Promise<FeaturedPick[]> {
-  return (await adminRequest("/api/v2/featured", { method: "GET" })).json();
-}
-
 export async function setFeaturedPick(date: string, trendId: string, note?: string): Promise<FeaturedPick> {
   return (await adminRequest(`/api/v2/featured/${encodeURIComponent(date)}`, {
     method: "PUT",

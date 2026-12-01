@@ -70,11 +70,6 @@ public final class CatalogFilterQuery {
         return new BasicQuery(criteria);
     }
 
-    private static void andExpression(Document criteria, Document expression) {
-        Object existing = criteria.get("$expr");
-        criteria.put("$expr", existing == null ? expression : new Document("$and", List.of(existing, expression)));
-    }
-
     /**
      * Pre-v3 stored labels shown under each new subcategory. The owner publishes
      * migrated catalog data to Atlas manually, so the live database can still hold

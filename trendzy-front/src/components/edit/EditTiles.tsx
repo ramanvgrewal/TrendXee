@@ -1,28 +1,7 @@
 import { ProductTile } from "@/components/product/ProductTile";
 import { audienceLabel } from "@/lib/audience";
-import type { ProductMatch, Trend } from "@/lib/mock-data";
-import { pieceHref, trendHref, useProductView, type Piece } from "@/lib/product-view";
-
-/** A TrendXee pick as a tile; opens its product view. */
-export function EditTile({ trend, eager = false, from = "edit" }: { trend: Trend; index?: number; eager?: boolean; from?: string }) {
-  const u = trend.products.underdog!;
-  const { openTrend } = useProductView();
-  return (
-    <ProductTile
-      href={trendHref(trend)}
-      onOpen={() => openTrend(trend, from)}
-      image={u.imageUrl}
-      alt={`${u.title} by ${u.brandName}`}
-      brand={u.brandName}
-      title={u.title}
-      price={u.price}
-      originalPrice={u.originalPrice}
-      currency={u.currency}
-      category={trend.aestheticId}
-      eager={eager}
-    />
-  );
-}
+import type { ProductMatch } from "@/lib/mock-data";
+import { pieceHref, useProductView, type Piece } from "@/lib/product-view";
 
 /**
  * A product from a label's own catalogue; opens its product view. A product that is a TrendXee pick

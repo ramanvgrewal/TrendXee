@@ -2,10 +2,8 @@ package com.trendzy.api.controller;
 
 import com.trendzy.api.model.Trend;
 import com.trendzy.api.model.BrandRating;
-import com.trendzy.api.model.BrandStats;
 import com.trendzy.api.repository.BrandRatingRepository;
 import com.trendzy.api.repository.TrendRepository;
-import com.trendzy.api.repository.BrandStatsRepository;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.web.bind.annotation.*;
@@ -22,7 +20,6 @@ public class ProductController {
 
     private final TrendRepository trendRepository;
     private final org.springframework.data.mongodb.core.ReactiveMongoTemplate mongoTemplate;
-    private final BrandStatsRepository brandStatsRepository;
     private final BrandRatingRepository brandRatingRepository;
     private final com.trendzy.api.service.BrandRatingService brandRatingService;
 

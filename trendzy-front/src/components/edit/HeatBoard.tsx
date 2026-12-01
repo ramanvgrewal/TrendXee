@@ -17,7 +17,7 @@ export function HeatBoard({ brands, hasHistory }: { brands: HeatBrand[]; hasHist
     <section id="heat" aria-labelledby="heat-heading" className="scroll-mt-20 px-5 py-[clamp(4.5rem,9vw,7.5rem)] sm:px-8">
       <div className="mx-auto max-w-[1360px]">
         <SectionTitle id="heat-heading" title="Whose hype is rising" hindi="किसका क्रेज़ बढ़ रहा है">
-          Independent labels under 150K followers, scored on Instagram reach, engagement and how often they post.
+          Independent labels under 150K followers, ranked by how many creators posted about them on Instagram this week, the likes and comments those posts got, and whether that is rising.
         </SectionTitle>
 
         <ol className="mt-12 border-t border-ink">
@@ -40,7 +40,13 @@ export function HeatBoard({ brands, hasHistory }: { brands: HeatBrand[]; hasHist
                   {b.handle && <span className="block truncate text-[14px] text-ink/60">@{b.handle}</span>}
                 </span>
                 <span className="text-[15px] max-sm:hidden"><b className="font-semibold">{compactCount(b.followers) ?? "—"}</b> <span className="text-ink/60">followers</span></span>
-                <span className="text-[15px] max-sm:hidden"><b className="font-semibold">{b.postsPerWeek != null ? Math.round(b.postsPerWeek) : "—"}</b> <span className="text-ink/60">{b.postsPerWeek != null && Math.round(b.postsPerWeek) === 1 ? "post" : "posts"} a week</span></span>
+                <span className="text-[15px] max-sm:hidden">
+                  {b.creators7 != null ? (
+                    <><b className="font-semibold">{b.creators7}</b> <span className="text-ink/60">{b.creators7 === 1 ? "creator" : "creators"} this week</span></>
+                  ) : (
+                    <><b className="font-semibold">{b.postsPerWeek != null ? Math.round(b.postsPerWeek) : "—"}</b> <span className="text-ink/60">{b.postsPerWeek != null && Math.round(b.postsPerWeek) === 1 ? "post" : "posts"} a week</span></>
+                  )}
+                </span>
                 <span className="flex items-center justify-end gap-3">
                   <span aria-hidden className="relative h-1.5 w-full max-w-[9rem] bg-ink/10 max-sm:hidden">
                     <span className="absolute inset-y-0 left-0 bg-ink group-hover/row:bg-[var(--signal)]" style={{ width: `${Math.max(6, Math.min(100, ((b.score ?? 0) / top) * 100))}%` }} />

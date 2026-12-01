@@ -10,7 +10,7 @@ import { CatalogRequestError } from "@/lib/api";
 import { formatPrice, laneLabel } from "@/lib/format";
 import { retailerHref } from "@/lib/outbound";
 import { aesthetics } from "@/lib/mock-data";
-import { compactCount, getBrandPage, laneCategories, laneCount, laneNoun, seasonLabel, storeShelves, type BrandPageData } from "@/lib/edit";
+import { compactCount, getBrandPage, laneCategories, laneCount, laneNoun, seasonLabel, storeShelves, type BrandPageData, type BrandSignals } from "@/lib/edit";
 
 /** More tabs than this fold behind a "more" button, so a store with 38 types stays readable. */
 const TAB_LIMIT = 10;
@@ -44,6 +44,52 @@ function postedLabel(days?: number) {
   if (days == null) return null;
   if (days <= 1) return "Posted within a day of our last refresh";
   return `Last post ${days} days before our last refresh`;
+}
+
+/** How this week's creator posts compare with the weekly average of the 3 weeks before. */
+function momentumLabel(momentum?: number | null) {
+  if (momentum == null) return null;
+  if (momentum >= 1.15) return `${Math.round((momentum - 1) * 100)}% more creator posts than the weeks before`;
+  if (momentum <= 0.87) return `${Math.round((1 - momentum) * 100)}% fewer creator posts than the weeks before`;
+  return "As many creator posts as the weeks before";
+}
+
+/** The creator buzz behind a label's hype score: who posted about it this week, and how those posts did. */
+function CreatorBuzz({ signals: s }: { signals: BrandSignals }) {
+  const about = s.buzzEstimated ? "~" : "";
+  const posts = (s.topCreatorPosts ?? []).filter((p) => p.url?.startsWith("https://www.instagram.com/") && p.author);
+  const stat = "font-display text-[clamp(1.8rem,3vw,2.6rem)]";
+  return (
+    <section aria-labelledby="creator-buzz" className="flex flex-col gap-3">
+      <h2 id="creator-buzz" className="text-[13px] font-semibold">Creator buzz on Instagram, last 7 days</h2>
+      <dl className="grid grid-cols-3 border-y border-ink">
+        <div className="flex flex-col gap-1 py-4">
+          <dt className="order-2 text-[14px] text-ink/65">{s.creators7 === 1 ? "Creator posting" : "Creators posting"}</dt>
+          <dd className={stat}>{about}{(s.creators7 ?? 0).toLocaleString("en-IN")}</dd>
+        </div>
+        <div className="flex flex-col gap-1 border-l border-ink/20 px-4 py-4">
+          <dt className="order-2 text-[14px] text-ink/65">{s.posts7 === 1 ? "Post about it" : "Posts about it"}</dt>
+          <dd className={stat}>{about}{(s.posts7 ?? 0).toLocaleString("en-IN")}</dd>
+        </div>
+        <div className="flex flex-col gap-1 border-l border-ink/20 px-4 py-4">
+          <dt className="order-2 text-[14px] text-ink/65">Likes and comments</dt>
+          <dd className={stat}>{about}{compactCount(s.engagement7) ?? "0"}</dd>
+        </div>
+      </dl>
+      {posts.length > 0 && (
+        <ul className="flex flex-col gap-1.5 text-[14px]" aria-label="Most liked creator posts this week">
+          {posts.map((p) => (
+            <li key={p.url}>
+              <a href={p.url} target="_blank" rel="noopener nofollow" className={`font-semibold ${textLink}`}>@{p.author}</a>
+              <span className="text-ink/65">
+                {" "}{p.reel ? "reel" : "post"}{p.likes != null && p.likes > 0 ? `, ${compactCount(p.likes)} likes` : ""}
+              </span>
+            </li>
+          ))}
+        </ul>
+      )}
+    </section>
+  );
 }
 
 const textLink = "underline decoration-ink/30 underline-offset-4 hover:text-[var(--signal)] hover:decoration-[var(--signal)]";
@@ -93,6 +139,7 @@ function BrandView({ data, name, laneId }: { data: BrandPageData; name: string; 
   const s = data.signals;
   const score = data.score ?? s?.trendScore;
   const meter = score ? Math.max(4, Math.min(100, score)) : 0;
+  const meterNote = s?.scoreVersion === 2 ? momentumLabel(s.momentum) : postedLabel(s?.daysSinceLastPost);
   const store = hero?.shopUrl ? (() => { try { return new URL(hero.shopUrl).origin; } catch { return null; } })() : null;
   const rating = useBrandRating(data.brand, data.ratingAverage, data.ratingCount);
   // Products open in the product view, which finds this page's pieces here instead of fetching them again.
@@ -175,11 +222,13 @@ function BrandView({ data, name, laneId }: { data: BrandPageData; name: string; 
             </dl>
           )}
 
+          {s?.scoreVersion === 2 && <CreatorBuzz signals={s} />}
+
           {score ? (
             <div className="flex flex-col gap-2.5">
               <div className="flex flex-wrap justify-between gap-2 text-[13px] font-semibold">
                 <span>Hype meter</span>
-                {postedLabel(s?.daysSinceLastPost) && <span className="text-ink/65">{postedLabel(s?.daysSinceLastPost)}</span>}
+                {meterNote && <span className="text-ink/65">{meterNote}</span>}
               </div>
               <div role="meter" aria-label="Trend score" aria-valuemin={0} aria-valuemax={100} aria-valuenow={Math.round(score)} className="relative h-2.5 bg-cream">
                 <div className="absolute inset-y-0 left-0 bg-ink" style={{ width: `${meter}%` }} />

@@ -12,11 +12,6 @@ public final class CatalogStyles {
     private CatalogStyles() {}
     private static final String OTHER_ACCESSORIES =
             "\\b(bags?|totes?|wallets?|belts?|sunglasses|earrings?|earcuffs?|key[ -]?rings?|watch straps?)\\b";
-    private static final String SHIRT = "\\bshirts?\\b";
-    private static final String NON_SHIRT = "\\b(?:t[ -]?shirts?|tees?|polos?|overshirts?|shackets?|sweatshirts?|"
-            + "shirts?[ -]dresses?|suits?|kurtas?|kurtis?|co[ -]?ords?|sets?|blazers?)\\b";
-    private static final String OTHER_GARMENT =
-            "\\b(?:vests?|blouses?|tunics?|jumpsuits?|jackets?|pants?|trousers?|shorts|jeans)\\b";
 
     private static final String JOGGERS = "\\b(?:joggers?|track[ -]?pants?)\\b";
     private static final String SWEATPANTS = "\\b(?:sweat[ -]?pants?|sweats)\\b";
@@ -99,35 +94,6 @@ public final class CatalogStyles {
     private static final Map<String, String> OUTERWEAR_ALIASES = Map.of(
             "Denim Jackets", "Denim Jacket", "Hoodies", "Hoodie");
 
-    public static String canonicalSubcategory(String category, String label) {
-        return "OUTERWEAR".equalsIgnoreCase(category.trim()) ? OUTERWEAR_ALIASES.getOrDefault(label, label) : label;
-    }
-
-    static List<String> subcategoryAliases(String category, String label) {
-        String canonical = canonicalSubcategory(category, label);
-        if (!"OUTERWEAR".equalsIgnoreCase(category.trim())) return List.of(canonical);
-        List<String> labels = new ArrayList<>();
-        labels.add(canonical);
-        OUTERWEAR_ALIASES.forEach((alias, name) -> { if (name.equals(canonical)) labels.add(alias); });
-        return labels;
-    }
-
-    public static boolean isShirts(String category) {
-        return "SHIRTS".equalsIgnoreCase(category.trim());
-    }
-
-    static Document shirtEligibility() {
-        Document title = text("$signalProducts.underdog.title");
-        Document type = text("$signalProducts.underdog.productType");
-        Document identity = new Document("$concat", List.of(title, " ", type));
-        Document shirtType = new Document("$and", List.of(regex(type, SHIRT),
-                new Document("$not", List.of(regex(type, "\\btops?\\b")))));
-        return new Document("$and", List.of(
-                new Document("$or", List.of(regex(title, SHIRT), shirtType)),
-                new Document("$not", List.of(new Document("$or", List.of(
-                        regex(identity, NON_SHIRT), regex(title, OTHER_GARMENT)))))));
-    }
-
     public static boolean isRestricted(String category) {
         return isAccessories(category) || List.of("SNEAKERS", "SHOES", "SNEAKER & SPORTS", "SNEAKERS & SPORTS",
                 "SNEAKER_SPORTS", "SNEAKERS_AND_SPORTS").contains(category.trim().toUpperCase(Locale.ROOT));
@@ -164,10 +130,6 @@ public final class CatalogStyles {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Unknown style for this category");
         }
         return new Document("$eq", List.of(family(category), style));
-    }
-
-    static Document allowed(String category) {
-        return new Document("$ne", List.of(family(category), ""));
     }
 
     private static Document family(String category) {

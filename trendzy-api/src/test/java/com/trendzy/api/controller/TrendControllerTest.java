@@ -39,57 +39,6 @@ class TrendControllerTest {
         verifyNoInteractions(mongoTemplate, repository);
     }
 
-    @Test void invalidPaginationReturnsBadRequest() {
-        ResponseStatusException ex = assertThrows(ResponseStatusException.class,
-                () -> controller.getTrends("TEES", null, -1, 12, "ALL").block());
-        assertEquals(400, ex.getStatusCode().value());
-        verifyNoInteractions(repository);
-    }
-
-    @Test void subcategoryIsLiteralAndCategoryIsNormalized() {
-        when(repository.findByCategoryAndSubcategory(anyList(), anyString(), any(Pageable.class))).thenReturn(Flux.empty());
-        controller.getTrends(" tees ", "Graphic.*", 0, 12, "ALL").block();
-        verify(repository).findByCategoryAndSubcategory(eq(List.of("TEES")), eq("^\\QGraphic.*\\E$"), any(Pageable.class));
-    }
-
-    @Test void combinedCategoryIncludesBothLegacyCategoriesAndCapsFilter() {
-        when(repository.findByCategoryAndSubcategory(anyList(), anyString(), any(Pageable.class))).thenReturn(Flux.empty());
-        controller.getTrends("Caps & Accessories", "Caps", 0, 12, "ALL").block();
-        verify(repository).findByCategoryAndSubcategory(eq(List.of("CAPS", "ACCESSORIES")), eq("^\\QCaps\\E$"), any(Pageable.class));
-    }
-
-    @Test void shoesAliasReadsExistingSneakerProducts() {
-        when(repository.findByCategory(anyList(), any(Pageable.class))).thenReturn(Flux.empty());
-        controller.getTrends(" shoes ", null, 0, 12, "ALL").block();
-        verify(repository).findByCategory(eq(List.of("SNEAKERS")), any(Pageable.class));
-    }
-
-    @Test void priceTypeCannotCreateAnIncompleteUnderdog() {
-        when(repository.findById("missing-product")).thenReturn(Mono.just(Trend.builder().id("missing-product").build()));
-        ResponseStatusException ex = assertThrows(ResponseStatusException.class,
-                () -> controller.updateTrendPriceType("missing-product", Map.of("priceType", "SALE")).block());
-        assertEquals(409, ex.getStatusCode().value());
-        verifyNoInteractions(mongoTemplate);
-    }
-
-    @Test void menAndWomenIncludeUnisexInDatabaseQueryBeforePagination() {
-        when(repository.findByCategoryAndAudience(anyList(), anyList(), any(Pageable.class))).thenReturn(Flux.empty());
-        for (String audience : List.of("MEN", "WOMEN")) {
-            Map<String, Object> response = controller.getTrends("JEANS", null, 2, 12, " " + audience.toLowerCase() + " ").block();
-            assertEquals(audience, response.get("audience"));
-            verify(repository).findByCategoryAndAudience(eq(List.of("JEANS")), eq(List.of(audience, "UNISEX")),
-                    argThat(pageable -> pageable.getOffset() == 24 && pageable.getPageSize() == 12));
-        }
-        verify(repository, never()).findByCategory(anyList(), any());
-    }
-
-    @Test void unisexAndSubcategoryFilterComposeUsingNormalizedAudience() {
-        when(repository.findByCategoryAndSubcategoryAndAudience(anyList(), anyString(), anyList(), any(Pageable.class))).thenReturn(Flux.empty());
-        controller.getTrends("BOTTOMS", "Cargo.*", 0, 12, "UNISEX").block();
-        verify(repository).findByCategoryAndSubcategoryAndAudience(eq(List.of("BOTTOMS")), eq("^\\QCargo.*\\E$"),
-                eq(List.of("UNISEX")), any(Pageable.class));
-    }
-
     @Test void legacyUnknownAndMissingProductsAreReturnedAsUnisex() {
         Trend unknown = Trend.builder().id("unknown").signalProducts(Trend.SignalProducts.builder()
                 .underdog(Trend.ProductDetail.builder().audience("UNKNOWN").build()).build()).build();
@@ -108,13 +57,6 @@ class TrendControllerTest {
         }
     }
 
-    @Test void unknownFilterIsRejectedInsteadOfSilentlyShowingAll() {
-        ResponseStatusException ex = assertThrows(ResponseStatusException.class,
-                () -> controller.getTrends("TEES", null, 0, 12, "WOMAN").block());
-        assertEquals(400, ex.getStatusCode().value());
-        verifyNoInteractions(repository);
-    }
-
     @Test void existingClientsDefaultToAllWithoutAnAudienceParameter() {
         when(mongoTemplate.find(any(org.springframework.data.mongodb.core.query.Query.class), eq(Trend.class))).thenReturn(Flux.empty());
         when(mongoTemplate.count(any(org.springframework.data.mongodb.core.query.Query.class), eq(Trend.class))).thenReturn(Mono.just(0L));
@@ -123,11 +65,4 @@ class TrendControllerTest {
                 .expectStatus().isOk().expectBody().jsonPath("$.audience").isEqualTo("ALL");
     }
 
-    @Test void priceTypeReturnsNotFoundForMissingTrend() {
-        when(repository.findById("missing")).thenReturn(Mono.empty());
-        ResponseStatusException ex = assertThrows(ResponseStatusException.class,
-                () -> controller.updateTrendPriceType("missing", Map.of("priceType", "SALE")).block());
-        assertEquals(404, ex.getStatusCode().value());
-        verifyNoInteractions(mongoTemplate);
-    }
 }

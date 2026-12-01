@@ -33,7 +33,7 @@ Missing optional collections are created when a feature first writes data.
 | `underdogProductsPool`, `recentUnderdogs`, `underdogPoolIndex` | Worker selection candidates and history |
 | `productSelectionFocus` | Fit, garment or activity constraints retained across refreshes |
 | `productRefreshedAt`, `lastProductRefreshAttemptAt`, `lastProductRefreshStatus` | Product refresh history |
-| `trendScore`, `brandInstagramHandle`, `brandHypeSignals`, `trendScoreUpdatedAt` | Brand Instagram audit |
+| `trendScore`, `brandInstagramHandle`, `brandHypeSignals`, `trendScoreUpdatedAt` | Brand hype from Instagram creator buzz (`scoreVersion` 2), and the brand's own profile facts |
 | `underdogRating`, `ratingSignals` | Brand trust evidence |
 | `userRatingAverage`, `userRatingCount`, `brandExperienceComments` | Community-owned data |
 | `firstDetectedAt`, `lastUpdatedAt` | BSON dates for record history |

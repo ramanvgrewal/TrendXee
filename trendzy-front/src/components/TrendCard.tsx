@@ -15,12 +15,6 @@ export function trendLane(trend: Trend) {
   return aesthetics.find((a) => belongsToLane(trend, a.id));
 }
 
-export function firstSentence(text: string, max = 150) {
-  const clean = (text || "").replace(/\s+/g, " ").trim();
-  const sentence = clean.match(/^[^.!?]+[.!?]/)?.[0] ?? clean;
-  return sentence.length > max ? sentence.slice(0, max - 1).replace(/\s+\S*$/, "") + "…" : sentence;
-}
-
 /** A TrendXee pick in a grid (lanes, search, archive): the product tile plus the save button. */
 export function TrendCard({
   trend,

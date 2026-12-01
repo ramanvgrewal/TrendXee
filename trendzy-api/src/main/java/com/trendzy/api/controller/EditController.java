@@ -71,6 +71,14 @@ public class EditController {
     /** Light-weather subcategories for March to October. */
     static final String SUMMER = "(?i)(tee|t-shirt|shirt|shorts|jorts|linen|tank|vest|polo|co-ord)";
 
+    /**
+     * What a brand page shows from its Instagram reading: the brand's own profile, and (scoreVersion 2)
+     * the creator buzz behind its hype score.
+     */
+    static final List<String> BRAND_SIGNALS = List.of("followers", "postsPerWeek", "engagementRate", "daysSinceLastPost",
+            "trendScore", "scoreVersion", "creators7", "posts7", "reels7", "collabs7", "engagement7", "views7", "momentum",
+            "buzzEstimated", "buzzCollectedAt", "topCreatorPosts");
+
     static boolean coldSeason() {
         int month = java.time.LocalDate.now(java.time.ZoneId.of("Asia/Kolkata")).getMonthValue();
         return month >= 11 || month <= 2;
@@ -125,19 +133,6 @@ public class EditController {
         });
     }
 
-    @Operation(summary = "New this week", description = "Pieces first detected in the last N days, one per brand.")
-    @GetMapping("/fresh")
-    public Mono<List<Trend>> fresh(@RequestParam(defaultValue = "7") int days, @RequestParam(defaultValue = "8") int limit) {
-        int d = clamp(days, 1, 60), n = clamp(limit, 1, 24);
-        return feeds.get("fresh:" + d + ":" + n, () -> loadFresh(d, n));
-    }
-
-    private Mono<List<Trend>> loadFresh(int days, int limit) {
-        Document criteria = visible();
-        criteria.put("firstDetectedAt", new Document("$gte", Date.from(Instant.now().minus(clamp(days, 1, 60), ChronoUnit.DAYS))));
-        return onePerBrand(criteria, clamp(limit, 1, 24));
-    }
-
     @Operation(summary = "Instagram heat index", description = "Brands ranked by their best trend score, with Instagram signals.")
     @GetMapping("/heat")
     public Mono<Map<String, Object>> heat(@RequestParam(defaultValue = "12") int limit, @RequestParam(defaultValue = "150000") int maxFollowers) {
@@ -160,6 +155,7 @@ public class EditController {
                         .append("postsPerWeek", new Document("$first", "$brandHypeSignals.postsPerWeek"))
                         .append("engagementRate", new Document("$first", "$brandHypeSignals.engagementRate"))
                         .append("daysSinceLastPost", new Document("$first", "$brandHypeSignals.daysSinceLastPost"))
+                        .append("creators7", new Document("$first", "$brandHypeSignals.creators7"))
                         .append("score", new Document("$max", "$trendScore"))
                         .append("pieces", new Document("$sum", 1))
                         .append("imageUrl", new Document("$first", "$signalProducts.underdog.imageUrl"))
@@ -316,8 +312,7 @@ public class EditController {
                     result.put("handle", handle);
                     if (hype != null) {
                         Map<String, Object> signals = new LinkedHashMap<>();
-                        for (String k : List.of("followers", "postsPerWeek", "engagementRate", "daysSinceLastPost", "trendScore"))
-                            signals.put(k, hype.get(k));
+                        for (String k : BRAND_SIGNALS) signals.put(k, hype.get(k));
                         result.put("signals", signals);
                     }
                     result.put("score", lead.get("trendScore"));

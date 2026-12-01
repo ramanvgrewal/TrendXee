@@ -96,7 +96,6 @@ function LanePage() {
   const { aesthetic, trends, failed, total, styles, labels } = Route.useLoaderData();
   const search = Route.useSearch();
   const router = useRouter();
-  const navigate = useNavigate({ from: Route.fullPath });
   const filters = normalizeLaneFilters(search);
   const subcategory = filters.style || filters.collection;
   const showProducts = !!subcategory;

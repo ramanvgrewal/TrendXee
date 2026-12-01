@@ -1,5 +1,5 @@
-import { useEffect, useRef, useState } from "react";
-import { m, useMotionValueEvent, useScroll, useSpring, useTransform } from "framer-motion";
+import { useEffect, useState } from "react";
+import { m, useScroll, useSpring, useTransform } from "framer-motion";
 import { follow } from "@/motion/tokens";
 
 /**

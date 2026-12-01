@@ -1,6 +1,6 @@
 import { getCatalogPage } from "@/lib/api";
 import { productIdentity } from "@/lib/daily-board";
-import type { LaneFilters, StyleOption } from "@/lib/lane-filters";
+import type { LaneFilters } from "@/lib/lane-filters";
 import { markCatalogFailure, rememberStyles } from "@/lib/catalog-state";
 import { aesthetics, type Trend } from "@/lib/mock-data";
 import type { AudienceFilter, ProductAudience } from "@/lib/audience";
@@ -101,20 +101,6 @@ function rotationItems(trends: Trend[], laneId: string) {
     seen.add(key);
     return true;
   });
-}
-
-export async function fetchStyleCovers(laneId: string, styles: StyleOption[], audience: AudienceFilter): Promise<RotationMap> {
-  const covers: RotationMap = Object.create(null);
-  for (let start = 0; start < styles.length; start += 6) {
-    const results = await Promise.allSettled(styles.slice(start, start + 6).map(async (option) => {
-      const { trends } = await getCatalogPage(laneId, 5, 0, audience, { subcategory: option.id }, false);
-      return [option.id, rotationItems(trends, laneId)] as const;
-    }));
-    for (const result of results) {
-      if (result.status === "fulfilled") covers[result.value[0]] = result.value[1];
-    }
-  }
-  return { ...covers };
 }
 
 export const LANE_COVER_STALE_TIME = 60_000;

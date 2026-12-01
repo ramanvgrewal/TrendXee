@@ -68,16 +68,6 @@ export const updateTrendPrice = async (trendId: string, price: number) => {
   return normalizeTrend(await res.json());
 };
 
-
-export const updateTrendPriceType = async (trendId: string, priceType: string) => {
-  const res = await apiFetch('/api/v2/trends/' + trendId + '/priceType', {
-    method: 'PATCH',
-    body: JSON.stringify({ priceType }),
-  });
-  if (!res.ok) throw new Error('Failed');
-  return normalizeTrend(await res.json());
-};
-
 export const updateTrendScore = async (trendId: string, score: number) => {
   const res = await apiFetch('/api/v2/trends/' + trendId + '/score', {
     method: 'PATCH',
@@ -86,6 +76,5 @@ export const updateTrendScore = async (trendId: string, score: number) => {
   if (!res.ok) throw new Error('Failed');
   return normalizeTrend(await res.json());
 };
-
 
 

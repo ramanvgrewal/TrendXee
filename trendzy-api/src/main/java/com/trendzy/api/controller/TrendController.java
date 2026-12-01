@@ -94,65 +94,6 @@ public class TrendController {
         return getFilteredTrends(category, subcategory, page, size, audience, minPrice, maxPrice, includeFilters, null);
     }
 
-    // Kept for existing callers and repository-based feeds without facets or price bounds.
-    public Mono<Map<String, Object>> getTrends(
-            @RequestParam(defaultValue = "streetwear") String category,
-            @RequestParam(required = false) String subcategory,
-            @RequestParam(defaultValue = "0") int page,
-            @RequestParam(defaultValue = "5") int size,
-            @RequestParam(defaultValue = "ALL") String audience) {
-
-        log.info("[CTRL] Fetching trends for category: {}, subcategory: {}, page: {}, size: {}",
-                category, subcategory, page, size);
-
-        String normalized = CatalogFilterQuery.normalizeCategory(category);
-        String normalizedAudience = audience == null ? "ALL" : audience.trim().toUpperCase(java.util.Locale.ROOT);
-        if (!List.of("ALL", "MEN", "WOMEN", "UNISEX").contains(normalizedAudience)) {
-            return Mono.error(new org.springframework.web.server.ResponseStatusException(
-                    org.springframework.http.HttpStatus.BAD_REQUEST, "audience must be ALL, MEN, WOMEN or UNISEX"));
-        }
-        if (page < 0 || size < 1 || size > 100) {
-            return Mono.error(new org.springframework.web.server.ResponseStatusException(
-                    org.springframework.http.HttpStatus.BAD_REQUEST, "page must be non-negative and size must be 1..100"));
-        }
-        Pageable pageable = PageRequest.of(page, size);
-        List<String> categories = List.of("CAPS", "ACCESSORIES", "CAPS_ACCESSORIES", "CAPS & ACCESSORIES", "CAPS_AND_ACCESSORIES").contains(normalized)
-                ? List.of("CAPS", "ACCESSORIES")
-                : List.of(normalized);
-
-        boolean hasSubcategory = subcategory != null && !subcategory.trim().isEmpty();
-        String subcategoryPattern = hasSubcategory ? "^" + java.util.regex.Pattern.quote(subcategory.trim()) + "$" : null;
-        Flux<Trend> trendsFlux;
-        if ("ALL".equals(normalizedAudience)) {
-            trendsFlux = hasSubcategory
-                    ? trendRepository.findByCategoryAndSubcategory(categories, subcategoryPattern, pageable)
-                    : trendRepository.findByCategory(categories, pageable);
-        } else {
-            List<String> audiences = "UNISEX".equals(normalizedAudience)
-                    ? List.of("UNISEX") : List.of(normalizedAudience, "UNISEX");
-            // Audience is normalized by the database query before skip/limit.
-            // Products without a specific audience are shared in both filters.
-            trendsFlux = hasSubcategory
-                    ? trendRepository.findByCategoryAndSubcategoryAndAudience(categories, subcategoryPattern, audiences, pageable)
-                    : trendRepository.findByCategoryAndAudience(categories, audiences, pageable);
-        }
-
-        return trendsFlux
-                .collectList()
-                .map(trends -> {
-                    Map<String, Object> result = new java.util.HashMap<>();
-                    result.put("content", trends);
-                    result.put("category", normalized);
-                    result.put("audience", normalizedAudience);
-                    if (subcategory != null && !subcategory.trim().isEmpty()) {
-                        result.put("subcategory", subcategory.trim());
-                    }
-                    result.put("page", page);
-                    result.put("size", size);
-                    return result;
-                });
-    }
-
     @Operation(summary = "Delete trend permanently (Admin only)", description = "Permanently deletes trend by ID. Requires ROLE_ADMIN.")
     @PreAuthorize("hasRole('ADMIN')")
     @DeleteMapping("/{id}")
@@ -198,23 +139,4 @@ public class TrendController {
         return patch(id, new org.springframework.data.mongodb.core.query.Update().set("trendScore", score.doubleValue()));
     }
 
-    @Operation(summary = "Update trend price type (Admin only)", description = "Updates trend price type. Requires ROLE_ADMIN.")
-    @PreAuthorize("hasRole('ADMIN')")
-    @PatchMapping("/{id}/priceType")
-    public Mono<Trend> updateTrendPriceType(@PathVariable String id, @RequestBody Map<String, String> body) {
-        log.info("[CTRL] Updating price type for trend ID: {}", id);
-        String priceType = body.get("priceType");
-        if (priceType == null || priceType.isBlank()) {
-            return Mono.error(new org.springframework.web.server.ResponseStatusException(org.springframework.http.HttpStatus.BAD_REQUEST, "priceType is required"));
-        }
-        return trendRepository.findById(id)
-                .switchIfEmpty(Mono.error(new org.springframework.web.server.ResponseStatusException(org.springframework.http.HttpStatus.NOT_FOUND)))
-                .flatMap(trend -> {
-                    if (trend.getSignalProducts() == null || trend.getSignalProducts().getUnderdog() == null) {
-                        return Mono.error(new org.springframework.web.server.ResponseStatusException(org.springframework.http.HttpStatus.CONFLICT, "Trend has no underdog product"));
-                    }
-                    return patch(id, new org.springframework.data.mongodb.core.query.Update()
-                            .set("signalProducts.underdog.priceType", priceType.trim()));
-                });
-    }
 }

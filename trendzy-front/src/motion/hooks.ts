@@ -25,10 +25,3 @@ export function usePrefersReducedMotion() {
   return useMediaQuery("(prefers-reduced-motion: reduce)");
 }
 
-/**
- * Whether decorative motion should run. Reduced-motion users get instant,
- * low-motion state changes instead (MotionConfig also strips transforms).
- */
-export function useMotionAllowed() {
-  return !usePrefersReducedMotion();
-}

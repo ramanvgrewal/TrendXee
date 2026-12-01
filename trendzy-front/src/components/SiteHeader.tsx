@@ -189,16 +189,6 @@ function NavLink({ to, hash, label, active = false }: { to: "/" | "/about" | "/a
   );
 }
 
-function ActivePill() {
-  return (
-    <m.span
-      layoutId="nav-active"
-      className="absolute inset-0 rounded-full bg-ink/[0.07] ring-1 ring-ink/10"
-      transition={spring.layout}
-    />
-  );
-}
-
 const piecesLabel = (n?: number) => `${(n ?? 0).toLocaleString("en-IN")} ${n === 1 ? "piece" : "pieces"}`;
 
 type Lane = { id: string; name: string; summary?: LaneSummary };

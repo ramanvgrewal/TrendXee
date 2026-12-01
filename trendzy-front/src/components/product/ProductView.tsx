@@ -116,15 +116,6 @@ export function ProductSheet({ open, onClose, children }: { open: boolean; onClo
   );
 }
 
-/** Kept for older callers that hold the open trend in their own state. */
-export function TrendDetail({ trend, onClose }: { trend: Trend | null; onClose: () => void }) {
-  return (
-    <ProductSheet open={!!trend} onClose={onClose}>
-      {trend ? <TrendSession source={trend} from="product_discovery" onClose={onClose} /> : null}
-    </ProductSheet>
-  );
-}
-
 /** When the sheet's content swaps (loading, then the product), keep keyboard focus on a visible close button. */
 function useSheetFocus() {
   useEffect(() => {

@@ -66,10 +66,6 @@ public class CatalogSearch {
         if (refreshing != null) refreshing.dispose();
     }
 
-    public boolean ready() {
-        return !pieces.isEmpty();
-    }
-
     Mono<Void> load() {
         // Only what a search and a thumbnail need: no image galleries, no descriptions.
         Document slim = new Document("$map", new Document("input", "$products").append("in", new Document("t", "$$this.title")

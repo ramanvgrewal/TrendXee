@@ -105,10 +105,6 @@ public class JwtTokenProvider {
         return getClaims(token).getSubject();
     }
 
-    public String getEmailFromToken(String token) {
-        return getClaims(token).get("email", String.class);
-    }
-
     public String getRoleFromToken(String token) {
         String role = getClaims(token).get("role", String.class);
         return role != null ? role : "USER";

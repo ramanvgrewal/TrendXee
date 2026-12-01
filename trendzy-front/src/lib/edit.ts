@@ -12,6 +12,8 @@ export type HeatBrand = {
   postsPerWeek?: number;
   engagementRate?: number;
   daysSinceLastPost?: number;
+  /** Creators who posted about the label in the last 7 days (hype scored from creator buzz). */
+  creators7?: number;
   score?: number;
   pieces?: number;
   imageUrl?: string;
@@ -30,10 +32,43 @@ export type BrandGroup = {
   products: ProductMatch[];
 };
 
+/** A creator's post about a label, from its creator-buzz week. */
+export type CreatorPost = {
+  url: string;
+  author: string;
+  likes?: number | null;
+  comments?: number;
+  plays?: number | null;
+  takenAt?: number;
+  reel?: boolean;
+};
+
+export type BrandSignals = {
+  followers?: number;
+  postsPerWeek?: number;
+  engagementRate?: number;
+  daysSinceLastPost?: number;
+  trendScore?: number;
+  /** 2 when the hype score comes from creator buzz; the fields below are set then. */
+  scoreVersion?: number;
+  creators7?: number;
+  posts7?: number;
+  reels7?: number;
+  collabs7?: number;
+  engagement7?: number;
+  views7?: number;
+  /** This week's creator posts against the weekly average of the 3 weeks before (1 = steady). */
+  momentum?: number | null;
+  /** The week was scaled up from a shorter read of a busy label's posts. */
+  buzzEstimated?: boolean;
+  buzzCollectedAt?: number;
+  topCreatorPosts?: CreatorPost[];
+};
+
 export type BrandPageData = {
   brand: string;
   handle?: string;
-  signals?: { followers?: number; postsPerWeek?: number; engagementRate?: number; daysSinceLastPost?: number; trendScore?: number };
+  signals?: BrandSignals;
   score?: number;
   season: Season;
   seasonPick?: (ProductMatch & { trendId: string; subcategory: string }) | null;
@@ -72,11 +107,6 @@ export async function getSeasonEdit(limit = 9): Promise<{ season: Season; items:
     season: data?.season === "SUMMER" ? "SUMMER" : "WINTER",
     items: (Array.isArray(data?.items) ? data.items : []).map(normalizeTrend).filter((t: Trend) => t.products.underdog?.imageUrl),
   };
-}
-
-export async function getFreshEdit(limit = 8): Promise<Trend[]> {
-  const data = await getJson(`/api/v2/edit/fresh?days=7&limit=${limit}`);
-  return (Array.isArray(data) ? data : []).map(normalizeTrend).filter((t: Trend) => t.products.underdog?.imageUrl);
 }
 
 export async function getHeatIndex(limit = 12): Promise<{ brands: HeatBrand[]; hasHistory: boolean }> {
@@ -178,10 +208,6 @@ export function seasonLabel(season: Season, now = new Date()) {
   const month = india.getMonth() + 1;
   const year = season === "WINTER" && month <= 2 ? india.getFullYear() - 1 : india.getFullYear();
   return `${season === "WINTER" ? "Winter" : "Summer"} '${String(year).slice(-2)}`;
-}
-
-export function seasonTitle(season: Season) {
-  return season === "WINTER" ? { lead: "The", accent: "Cold", tail: "Edit." } : { lead: "The", accent: "Heat", tail: "Edit." };
 }
 
 export function lanePath(trend: Trend) {
