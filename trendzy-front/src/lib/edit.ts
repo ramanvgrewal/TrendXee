@@ -46,10 +46,24 @@ export type BrandPageData = {
   ratingCount?: number;
 };
 
+/** Longest an edit feed may hold up a page: the home loader waits on all of them before it renders. */
+const EDIT_TIMEOUT_MS = 8_000;
+
 async function getJson(path: string, signal?: AbortSignal) {
-  const response = await fetch(apiUrl(path), { cache: "no-store", signal });
-  if (!response.ok) throw new CatalogRequestError(response.status);
-  return response.json();
+  // No dependency on AbortSignal.timeout/any support; a caller's signal still cancels.
+  const controller = new AbortController();
+  const timeout = setTimeout(() => controller.abort(), EDIT_TIMEOUT_MS);
+  const cancel = () => controller.abort();
+  if (signal?.aborted) controller.abort();
+  else signal?.addEventListener("abort", cancel, { once: true });
+  try {
+    const response = await fetch(apiUrl(path), { cache: "no-store", signal: controller.signal });
+    if (!response.ok) throw new CatalogRequestError(response.status);
+    return await response.json();
+  } finally {
+    clearTimeout(timeout);
+    signal?.removeEventListener("abort", cancel);
+  }
 }
 
 export async function getSeasonEdit(limit = 9): Promise<{ season: Season; items: Trend[] }> {
