@@ -50,7 +50,12 @@ export function searchQuery(query: string, audience: AudienceFilter, page = 1, s
     queryFn: ({ signal }: { signal: AbortSignal }) => fetchSearch(query, audience, page, size, signal),
     enabled: isSearchable(query),
     staleTime: 60_000,
+    // 503 means the index is still loading after a deploy: keep trying for about a minute.
     retry: (failures: number, error: Error) =>
-      failures < 1 && !(error instanceof CatalogRequestError && error.status >= 400 && error.status < 500),
+      error instanceof CatalogRequestError && error.status === 503
+        ? failures < 8
+        : failures < 1 && !(error instanceof CatalogRequestError && error.status >= 400 && error.status < 500),
+    retryDelay: (failures: number, error: Error) =>
+      error instanceof CatalogRequestError && error.status === 503 ? 8_000 : Math.min(1_000 * 2 ** failures, 8_000),
   };
 }

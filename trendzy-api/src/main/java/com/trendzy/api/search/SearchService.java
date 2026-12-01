@@ -5,6 +5,9 @@ import com.trendzy.api.model.Trend;
 import com.trendzy.api.service.CatalogFilterQuery;
 import jakarta.annotation.PreDestroy;
 import java.time.Duration;
+import org.bson.Document;
+import org.springframework.data.mongodb.core.query.BasicQuery;
+import org.springframework.data.mongodb.core.query.Query;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.boot.context.event.ApplicationReadyEvent;
@@ -22,11 +25,12 @@ import reactor.core.publisher.Mono;
 @RequiredArgsConstructor
 @Slf4j
 public class SearchService {
-    static final Duration REFRESH_EVERY = Duration.ofMinutes(5);
+    static final Duration REFRESH_EVERY = Duration.ofMinutes(30);
     /** How soon admin edits show up, and how soon a failed load is retried. */
     private static final Duration CHECK_EVERY = Duration.ofSeconds(2);
-    private static final Duration RETRY_AFTER = Duration.ofSeconds(15);
-    private static final Duration LOAD_TIMEOUT = Duration.ofSeconds(30);
+    private static final Duration RETRY_AFTER = Duration.ofMinutes(2);
+    /** The free Atlas tier is slow; a short limit meant the first load never finished and search stayed down. */
+    private static final Duration LOAD_TIMEOUT = Duration.ofMinutes(3);
 
     private final ReactiveMongoTemplate mongoTemplate;
     private volatile SearchIndex index;
@@ -56,8 +60,8 @@ public class SearchService {
             // Set before loading so a request made meanwhile is not lost.
             nextRefresh = System.nanoTime() + REFRESH_EVERY.toNanos();
             return Flux.fromIterable(ApprovedTaxonomy.categories())
-                    .concatMap(category -> mongoTemplate.find(
-                            CatalogFilterQuery.build(category, "ALL", null, null, null), Trend.class))
+                    .concatMap(category -> mongoTemplate.find(withoutPool(
+                            CatalogFilterQuery.build(category, "ALL", null, null, null)), Trend.class))
                     .collectList()
                     .timeout(LOAD_TIMEOUT)
                     .doOnNext(trends -> {
@@ -70,6 +74,11 @@ public class SearchService {
             log.error("[SEARCH] Refresh failed; {}", index == null ? "no index yet" : "keeping the previous index", error);
             return Mono.empty();
         });
+    }
+
+    /** The product pool is most of each document and a Trend does not carry it, so it stays on the server. */
+    static Query withoutPool(Query query) {
+        return new BasicQuery(query.getQueryObject(), new Document("underdogProductsPool", 0));
     }
 
     SearchResult search(String query, String audience, int page, int size) {
