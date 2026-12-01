@@ -44,12 +44,12 @@ public class EditController {
      * last built copy at once and it is rebuilt in the background (see FeedCache). The feeds the home
      * page and lanes ask for are kept warm from start-up, so no visitor waits for a build.
      */
-    private final FeedCache feeds = new FeedCache(Duration.ofMinutes(10), 64);
-    private final FeedCache brandPages = new FeedCache(Duration.ofMinutes(10), 40);
+    private final FeedCache feeds = new FeedCache(Duration.ofMinutes(30), 64);
+    private final FeedCache brandPages = new FeedCache(Duration.ofMinutes(30), 40);
 
     @EventListener(ApplicationReadyEvent.class)
     public void warmFeeds() {
-        Flux.interval(Duration.ofSeconds(5), Duration.ofMinutes(10))
+        Flux.interval(Duration.ofSeconds(5), Duration.ofMinutes(30))
                 .concatMap(tick -> Flux.concat(
                         quiet("season:18", feeds.rebuild("season:18", () -> loadSeason(18))),
                         quiet("heat:80:150000", feeds.rebuild("heat:80:150000", () -> loadHeat(80, 150000))),
