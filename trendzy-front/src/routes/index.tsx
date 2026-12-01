@@ -38,10 +38,14 @@ export const Route = createFileRoute("/")({
       getLaneSummary(),
     ]);
     // Each lane with its labels and pieces, biggest first, as one line of type.
-    const lanes = settled(laneSummary, []).flatMap((l) => {
-      const lane = aesthetics.find((a) => a.id === l.id);
-      return lane ? [{ id: l.id, name: laneLabel(lane.name), count: l.pieces, brands: l.brands, cover: l.imageUrl }] : [];
-    });
+    const summary = settled(laneSummary, []);
+    // Until the lane counts are ready (just after an API deploy), the lanes still show, without numbers.
+    const lanes = summary.length
+      ? summary.flatMap((l) => {
+          const lane = aesthetics.find((a) => a.id === l.id);
+          return lane ? [{ id: l.id, name: laneLabel(lane.name), count: l.pieces, brands: l.brands, cover: l.imageUrl }] : [];
+        })
+      : aesthetics.filter((a) => a.id !== "anime").map((a) => ({ id: a.id, name: laneLabel(a.name), count: 0 }));
     const rotationMap = settled(rotations, {} as RotationMap);
     const dateKey = indiaDateKey();
     const labels = settled(directory, { total: 0, brands: [] as DirectoryBrand[] });

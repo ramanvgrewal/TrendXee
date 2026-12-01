@@ -26,7 +26,7 @@ export function LaneIndex({ lanes }: { lanes: LaneEntry[] }) {
                 </span>
                 <span className="flex shrink-0 flex-col items-end text-[15px] tabular-nums text-ink/70">
                   {lane.brands != null && <span className="font-semibold text-ink">{lane.brands} {lane.brands === 1 ? "brand" : "brands"}</span>}
-                  <span>{lane.count.toLocaleString("en-IN")} pieces</span>
+                  {lane.count > 0 && <span>{lane.count.toLocaleString("en-IN")} pieces</span>}
                 </span>
               </Link>
             </li>

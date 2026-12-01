@@ -43,6 +43,13 @@ public final class FeedCache {
         return (Mono<T>) rebuild(key, build);
     }
 
+    /** The last good value without building one: empty until the first build has finished. */
+    @SuppressWarnings("unchecked")
+    public <T> Mono<T> peek(String key) {
+        Entry entry = values.get(key);
+        return entry == null ? Mono.empty() : Mono.just((T) entry.value());
+    }
+
     /** Builds the value now (joining a build already running) and stores it when it succeeds. */
     @SuppressWarnings("unchecked")
     public <T> Mono<Object> rebuild(String key, Supplier<Mono<T>> build) {

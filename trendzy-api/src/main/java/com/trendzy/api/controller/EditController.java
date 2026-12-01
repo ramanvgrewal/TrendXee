@@ -634,9 +634,10 @@ public class EditController {
     @GetMapping("/lanes")
     @SuppressWarnings("unchecked")
     public Mono<List<Map<String, Object>>> lanes() {
-        // Built from the same cached lane lists the lane pages use, so this costs no extra reads.
+        // Read from the lane lists the warm-up keeps, never built here: right after a deploy, before the
+        // warm-up has finished, lanes not built yet are just left out instead of making menus wait.
         return Flux.fromIterable(new TreeSet<>(LANES))
-                .concatMap(lane -> feeds.get("lane:" + lane, () -> laneLabels(lane))
+                .concatMap(lane -> feeds.<Map<String, Object>>peek("lane:" + lane)
                         .map(result -> {
                             List<Map<String, Object>> brands = (List<Map<String, Object>>) result.getOrDefault("brands", List.of());
                             Map<String, Object> row = new LinkedHashMap<>();
