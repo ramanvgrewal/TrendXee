@@ -142,7 +142,7 @@ class SearchTest {
     @Test void httpContract() {
         var service = mock(SearchService.class);
         when(service.search("tee", "MEN", 0, 24)).thenReturn(index.search("tee", "MEN", 0, 24));
-        var client = WebTestClient.bindToController(new SearchController(service)).build();
+        var client = WebTestClient.bindToController(new SearchController(service, new CatalogSearch(null))).build();
         client.get().uri("/api/v2/search?q= tee &audience=men").exchange().expectStatus().isOk().expectBody()
                 .jsonPath("$.content[0].id").isEqualTo("tee").jsonPath("$.totalElements").isEqualTo(1)
                 .jsonPath("$.hasMore").isEqualTo(false).jsonPath("$.styles").isArray();

@@ -244,12 +244,6 @@ function LanesMenu({ active }: { active: boolean }) {
             </DropdownMenuItem>
           ))}
         </div>
-        <DropdownMenuSeparator className="my-2 bg-border" />
-        <DropdownMenuItem asChild className="rounded-xl focus:bg-ink/[0.05]">
-          <Link to="/lanes" className="flex items-center justify-between px-3 py-2 text-[13px] font-semibold">
-            See every lane <span aria-hidden>→</span>
-          </Link>
-        </DropdownMenuItem>
       </DropdownMenuContent>
     </DropdownMenu>
   );
@@ -279,8 +273,8 @@ function LanesSheet({ onNavigate }: { onNavigate: () => void }) {
             </li>
           ))}
         </ul>
-        <Link to="/lanes" onClick={onNavigate} className={`${ctaClass("outline", "lg")} mt-6 w-full`}>
-          See every lane
+        <Link to="/brands" onClick={onNavigate} className={`${ctaClass("outline", "lg")} mt-6 w-full`}>
+          All brands
         </Link>
       </nav>
     </SheetContent>

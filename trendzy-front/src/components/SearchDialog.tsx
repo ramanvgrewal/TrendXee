@@ -10,6 +10,7 @@ import { formatPrice, laneLabel, productImageFit } from "@/lib/format";
 import { aesthetics } from "@/lib/mock-data";
 import { isSearchable, MAX_QUERY_LENGTH, normalizeSearchQuery, searchQuery, styleTarget, type SearchStyle } from "@/lib/search";
 import { brandDirectoryQuery, byHype } from "@/lib/edit";
+import { WhoMakesIt } from "@/components/search/WhoMakesIt";
 
 const IDEAS = ["baggy jeans", "waffle tee", "black oversized tee", "cargo pants", "hoodie"];
 const PREVIEW_SIZE = 6;
@@ -114,10 +115,11 @@ function SearchPanel({ onClose }: { onClose: () => void }) {
         ) : empty ? (
           <>
             <p className="px-3 py-6 text-ink/70" role="status">{waiting ? "Searching…" : `Nothing found for “${query}”. Check the spelling, or browse a lane or a brand below.`}</p>
-            {!waiting && <><Lanes onClose={onClose} /><Brands onClose={onClose} /></>}
+            {!waiting && <><WhoMakesIt query={settled} compact onNavigate={onClose} /><Lanes onClose={onClose} /><Brands onClose={onClose} /></>}
           </>
         ) : (
           <div className={`transition-opacity ${waiting ? "opacity-50" : ""}`}>
+            <WhoMakesIt query={settled} compact onNavigate={onClose} />
             {data.brands.length > 0 && (
               <Group title="Brands">
                 {data.brands.map((brand) => (

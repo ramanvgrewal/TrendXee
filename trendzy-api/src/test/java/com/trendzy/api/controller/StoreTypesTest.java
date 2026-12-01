@@ -52,6 +52,8 @@ class StoreTypesTest {
     }
 
     @Test void dropsTypesThatSayNothing() {
+        assertEquals("Y2K Fitted Shirt", StoreTypes.clean("Y2K Fitted Shirt"));
+        for (String junk : new String[] {"AMTS330", "AWFP902", "Amrs18"}) assertNull(StoreTypes.clean(junk), junk);
         for (String junk : new String[] {null, "", "  ", "T", "Clothing", "Men", "men", "Women's", "Apparel", "product", "Others",
                 "100% cotton 240GSM standard oversized T-shirt"}) {
             assertNull(StoreTypes.clean(junk), junk);

@@ -43,6 +43,35 @@ async function fetchSearch(query: string, audience: AudienceFilter, page: number
   };
 }
 
+/** A brand whose own store sells pieces matching the search, with a few of them. */
+export type MakerPiece = { title: string; imageUrl: string; shopUrl: string; price?: number; currency?: string };
+export type Maker = { brand: string; count: number; pieces: MakerPiece[] };
+export type Makers = { ready: boolean; totalPieces: number; totalBrands: number; brands: Maker[] };
+
+async function fetchMakers(query: string, limit: number, signal: AbortSignal): Promise<Makers> {
+  const params = new URLSearchParams({ q: query, limit: String(limit), perBrand: "4" });
+  const response = await fetch(apiUrl(`/api/v2/search/brands?${params}`), { signal });
+  if (!response.ok) throw new CatalogRequestError(response.status);
+  const data = await response.json();
+  return {
+    ready: data?.ready !== false,
+    totalPieces: Number(data?.totalPieces) || 0,
+    totalBrands: Number(data?.totalBrands) || 0,
+    brands: Array.isArray(data?.brands) ? data.brands.filter((b: Maker) => b?.brand && Array.isArray(b.pieces)) : [],
+  };
+}
+
+/** "Who makes black jeans": brands from every store's full catalogue, most matching pieces first. */
+export function makersQuery(query: string, limit = 12) {
+  return {
+    queryKey: ["makers", query, limit] as const,
+    queryFn: ({ signal }: { signal: AbortSignal }) => fetchMakers(query, limit, signal),
+    enabled: isSearchable(query),
+    staleTime: 5 * 60_000,
+    retry: 1,
+  };
+}
+
 /** Runs in the browser only, so visitors never share the server's rate limit. */
 export function searchQuery(query: string, audience: AudienceFilter, page = 1, size = SEARCH_PAGE_SIZE) {
   return {

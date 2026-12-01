@@ -4,6 +4,7 @@ import { keepPreviousData, useQuery } from "@tanstack/react-query";
 import { useAudience } from "@/components/AudienceFilter";
 import { ctaClass } from "@/components/Cta";
 import { LaneFilters } from "@/components/LaneFilters";
+import { WhoMakesIt } from "@/components/search/WhoMakesIt";
 import { styleName } from "@/components/SearchDialog";
 import { TrendBoard } from "@/components/TrendBoard";
 import { normalizeLanePage } from "@/lib/lane-filters";
@@ -75,6 +76,8 @@ function SearchPage() {
           className="h-11 min-w-0 flex-1 rounded-none border border-ink/20 bg-raised/60 px-5 text-base placeholder:text-ink/50" />
         <button type="submit" className={ctaClass("primary")}>Search</button>
       </form>
+
+      {searchable && <WhoMakesIt query={q} />}
 
       {searchable && (
         <div className="mt-8 flex flex-wrap items-center justify-between gap-4">

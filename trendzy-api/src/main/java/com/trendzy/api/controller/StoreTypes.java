@@ -35,6 +35,7 @@ final class StoreTypes {
     private static final Pattern POSSESSIVE = Pattern.compile("(?<=\\p{L})'s\\b");
     /** "regular-tshirt" -> "regular tshirt", but "T-Shirt" and "Co-ord" keep their hyphen. */
     private static final Pattern WORD_HYPHEN = Pattern.compile("(?<=\\p{L}{3})-(?=\\p{L}{3})");
+    private static final Pattern SKU = Pattern.compile("(?i)\\b[a-z]{1,6}\\d{2,}[a-z\\d]*\\b");
     private static final Pattern EDGES = Pattern.compile("^[\\s\\-,/&.:+]+|[\\s\\-,/&.:+]+$");
     private static final Set<String> GENERIC = Set.of("", "clothing", "clothes", "apparel", "apparels", "product", "products",
             "default", "all", "new", "new arrival", "new arrivals", "sale", "fashion", "other", "others", "misc", "general",
@@ -73,6 +74,8 @@ final class StoreTypes {
         t = t.replaceAll("\\s*/\\s*", " / ").replaceAll("\\s+", " ");
         t = EDGES.matcher(t).replaceAll("");
         if (t.length() < 2 || t.length() > MAX_LENGTH || GENERIC.contains(t.toLowerCase(Locale.ROOT))) return null;
+        // Stock codes ("AMTS330", "AWFP902") are not categories.
+        if (SKU.matcher(t).find()) return null;
         return casing(t);
     }
 
@@ -155,7 +158,10 @@ final class StoreTypes {
         Map<String, String> names = new HashMap<>();
         spellings.forEach((k, counts) -> names.put(k, top(counts)));
         // One catch-all type over several of our subcategories ("Tops" for tees, polos and shirts) says nothing.
-        boolean useStore = names.size() > 1 || (names.size() == 1 && subs.size() < 3);
+        long typed = items.stream().filter(item -> item.type() != null).count();
+        // Types that are nearly all one-offs (a type per product) are labels or codes, not categories.
+        boolean oneOffs = names.size() > 8 && names.size() > typed * 0.6;
+        boolean useStore = !oneOffs && (names.size() > 1 || (names.size() == 1 && subs.size() < 3));
         Map<String, Map<String, Integer>> votes = new HashMap<>();
         if (useStore) {
             for (Item item : items) {
