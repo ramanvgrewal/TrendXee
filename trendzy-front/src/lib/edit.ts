@@ -229,15 +229,33 @@ export const brandDirectoryQuery = {
   staleTime: 10 * 60_000,
 };
 
-/**
- * Highest hype first, the same order everywhere: the lineup's labels in its order, then every
- * other label by score, then A to Z.
- */
-export function byHype<T extends { brand: string; score?: number; hypeRank?: number | null }>(brands: T[]): T[] {
-  const rank = (b: T) => b.hypeRank ?? Number.POSITIVE_INFINITY;
-  return [...brands].sort((a, b) =>
-    (rank(a) === rank(b) ? 0 : rank(a) - rank(b)) || (b.score ?? 0) - (a.score ?? 0) || a.brand.localeCompare(b.brand, "en", { sensitivity: "base" }));
+/** Highest hype score first, big labels included (the same order lane pages use); equal scores A to Z. */
+export function byHype<T extends { brand: string; score?: number }>(brands: T[]): T[] {
+  return [...brands].sort((a, b) => (b.score ?? 0) - (a.score ?? 0) || a.brand.localeCompare(b.brand, "en", { sensitivity: "base" }));
 }
+
+/** One lane with how many labels and pieces it holds, and its top labels by hype. */
+export type LaneSummary = { id: string; brands: number; pieces: number; top: string[]; imageUrl?: string };
+
+export async function getLaneSummary(): Promise<LaneSummary[]> {
+  const data = await getJson("/api/v2/edit/lanes");
+  return (Array.isArray(data) ? data : [])
+    .filter((l: any) => typeof l?.category === "string")
+    .map((l: any) => ({
+      id: l.category.toLowerCase(),
+      brands: Number(l.brands) || 0,
+      pieces: Number(l.pieces) || 0,
+      top: Array.isArray(l.top) ? l.top.filter((t: unknown): t is string => typeof t === "string") : [],
+      imageUrl: typeof l.imageUrl === "string" ? l.imageUrl : undefined,
+    }));
+}
+
+/** The lanes for the menus: fetched when one opens, then shared across pages. */
+export const laneSummaryQuery = {
+  queryKey: ["lane-summary"] as const,
+  queryFn: () => getLaneSummary(),
+  staleTime: 10 * 60_000,
+};
 
 /** "today", "yesterday", "3 days ago", "2 weeks ago" — relative to a fixed "now" so server and browser agree. */
 export function timeAgo(iso: string, now: number) {

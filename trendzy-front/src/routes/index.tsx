@@ -14,7 +14,10 @@ import { fetchLaneRotations, LANE_COVER_STALE_TIME, type RotationMap } from "@/l
 import { buildDailyBoard, indiaDateKey, untilNextIndiaDay } from "@/lib/daily-board";
 import { normalizeAudienceFilter } from "@/lib/audience";
 import { getFeaturedToday } from "@/lib/featured";
-import { byHype, getBrandDirectory, getDrops, getHeatIndex, getSeasonEdit, type DirectoryBrand } from "@/lib/edit";
+import { byHype, getBrandDirectory, getDrops, getHeatIndex, getLaneSummary, getSeasonEdit, type DirectoryBrand } from "@/lib/edit";
+import { LaneIndex } from "@/components/edit/LaneIndex";
+import { aesthetics } from "@/lib/mock-data";
+import { laneLabel } from "@/lib/format";
 
 function settled<T>(result: PromiseSettledResult<T>, fallback: T): T {
   if (result.status === "fulfilled") return result.value;
@@ -25,19 +28,25 @@ function settled<T>(result: PromiseSettledResult<T>, fallback: T): T {
 export const Route = createFileRoute("/")({
   loaderDeps: ({ search }) => ({ audience: normalizeAudienceFilter(search.audience) }),
   loader: async ({ deps }) => {
-    const [rotations, featured, season, heat, drops, directory] = await Promise.allSettled([
+    const [rotations, featured, season, heat, drops, directory, laneSummary] = await Promise.allSettled([
       fetchLaneRotations(deps.audience),
       getFeaturedToday(deps.audience),
       getSeasonEdit(18),
       getHeatIndex(80),
       getDrops(14),
       getBrandDirectory(),
+      getLaneSummary(),
     ]);
+    // Each lane with its labels and pieces, biggest first, as one line of type.
+    const lanes = settled(laneSummary, []).flatMap((l) => {
+      const lane = aesthetics.find((a) => a.id === l.id);
+      return lane ? [{ id: l.id, name: laneLabel(lane.name), count: l.pieces, brands: l.brands, cover: l.imageUrl }] : [];
+    });
     const rotationMap = settled(rotations, {} as RotationMap);
     const dateKey = indiaDateKey();
     const labels = settled(directory, { total: 0, brands: [] as DirectoryBrand[] });
     // Only what the brand index shows, so the page carries no more than it needs.
-    const brands = byHype(labels.brands).map(({ brand, score, pieces, imageUrl, hypeRank }) => ({ brand, score, pieces, imageUrl, hypeRank }));
+    const brands = byHype(labels.brands).map(({ brand, score, pieces, imageUrl }) => ({ brand, score, pieces, imageUrl }));
     return {
       rotationMap,
       dateKey,
@@ -47,6 +56,7 @@ export const Route = createFileRoute("/")({
       heat: settled(heat, { brands: [], hasHistory: false }),
       drops: settled(drops, { items: [], days: 21 }),
       brands,
+      lanes,
       labels: labels.total,
       totalPieces: brands.reduce((sum, b) => sum + (b.pieces ?? 0), 0),
     };
@@ -58,7 +68,7 @@ export const Route = createFileRoute("/")({
 
 function Home() {
   const { audience = "ALL" } = Route.useSearch();
-  const { dateKey, dailyFive, lead, leadIsFeatured, loadedAt, season, heat, drops, brands, labels, totalPieces } = Route.useLoaderData();
+  const { dateKey, dailyFive, lead, leadIsFeatured, loadedAt, season, heat, drops, brands, lanes, labels, totalPieces } = Route.useLoaderData();
   const router = useRouter();
   useEffect(() => {
     let refreshing = false;
@@ -85,6 +95,7 @@ function Home() {
       <HeatBoard brands={heat.brands} hasHistory={heat.hasHistory} />
       <TodaysFit key={`${dateKey}-${lead?.id ?? ""}`} candidates={lead ? [lead, ...dailyFive] : dailyFive} featured={leadIsFeatured} />
       <EngineSection />
+      <LaneIndex lanes={lanes} />
       <BrandIndex brands={brands} total={labels} />
     </div>
   );

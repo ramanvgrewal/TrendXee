@@ -1,16 +1,18 @@
 import { Link, useLocation } from "@tanstack/react-router";
 import { InstagramLink } from "@/components/InstagramLink";
+import { aesthetics } from "@/lib/mock-data";
+import { laneLabel } from "@/lib/format";
 
 export function SiteFooter() {
   const { pathname } = useLocation();
-  const hasAudienceDock = pathname === "/" || pathname.startsWith("/aesthetic/");
+  const hasAudienceDock = pathname === "/" || pathname === "/lanes" || pathname.startsWith("/aesthetic/");
 
   const linkClass = "ed-link inline-flex min-h-11 items-center py-1 text-left text-[14px] text-ink/70 hover:text-clay";
 
   return (
     <footer className={`fibre relative border-t border-border bg-deep before:pointer-events-none before:absolute before:inset-x-0 before:bottom-full before:h-20 before:bg-gradient-to-b before:from-transparent before:to-deep/70 ${hasAudienceDock ? "pb-[calc(5rem+env(safe-area-inset-bottom))]" : ""}`}>
       <div className="mx-auto grid w-full max-w-[1440px] grid-cols-2 gap-x-6 gap-y-12 px-5 py-16 sm:px-8 lg:grid-cols-12 lg:py-20">
-        <div className="col-span-2 lg:col-span-5">
+        <div className="col-span-2 lg:col-span-3">
           <Link to="/" aria-label="TrendXee home" className="inline-block font-display text-[2rem] font-bold leading-none tracking-[-0.03em]">
             Trend<span className="text-[var(--signal)]">X</span>ee
           </Link>
@@ -24,9 +26,22 @@ export function SiteFooter() {
           <InstagramLink className="mt-4 text-[14px] text-ink/70 transition-colors hover:text-clay" />
         </div>
 
-        <nav aria-label="Brands" className="col-span-2 lg:col-span-3">
-          <p className="eyebrow text-ink/70">Brands</p>
+        <nav aria-label="Lanes" className="col-span-2 lg:col-span-3">
+          <p className="eyebrow text-ink/70">Lanes</p>
           <ul className="mt-4 grid grid-cols-2 gap-x-6 gap-y-2.5">
+            {aesthetics.map((a) => (
+              <li key={a.id}>
+                <Link to="/aesthetic/$id" params={{ id: a.id }} className={linkClass}>
+                  {laneLabel(a.name)}
+                </Link>
+              </li>
+            ))}
+          </ul>
+        </nav>
+
+        <nav aria-label="Brands" className="col-span-2 lg:col-span-2">
+          <p className="eyebrow text-ink/70">Brands</p>
+          <ul className="mt-4 grid grid-cols-2 gap-x-6 gap-y-2.5 lg:grid-cols-1">
             <li>
               <Link to="/brands" className={linkClass}>
                 All brands, A to Z

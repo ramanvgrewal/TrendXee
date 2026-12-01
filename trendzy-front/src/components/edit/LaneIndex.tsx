@@ -2,7 +2,7 @@ import { Link } from "@tanstack/react-router";
 import { SectionTitle } from "@/components/edit/SectionTitle";
 import { useFollowPreview } from "@/components/edit/FollowPreview";
 
-export type LaneEntry = { id: string; name: string; count: number; cover?: string };
+export type LaneEntry = { id: string; name: string; count: number; brands?: number; cover?: string };
 
 /** Every lane as one big line of type; hovering shows a piece from that lane. */
 export function LaneIndex({ lanes }: { lanes: LaneEntry[] }) {
@@ -24,7 +24,10 @@ export function LaneIndex({ lanes }: { lanes: LaneEntry[] }) {
                 <span className="font-display text-[clamp(2.3rem,6.4vw,5.6rem)] font-bold leading-[1] tracking-[-0.04em] transition-[color,transform] duration-300 group-hover/lane:translate-x-3 group-hover/lane:text-[var(--signal)]">
                   {lane.name}
                 </span>
-                <span className="shrink-0 text-[15px] text-ink/70 tabular-nums">{lane.count.toLocaleString("en-IN")} pieces</span>
+                <span className="flex shrink-0 flex-col items-end text-[15px] tabular-nums text-ink/70">
+                  {lane.brands != null && <span className="font-semibold text-ink">{lane.brands} {lane.brands === 1 ? "brand" : "brands"}</span>}
+                  <span>{lane.count.toLocaleString("en-IN")} pieces</span>
+                </span>
               </Link>
             </li>
           ))}

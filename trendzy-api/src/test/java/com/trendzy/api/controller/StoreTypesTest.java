@@ -122,6 +122,18 @@ class StoreTypesTest {
         assertEquals(List.of("Polo Tees"), types(p2));
     }
 
+    @Test void aStoreCallingSweatersTShirtsIsOverruled() {
+        var sweaters = group("Sweaters & Knitwear", "a", "b");
+        sweaters.put("category", "OUTERWEAR");
+        var tees = group("Graphic Tees", "c");
+        tees.put("category", "TEES");
+        StoreTypes.label(List.of(sweaters, tees), List.of(catalogue("a", "T-Shirt", "b", "T-Shirt", "c", "T-Shirt")));
+        assertEquals(List.of("Sweaters & Knitwear", "Sweaters & Knitwear"), types(sweaters));
+        assertEquals(List.of("T-Shirt"), types(tees));
+        assertFalse(StoreTypes.contradicts("Overshirt", "OUTERWEAR"));
+        assertTrue(StoreTypes.contradicts("Polo T-Shirt", "BOTTOMS"));
+    }
+
     @Test void aSingleTypeIsFineForASingleKindOfProduct() {
         var sneakers = group("Sneakers", "a", "b");
         StoreTypes.label(List.of(sneakers), List.of(catalogue("a", "Sneaker", "b", "Sneaker")));

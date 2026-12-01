@@ -106,18 +106,37 @@ final class StoreTypes {
 
     private record Item(Map<String, Object> product, String sub, String type) {}
 
+    private static final Pattern TOP_TYPE = Pattern.compile("\\b(tshirt|tee|shirt|polo)\\b");
+    /** Categories whose pieces are never tees, shirts or polos. */
+    private static final Set<String> NOT_TOPS = Set.of("OUTERWEAR", "JEANS", "BOTTOMS", "SNEAKERS", "CAPS", "ACCESSORIES");
+
+    /** True when the store's type names a top but TrendXee filed the piece as outerwear, bottoms, shoes or accessories. */
+    static boolean contradicts(String type, Object category) {
+        return category != null && NOT_TOPS.contains(category.toString().trim().toUpperCase(Locale.ROOT)) && TOP_TYPE.matcher(key(type)).find();
+    }
+
     /** Puts "type" on every product of a brand page's groups. */
-    @SuppressWarnings("unchecked")
     static void label(List<Map<String, Object>> groups, List<Document> catalogues) {
+        label(groups, rawTypes(catalogues, "products"));
+    }
+
+    /** Each store product's own type, by product key, from store documents whose products sit in {@code field}. */
+    static Map<String, String> rawTypes(List<Document> stores, String field) {
         Map<String, String> raw = new HashMap<>();
-        for (Document catalogue : catalogues) {
-            if (!(catalogue.get("products") instanceof List<?> list)) continue;
+        for (Document store : stores) {
+            if (!(store.get(field) instanceof List<?> list)) continue;
             for (Object o : list) {
                 if (o instanceof Document d && d.getString("shopUrl") != null && d.get("productType") instanceof String type) {
                     raw.putIfAbsent(EditController.productKey(d.getString("shopUrl")), type);
                 }
             }
         }
+        return raw;
+    }
+
+    /** Puts "type" on every product of the groups (each with "subcategory" and "products"), from the store types given. */
+    @SuppressWarnings("unchecked")
+    static void label(List<Map<String, Object>> groups, Map<String, String> raw) {
         List<Item> items = new ArrayList<>();
         Set<String> subs = new HashSet<>();
         Map<String, Map<String, Integer>> spellings = new HashMap<>();
@@ -126,6 +145,8 @@ final class StoreTypes {
             subs.add(sub);
             for (Map<String, Object> product : (List<Map<String, Object>>) group.get("products")) {
                 String type = clean(raw.get(EditController.productKey(String.valueOf(product.get("shopUrl")))));
+                // A store that files its sweaters under "T-Shirt" is wrong about that piece: it goes by our name instead.
+                if (type != null && contradicts(type, group.get("category"))) type = null;
                 if (type != null) spellings.computeIfAbsent(key(type), k -> new HashMap<>()).merge(type, 1, Integer::sum);
                 items.add(new Item(product, sub, type));
             }

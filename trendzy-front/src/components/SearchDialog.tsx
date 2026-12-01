@@ -101,6 +101,7 @@ function SearchPanel({ onClose }: { onClose: () => void }) {
                 ))}
               </div>
             </Group>
+            <Lanes onClose={onClose} />
             <Brands onClose={onClose} />
           </>
         ) : isError && !waiting ? (
@@ -112,8 +113,8 @@ function SearchPanel({ onClose }: { onClose: () => void }) {
           <p className="px-3 py-8 text-ink/70" role="status">Searching…</p>
         ) : empty ? (
           <>
-            <p className="px-3 py-6 text-ink/70" role="status">{waiting ? "Searching…" : `Nothing found for “${query}”. Check the spelling or open a brand below.`}</p>
-            {!waiting && <Brands onClose={onClose} />}
+            <p className="px-3 py-6 text-ink/70" role="status">{waiting ? "Searching…" : `Nothing found for “${query}”. Check the spelling, or browse a lane or a brand below.`}</p>
+            {!waiting && <><Lanes onClose={onClose} /><Brands onClose={onClose} /></>}
           </>
         ) : (
           <div className={`transition-opacity ${waiting ? "opacity-50" : ""}`}>
@@ -184,6 +185,18 @@ function Group({ title, children }: { title: string; children: ReactNode }) {
 
 function Count({ value }: { value: number }) {
   return <span className="shrink-0 text-[13px] text-ink/60">{value} {value === 1 ? "piece" : "pieces"}</span>;
+}
+
+function Lanes({ onClose }: { onClose: () => void }) {
+  return (
+    <Group title="Lanes">
+      <div className="grid grid-cols-2">
+        {aesthetics.map((lane) => (
+          <Link key={lane.id} to="/aesthetic/$id" params={{ id: lane.id }} onClick={onClose} className={`${row} font-display text-lg`}>{laneLabel(lane.name)}</Link>
+        ))}
+      </div>
+    </Group>
+  );
 }
 
 /** The highest-hype brands as ways in while the box is empty or finds nothing. */

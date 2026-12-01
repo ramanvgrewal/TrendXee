@@ -9,10 +9,16 @@ import static org.junit.jupiter.api.Assertions.*;
 class BrandDirectoryTest {
 
     @Test void aLabelGoesByItsMostUsedSpelling() {
-        assertEquals("Off Duty", EditController.commonName(List.of("Offduty", "Off Duty", "Off Duty")));
+        assertEquals("Off Duty", EditController.commonName(List.of("Offduty", "Off Duty", "Off Duty"), null));
         // A tie goes to the best card, which comes first.
-        assertEquals("Everdion", EditController.commonName(List.of("Everdion", "everdionofficial")));
-        assertNull(EditController.commonName(List.of()));
+        assertEquals("Everdion", EditController.commonName(List.of("Everdion", "everdionofficial"), null));
+        assertNull(EditController.commonName(List.of(), null));
+    }
+
+    @Test void aRealNameBeatsTheInstagramHandle() {
+        assertEquals("Urban Monkey", EditController.commonName(List.of("urbanmonkeyindia", "urbanmonkeyindia", "Urban Monkey"), "urbanmonkey.india"));
+        // When the handle is the only name there is, it stays.
+        assertEquals("comet", EditController.commonName(List.of("comet"), "comet"));
     }
 
     @Test void theHandleNamesALabelElseItsName() {

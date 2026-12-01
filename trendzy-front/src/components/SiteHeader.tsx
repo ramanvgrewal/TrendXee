@@ -2,7 +2,7 @@ import { useState } from "react";
 import { Link, useLocation } from "@tanstack/react-router";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { AnimatePresence, m, useMotionValueEvent, useScroll } from "framer-motion";
-import { ChevronDown, LogOut, Mail, Bookmark } from "lucide-react";
+import { ChevronDown, LayoutGrid, LogOut, Mail, Bookmark } from "lucide-react";
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -23,11 +23,14 @@ import { Magnetic } from "@/motion/Magnetic";
 import { ease, spring } from "@/motion/tokens";
 import { businessApiFetch } from "@/lib/api";
 import { currentUserQuery, type CurrentUser } from "@/lib/user";
-import { brandDirectoryQuery, byHype } from "@/lib/edit";
+import { brandDirectoryQuery, byHype, laneSummaryQuery, type LaneSummary } from "@/lib/edit";
+import { aesthetics } from "@/lib/mock-data";
+import { laneLabel } from "@/lib/format";
 
-type NavKey = "brands" | "about" | "archive" | "journal" | null;
+type NavKey = "lanes" | "brands" | "about" | "archive" | "journal" | null;
 
 function activeKey(pathname: string): NavKey {
+  if (pathname === "/lanes" || pathname.startsWith("/aesthetic/")) return "lanes";
   if (pathname === "/brands" || pathname.startsWith("/brand/")) return "brands";
   if (pathname === "/about") return "about";
   if (pathname === "/archive") return "archive";
@@ -47,6 +50,7 @@ export function SiteHeader() {
   const [contactOpen, setContactOpen] = useState(false);
   const [searchOpen, setSearchOpen] = useState(false);
   const [menuOpen, setMenuOpen] = useState(false);
+  const [lanesOpen, setLanesOpen] = useState(false);
   const [scrolled, setScrolled] = useState(false);
   const { data: user } = useQuery(currentUserQuery);
   const active = activeKey(pathname);
@@ -77,12 +81,26 @@ export function SiteHeader() {
         <div className="flex min-w-0 items-center">
           <nav aria-label="Main" className="hidden items-center gap-1 lg:flex">
             <NavLink to="/" hash="edit" label="Winter edit" />
+            <LanesMenu active={active === "lanes"} />
             <BrandsMenu active={active === "brands"} />
             <NavLink to="/" hash="heat" label="Hype" />
             <NavLink to="/journal" label="Journal" active={active === "journal"} />
           </nav>
-          <div className="lg:hidden">
+          <div className="flex items-center lg:hidden">
             <SearchButton onClick={() => setSearchOpen(true)} />
+            <Sheet open={lanesOpen} onOpenChange={setLanesOpen}>
+              <SheetTrigger asChild>
+                <button
+                  type="button"
+                  aria-label="Lanes"
+                  className={`inline-flex h-12 w-11 flex-col items-center justify-center gap-0.5 ${active === "lanes" ? "text-clay-ink" : "text-ink"}`}
+                >
+                  <LayoutGrid aria-hidden className="size-[18px]" strokeWidth={1.8} />
+                  <span className="text-[10px] font-semibold leading-none">Lanes</span>
+                </button>
+              </SheetTrigger>
+              <LanesSheet onNavigate={() => setLanesOpen(false)} />
+            </Sheet>
           </div>
         </div>
 
@@ -182,6 +200,92 @@ function ActivePill() {
 }
 
 const piecesLabel = (n?: number) => `${(n ?? 0).toLocaleString("en-IN")} ${n === 1 ? "piece" : "pieces"}`;
+
+type Lane = { id: string; name: string; summary?: LaneSummary };
+
+/** The lanes, biggest first once their counts load (lanes with no labels drop out); in the usual order until then. */
+function useLanes(enabled: boolean): Lane[] {
+  const { data } = useQuery({ ...laneSummaryQuery, enabled });
+  if (!data?.length) return aesthetics.map((a) => ({ id: a.id, name: laneLabel(a.name) }));
+  return data.flatMap((summary) => {
+    const lane = aesthetics.find((a) => a.id === summary.id);
+    return lane ? [{ id: lane.id, name: laneLabel(lane.name), summary }] : [];
+  });
+}
+
+const brandsLabel = (n: number) => `${n} ${n === 1 ? "brand" : "brands"}`;
+
+/** Every lane with its brand count; each opens the lane's labels. */
+function LanesMenu({ active }: { active: boolean }) {
+  const [open, setOpen] = useState(false);
+  const lanes = useLanes(open);
+  return (
+    <DropdownMenu modal={false} open={open} onOpenChange={setOpen}>
+      <Magnetic max={4}>
+        <DropdownMenuTrigger
+          className={`group/nav relative inline-flex h-10 items-center gap-1 px-3 text-[15px] font-medium outline-none transition-colors data-[state=open]:text-ink ${
+            active ? "text-ink" : "text-ink/70 hover:text-ink"
+          }`}
+        >
+          <span className="relative">Lanes</span>
+          <ChevronDown className="relative size-3.5 transition-transform duration-300 group-data-[state=open]/nav:rotate-180" />
+        </DropdownMenuTrigger>
+      </Magnetic>
+      <DropdownMenuContent align="start" sideOffset={10} className="w-[30rem] rounded-[20px] border-0 bg-raised p-3 shadow-lift data-[state=open]:duration-200">
+        <div className="grid grid-cols-2 gap-1">
+          {lanes.map((lane) => (
+            <DropdownMenuItem key={lane.id} asChild className="rounded-xl p-0 focus:bg-ink/[0.05]">
+              <Link to="/aesthetic/$id" params={{ id: lane.id }} className="flex flex-col items-start px-3 py-2.5 text-left">
+                <span className="font-display text-lg leading-tight">{lane.name}</span>
+                <span className="truncate text-[12px] text-ink/70">
+                  {lane.summary ? `${brandsLabel(lane.summary.brands)}, ${piecesLabel(lane.summary.pieces)}` : " "}
+                </span>
+              </Link>
+            </DropdownMenuItem>
+          ))}
+        </div>
+        <DropdownMenuSeparator className="my-2 bg-border" />
+        <DropdownMenuItem asChild className="rounded-xl focus:bg-ink/[0.05]">
+          <Link to="/lanes" className="flex items-center justify-between px-3 py-2 text-[13px] font-semibold">
+            See every lane <span aria-hidden>→</span>
+          </Link>
+        </DropdownMenuItem>
+      </DropdownMenuContent>
+    </DropdownMenu>
+  );
+}
+
+/** Phones: the lanes in a drawer from the left, next to search. Each shows its brand count and top labels. */
+function LanesSheet({ onNavigate }: { onNavigate: () => void }) {
+  // The drawer mounts only while open, so the counts load when it is first opened.
+  const lanes = useLanes(true);
+  return (
+    <SheetContent side="left" aria-describedby={undefined} className="fibre flex h-dvh w-full flex-col overflow-y-auto overscroll-contain border-r border-border bg-raised p-0 pt-[env(safe-area-inset-top)] pb-[env(safe-area-inset-bottom)] sm:max-w-md">
+      <SheetTitle className="sr-only">Lanes</SheetTitle>
+      <div className="flex h-16 items-center px-6 eyebrow text-ink/70">Lanes</div>
+      <nav aria-label="Lanes" className="flex flex-1 flex-col px-6 pb-8">
+        <ul className="border-t border-border">
+          {lanes.map((lane) => (
+            <li key={lane.id}>
+              <Link to="/aesthetic/$id" params={{ id: lane.id }} onClick={onNavigate} className="block border-b border-border py-3.5 active:text-clay">
+                <span className="flex items-baseline justify-between gap-3">
+                  <span className="font-display text-[1.75rem] font-bold leading-tight tracking-[-0.02em]">{lane.name}</span>
+                  {lane.summary && <span className="shrink-0 text-[13px] tabular-nums text-ink/60">{brandsLabel(lane.summary.brands)}</span>}
+                </span>
+                {lane.summary && lane.summary.top.length > 0 && (
+                  <span className="mt-0.5 block truncate text-[13px] text-ink/65">{lane.summary.top.join(", ")}</span>
+                )}
+              </Link>
+            </li>
+          ))}
+        </ul>
+        <Link to="/lanes" onClick={onNavigate} className={`${ctaClass("outline", "lg")} mt-6 w-full`}>
+          See every lane
+        </Link>
+      </nav>
+    </SheetContent>
+  );
+}
 
 /** The brands with the highest hype, and the ways to every brand. Loads when first opened. */
 function BrandsMenu({ active }: { active: boolean }) {
@@ -321,6 +425,7 @@ function MobileMenu({
   // The sheet mounts only while open, so the brand list loads when the menu is first opened.
   const { data, isError } = useQuery(brandDirectoryQuery);
   const top = data ? byHype(data.brands).slice(0, 8) : [];
+  const lanes = useLanes(true);
   let i = 0;
   return (
     <SheetContent side="right" aria-describedby={undefined} className="fibre flex h-dvh w-full flex-col overflow-y-auto overscroll-contain border-l border-border bg-raised p-0 pt-[env(safe-area-inset-top)] pb-[env(safe-area-inset-bottom)] ease-[cubic-bezier(0.32,0.72,0,1)] data-[state=closed]:duration-200 data-[state=open]:duration-300 sm:max-w-md">
@@ -328,7 +433,24 @@ function MobileMenu({
       <div className="flex h-16 items-center px-6 eyebrow text-ink/70">Menu</div>
       <AnimatePresence>
         <nav aria-label="Mobile" className="flex flex-1 flex-col px-6 pb-8">
-          <p className="mt-2 eyebrow text-clay-ink">Brands with the highest hype</p>
+          <p className="mt-2 eyebrow text-clay-ink">Lanes</p>
+          <ul className="mt-2 grid grid-cols-2 gap-x-4">
+            {lanes.map((lane) => (
+              <m.li key={lane.id} custom={i++} variants={item} initial="hidden" animate="show">
+                <Link
+                  to="/aesthetic/$id"
+                  params={{ id: lane.id }}
+                  onClick={onNavigate}
+                  className="flex min-h-14 min-w-0 flex-col justify-center border-b border-border py-2 active:text-clay"
+                >
+                  <span className="font-display text-xl font-bold leading-tight [overflow-wrap:anywhere]">{lane.name}</span>
+                  {lane.summary && <span className="text-[12px] tabular-nums text-ink/60">{brandsLabel(lane.summary.brands)}</span>}
+                </Link>
+              </m.li>
+            ))}
+          </ul>
+
+          <p className="mt-9 eyebrow text-clay-ink">Brands with the highest hype</p>
           <ol className="mt-2">
             {top.length > 0
               ? top.map((b, idx) => (

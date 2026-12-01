@@ -400,11 +400,17 @@ public class EditController {
                 .append("as", "cat"));
     }
 
-    /** The most used spelling in a list of card brand names, best card first on a tie. */
-    static String commonName(List<String> names) {
+    /**
+     * The most used spelling in a list of card brand names, best card first on a tie. A name that is only the
+     * Instagram handle ("urbanmonkeyindia") gives way to a real one ("Urban Monkey") when there is one.
+     */
+    static String commonName(List<String> names, Object handle) {
         if (names == null || names.isEmpty()) return null;
+        String h = Objects.toString(handle, "").toLowerCase(Locale.ROOT).replaceAll("[^a-z0-9]", "");
+        List<String> real = names.stream().filter(n -> n != null && !n.isBlank()
+                && (h.isEmpty() || !n.toLowerCase(Locale.ROOT).replaceAll("[^a-z0-9]", "").equals(h))).toList();
         Map<String, Integer> counts = new LinkedHashMap<>();
-        for (String n : names) if (n != null && !n.isBlank()) counts.merge(n.trim(), 1, Integer::sum);
+        for (String n : real.isEmpty() ? names : real) if (n != null && !n.isBlank()) counts.merge(n.trim(), 1, Integer::sum);
         String best = null;
         int most = 0;
         for (Map.Entry<String, Integer> e : counts.entrySet()) if (e.getValue() > most) { best = e.getKey(); most = e.getValue(); }
@@ -559,7 +565,7 @@ public class EditController {
                     row.remove("_id");
                     row.remove("names");
                     // A label written several ways goes by the spelling most of its cards use (best card first on a tie).
-                    String name = commonName(doc.getList("names", String.class));
+                    String name = commonName(doc.getList("names", String.class), doc.get("handle"));
                     if (name != null) row.put("brand", name);
                     int catalog = doc.get("catalogCount") instanceof Number n ? n.intValue() : 0;
                     int pooled = doc.get("pooled") instanceof Number n ? n.intValue() : 0;
@@ -624,6 +630,30 @@ public class EditController {
                 });
     }
 
+    @Operation(summary = "Every lane", description = "Each lane with how many labels and pieces it holds and its top labels by hype, biggest lane first.")
+    @GetMapping("/lanes")
+    @SuppressWarnings("unchecked")
+    public Mono<List<Map<String, Object>>> lanes() {
+        // Built from the same cached lane lists the lane pages use, so this costs no extra reads.
+        return Flux.fromIterable(new TreeSet<>(LANES))
+                .concatMap(lane -> feeds.get("lane:" + lane, () -> laneLabels(lane))
+                        .map(result -> {
+                            List<Map<String, Object>> brands = (List<Map<String, Object>>) result.getOrDefault("brands", List.of());
+                            Map<String, Object> row = new LinkedHashMap<>();
+                            row.put("category", lane);
+                            row.put("brands", brands.size());
+                            row.put("pieces", result.get("totalProducts"));
+                            row.put("top", brands.stream().limit(3).map(b -> b.get("brand")).toList());
+                            row.put("imageUrl", brands.stream()
+                                    .map(b -> b.get("images") instanceof List<?> l && !l.isEmpty() ? l.get(0) : null)
+                                    .filter(Objects::nonNull).findFirst().orElse(null));
+                            return row;
+                        })
+                        .onErrorResume(e -> Mono.empty()))
+                .filter(row -> (Integer) row.get("brands") > 0)
+                .collectSortedList((a, b) -> Integer.compare(((Number) b.get("pieces")).intValue(), ((Number) a.get("pieces")).intValue()));
+    }
+
     /** Shopper star ratings per brand (lower-cased name): {average, count}. Product-only ratings ("trend:...") are left out. */
     private Mono<Map<String, double[]>> shopperRatings() {
         List<Document> pipeline = List.of(
@@ -653,7 +683,7 @@ public class EditController {
                         .append("cond", new Document("$in", List.of("$$this.category", cats)))))
                 .append("in", new Document("title", "$$this.title").append("shopUrl", "$$this.shopUrl")
                         .append("imageUrl", "$$this.imageUrl").append("category", "$$this.category")
-                        .append("subcategory", "$$this.subcategory")));
+                        .append("subcategory", "$$this.subcategory").append("productType", "$$this.productType")));
         List<Document> catalogue = List.of(
                 new Document("$project", new Document("brandKey", 1).append("items", items)),
                 new Document("$match", new Document("items.0", new Document("$exists", true))));
@@ -773,7 +803,8 @@ public class EditController {
     static Map<String, Object> laneRow(Document b, List<Document> cards, List<Document> stores, List<String> cats) {
         Set<String> claimed = new HashSet<>();
         Map<String, String> groupCategory = new HashMap<>();
-        Map<String, Integer> subs = new LinkedHashMap<>();
+        // The lane's pieces by TrendXee subcategory; their tab names come from the store's own types below.
+        Map<String, List<Map<String, Object>>> bySub = new LinkedHashMap<>();
         List<String> images = new ArrayList<>(), poolImages = new ArrayList<>();
         int count = 0;
         for (Document c : cards) {
@@ -798,7 +829,7 @@ public class EditController {
             for (Map<String, Object> p : products) {
                 if (!claimed.add(productKey(String.valueOf(p.get("shopUrl"))))) continue;
                 count++;
-                subs.merge(sub, 1, Integer::sum);
+                bySub.computeIfAbsent(sub, k -> new ArrayList<>()).add(p);
                 if (p == pick && images.size() < 4) images.add(String.valueOf(p.get("imageUrl")));
                 else if (p != pick && poolImages.size() < 4) poolImages.add(String.valueOf(p.get("imageUrl")));
             }
@@ -814,11 +845,25 @@ public class EditController {
                 String category = groupCategory.computeIfAbsent(sub, s -> Objects.toString(d.get("category"), ""));
                 if (!cats.contains(category)) continue;
                 count++;
-                subs.merge(sub, 1, Integer::sum);
+                bySub.computeIfAbsent(sub, k -> new ArrayList<>()).add(p);
                 if (images.size() < 4) images.add(String.valueOf(p.get("imageUrl")));
             }
         }
         if (count == 0) return null;
+        // Name the styles the way the brand page tabs do: the store's own categories where it has them.
+        List<Map<String, Object>> groups = new ArrayList<>();
+        bySub.forEach((sub, products) -> {
+            Map<String, Object> g = new HashMap<>();
+            g.put("subcategory", sub);
+            g.put("category", groupCategory.get(sub));
+            g.put("products", products);
+            groups.add(g);
+        });
+        StoreTypes.label(groups, StoreTypes.rawTypes(stores, "items"));
+        Map<String, Integer> subs = new LinkedHashMap<>();
+        for (List<Map<String, Object>> products : bySub.values()) {
+            for (Map<String, Object> p : products) subs.merge(String.valueOf(p.remove("type")), 1, Integer::sum);
+        }
         Map<String, Object> row = new LinkedHashMap<>();
         row.put("brand", b.get("brand"));
         Object handle = null;
