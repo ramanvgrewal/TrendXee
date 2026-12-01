@@ -8,7 +8,7 @@ import { Img } from "@/components/Img";
 import { trendImage } from "@/components/TrendCard";
 import { formatPrice, laneLabel, productImageFit } from "@/lib/format";
 import { aesthetics } from "@/lib/mock-data";
-import { isSearchable, MAX_QUERY_LENGTH, normalizeSearchQuery, searchQuery, styleTarget, type SearchStyle } from "@/lib/search";
+import { isSearchable, MAX_QUERY_LENGTH, normalizeSearchQuery, searchQuery } from "@/lib/search";
 import { brandDirectoryQuery, byHype } from "@/lib/edit";
 import { WhoMakesIt } from "@/components/search/WhoMakesIt";
 
@@ -16,12 +16,6 @@ const IDEAS = ["baggy jeans", "waffle tee", "black oversized tee", "cargo pants"
 const PREVIEW_SIZE = 6;
 const row = "flex min-h-11 items-center justify-between gap-4 rounded-xl px-3 py-2 transition-colors hover:bg-ink/[0.05] focus-visible:bg-ink/[0.05]";
 const chip = "inline-flex min-h-11 items-center rounded-none border border-border px-4 text-sm font-semibold text-ink/80 transition-colors hover:border-ink/40 hover:text-ink";
-
-export function styleName(style: SearchStyle) {
-  if (style.label) return style.label;
-  const lane = aesthetics.find((a) => a.id === style.category.toLowerCase());
-  return lane ? laneLabel(lane.name) : laneLabel(style.category);
-}
 
 export function SearchButton({ onClick }: { onClick: () => void }) {
   return (
@@ -128,19 +122,6 @@ function SearchPanel({ onClose }: { onClose: () => void }) {
                     <Count value={brand.count} />
                   </Link>
                 ))}
-              </Group>
-            )}
-            {data.styles.length > 0 && (
-              <Group title="Styles">
-                {data.styles.map((style) => {
-                  const { id, collection } = styleTarget(style);
-                  return (
-                    <Link key={style.category + (style.label ?? "")} to="/aesthetic/$id" params={{ id }} search={(previous) => ({ audience: previous.audience, collection })} onClick={onClose} className={row}>
-                      <span className="truncate font-semibold">{styleName(style)}</span>
-                      <Count value={style.count} />
-                    </Link>
-                  );
-                })}
               </Group>
             )}
             {data.trends.length > 0 && (

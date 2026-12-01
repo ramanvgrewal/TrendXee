@@ -79,7 +79,6 @@ function LaneCardSlideshow({
       <Link
         to="/aesthetic/$id"
         params={{ id: aesthetic.id }}
-        search={subcategory ? { collection: subcategory.id } : undefined}
         aria-label={subcategory ? "Explore " + label : undefined}
         onFocus={() => setFocused(true)}
         onBlur={() => setFocused(false)}

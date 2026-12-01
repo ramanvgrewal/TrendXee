@@ -1,7 +1,5 @@
 import { getCatalogPage } from "@/lib/api";
 import { productIdentity } from "@/lib/daily-board";
-import type { LaneFilters } from "@/lib/lane-filters";
-import { markCatalogFailure, rememberStyles } from "@/lib/catalog-state";
 import { aesthetics, type Trend } from "@/lib/mock-data";
 import type { AudienceFilter, ProductAudience } from "@/lib/audience";
 
@@ -60,12 +58,6 @@ export function toRotationItem(t: Trend, laneId: string): RotationItem {
 
 export type RotationMap = Record<string, RotationItem[]>;
 
-/** Trend cards fetched per page on a lane. The backend sorts by score. */
-export const LANE_PAGE_SIZE = 12;
-
-/** Loader data on lane routes stays fresh this long; hover-prefetch reuses it. */
-export const LANE_STALE_TIME = 5 * 60_000;
-
 /** Match the public API's lane aliases without changing stored product categories. */
 const LANE_CATEGORIES: Record<string, string[]> = {
 
@@ -74,20 +66,6 @@ const LANE_CATEGORIES: Record<string, string[]> = {
 export function belongsToLane(trend: Trend, laneId: string) {
   const allowed = LANE_CATEGORIES[laneId] ?? [laneId];
   return allowed.includes(trend.aestheticId);
-}
-
-/** One page of a lane's trends, plus whether another page is worth asking for. */
-export async function fetchLanePage(laneId: string, page: number, audience: AudienceFilter = "ALL", filters: LaneFilters = {}) {
-  try {
-    const size = filters.style || filters.collection ? LANE_PAGE_SIZE : 1;
-    const result = await getCatalogPage(laneId, size, page, audience, { style: filters.style, subcategory: filters.collection });
-    rememberStyles(laneId, result.styles);
-    markCatalogFailure(laneId, audience, { ...filters, page: page + 1 }, false);
-    return { ...result, trends: result.trends.filter((t) => belongsToLane(t, laneId)) };
-  } catch (error) {
-    markCatalogFailure(laneId, audience, { ...filters, page: page + 1 }, true);
-    throw error;
-  }
 }
 
 function rotationItems(trends: Trend[], laneId: string) {

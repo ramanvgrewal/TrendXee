@@ -5,13 +5,12 @@ import { useAudience } from "@/components/AudienceFilter";
 import { ctaClass } from "@/components/Cta";
 import { LaneFilters } from "@/components/LaneFilters";
 import { WhoMakesIt } from "@/components/search/WhoMakesIt";
-import { styleName } from "@/components/SearchDialog";
 import { TrendBoard } from "@/components/TrendBoard";
 import { normalizeLanePage } from "@/lib/lane-filters";
 import { aesthetics } from "@/lib/mock-data";
 import { audienceLabel } from "@/lib/audience";
 import { laneLabel } from "@/lib/format";
-import { isSearchable, MAX_QUERY_LENGTH, normalizeSearchQuery, SEARCH_PAGE_SIZE, searchQuery, styleTarget } from "@/lib/search";
+import { isSearchable, MAX_QUERY_LENGTH, normalizeSearchQuery, SEARCH_PAGE_SIZE, searchQuery } from "@/lib/search";
 import { pageSeo } from "@/lib/seo";
 
 export const Route = createFileRoute("/search")({
@@ -92,14 +91,6 @@ function SearchPage() {
         </div>
       )}
 
-      {results && !loading && results.styles.length > 0 && (
-        <nav aria-label="Matching styles" className="mt-4 flex flex-wrap gap-2">
-          {results.styles.map((style) => {
-            const { id, collection } = styleTarget(style);
-            return <Link key={id + (collection ?? "")} to="/aesthetic/$id" params={{ id }} search={(previous) => ({ audience: previous.audience, collection })} className={ctaClass("outline", "sm")}>{styleName(style)}</Link>;
-          })}
-        </nav>
-      )}
 
       <div className={`mt-8 transition-opacity ${isFetching && isPlaceholderData ? "opacity-50" : ""}`} aria-busy={loading}>
         {!searchable ? (

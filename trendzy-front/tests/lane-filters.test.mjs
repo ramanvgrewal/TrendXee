@@ -12,20 +12,6 @@ async function loadModule(path, replacements = {}) {
 const { normalizeLaneFilters, normalizeLanePage, lanePageItems } = await import(await loadModule('../src/lib/lane-filters.ts'));
 const audienceUrl = await loadModule('../src/lib/audience.ts');
 const { getCatalogPage } = await import(await loadModule('../src/lib/api.ts', { '"@/lib/audience"': JSON.stringify(audienceUrl) }));
-const state = await import(await loadModule('../src/lib/catalog-state.ts'));
-
-test('failed lane requests remain reloadable without losing the last known style choices', () => {
-  const filters = { style: 'washed' };
-  state.rememberStyles('tees', [{ id: 'washed', label: 'Washed & vintage' }]);
-  state.markCatalogFailure('tees', 'ALL', filters, true);
-  assert.equal(state.hasCatalogFailure('tees', 'ALL', filters), true);
-  assert.equal(state.hasCatalogFailure('tees', 'MEN', filters), false);
-  assert.equal(state.hasCatalogFailure('tees', 'ALL', { ...filters, page: 2 }), false);
-  state.rememberStyles('tees', []);
-  assert.deepEqual(state.cachedStyles('tees'), [{ id: 'washed', label: 'Washed & vintage' }]);
-  state.markCatalogFailure('tees', 'ALL', filters, false);
-  assert.equal(state.hasCatalogFailure('tees', 'ALL', filters), false);
-});
 
 test('page URLs reject invalid values and keep pagination compact for large lanes', () => {
   for (const value of [undefined, null, [], {}, 0, -1, '0', '2.5', 2.5, Infinity, '1e2', 100001, '100001']) assert.equal(normalizeLanePage(value), 1);
