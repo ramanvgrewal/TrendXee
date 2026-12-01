@@ -4,8 +4,12 @@ import com.trendzy.api.model.Trend;
 import com.trendzy.api.repository.TrendRepository;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
+import com.trendzy.api.service.FeedCache;
 import lombok.RequiredArgsConstructor;
+import lombok.extern.slf4j.Slf4j;
 import org.bson.Document;
+import org.springframework.boot.context.event.ApplicationReadyEvent;
+import org.springframework.context.event.EventListener;
 import org.springframework.data.domain.Sort;
 import org.springframework.data.mongodb.core.ReactiveMongoTemplate;
 import org.springframework.data.mongodb.core.query.BasicQuery;
@@ -15,6 +19,7 @@ import org.springframework.web.server.ResponseStatusException;
 import reactor.core.publisher.Flux;
 import reactor.core.publisher.Mono;
 
+import java.time.Duration;
 import java.time.Instant;
 import java.time.temporal.ChronoUnit;
 import java.util.*;
@@ -29,9 +34,37 @@ import java.util.regex.Pattern;
 @RestController
 @RequestMapping("/api/v2/edit")
 @RequiredArgsConstructor
+@Slf4j
 public class EditController {
 
     private final ReactiveMongoTemplate mongo;
+
+    /**
+     * The feeds change once a week but take seconds to build on the shared cluster, so visitors get the
+     * last built copy at once and it is rebuilt in the background (see FeedCache). The feeds the home
+     * page and lanes ask for are kept warm from start-up, so no visitor waits for a build.
+     */
+    private final FeedCache feeds = new FeedCache(Duration.ofMinutes(10), 64);
+    private final FeedCache brandPages = new FeedCache(Duration.ofMinutes(10), 40);
+
+    @EventListener(ApplicationReadyEvent.class)
+    public void warmFeeds() {
+        Flux.interval(Duration.ofSeconds(5), Duration.ofMinutes(10))
+                .concatMap(tick -> Flux.concat(
+                        quiet("season:18", feeds.rebuild("season:18", () -> loadSeason(18))),
+                        quiet("heat:80:150000", feeds.rebuild("heat:80:150000", () -> loadHeat(80, 150000))),
+                        quiet("drops:21:14:1:150000", feeds.rebuild("drops:21:14:1:150000", () -> loadDrops(21, 14, 1, 150000))),
+                        quiet("brands", feeds.rebuild("brands", this::loadBrands)),
+                        Flux.fromIterable(LANES).concatMap(l -> quiet("lane:" + l, feeds.rebuild("lane:" + l, () -> laneLabels(l))))))
+                .subscribe();
+    }
+
+    private static Mono<Object> quiet(String key, Mono<Object> build) {
+        return build.onErrorResume(e -> {
+            log.warn("[FEEDS] Warming {} failed: {}", key, e.toString());
+            return Mono.empty();
+        });
+    }
 
     /** Cold-weather subcategories (India's winter: November to February). */
     static final String WINTER = "(?i)(jacket|bomber|puffer|sweater|knit|hoodie|sweatshirt|fleece|cardigan|overshirt|flannel|turtle|coat|shacket|pullover|thermal|varsity|full sleeve|longsleeve|long sleeve)";
@@ -51,7 +84,8 @@ public class EditController {
 
     /** One card per brand, best score first. */
     private Mono<List<Trend>> onePerBrand(Document criteria, int limit) {
-        var query = new BasicQuery(criteria).with(Sort.by(Sort.Order.desc("trendScore"), Sort.Order.desc("lastUpdatedAt"))).limit(400);
+        // The product pool is three quarters of each card's size and a Trend does not carry it: leave it on the server.
+        var query = new BasicQuery(criteria, new Document("underdogProductsPool", 0)).with(Sort.by(Sort.Order.desc("trendScore"), Sort.Order.desc("lastUpdatedAt"))).limit(400);
         return mongo.find(query, Trend.class)
                 .filter(t -> t.getSignalProducts() != null && t.getSignalProducts().getUnderdog() != null
                         && t.getSignalProducts().getUnderdog().getImageUrl() != null)
@@ -72,6 +106,11 @@ public class EditController {
     @Operation(summary = "The season's edit", description = "Top-scored pieces for the coming season, one per brand.")
     @GetMapping("/season")
     public Mono<Map<String, Object>> season(@RequestParam(defaultValue = "8") int limit) {
+        int n = clamp(limit, 1, 24);
+        return feeds.get("season:" + n, () -> loadSeason(n));
+    }
+
+    private Mono<Map<String, Object>> loadSeason(int limit) {
         boolean cold = coldSeason();
         Document criteria = visible();
         criteria.put("subcategory", new Document("$regex", cold ? WINTER : SUMMER));
@@ -89,6 +128,11 @@ public class EditController {
     @Operation(summary = "New this week", description = "Pieces first detected in the last N days, one per brand.")
     @GetMapping("/fresh")
     public Mono<List<Trend>> fresh(@RequestParam(defaultValue = "7") int days, @RequestParam(defaultValue = "8") int limit) {
+        int d = clamp(days, 1, 60), n = clamp(limit, 1, 24);
+        return feeds.get("fresh:" + d + ":" + n, () -> loadFresh(d, n));
+    }
+
+    private Mono<List<Trend>> loadFresh(int days, int limit) {
         Document criteria = visible();
         criteria.put("firstDetectedAt", new Document("$gte", Date.from(Instant.now().minus(clamp(days, 1, 60), ChronoUnit.DAYS))));
         return onePerBrand(criteria, clamp(limit, 1, 24));
@@ -97,6 +141,11 @@ public class EditController {
     @Operation(summary = "Instagram heat index", description = "Brands ranked by their best trend score, with Instagram signals.")
     @GetMapping("/heat")
     public Mono<Map<String, Object>> heat(@RequestParam(defaultValue = "12") int limit, @RequestParam(defaultValue = "150000") int maxFollowers) {
+        int n = clamp(limit, 1, 120), f = clamp(maxFollowers, 1000, 5_000_000);
+        return feeds.get("heat:" + n + ":" + f, () -> loadHeat(n, f));
+    }
+
+    private Mono<Map<String, Object>> loadHeat(int limit, int maxFollowers) {
         Document match = visible();
         // Independent labels only: big chains are not what the index is for.
         match.put("brandHypeSignals.followers", new Document("$gt", 0).append("$lte", clamp(maxFollowers, 1000, 5_000_000)));
@@ -233,6 +282,11 @@ public class EditController {
     @SuppressWarnings("unchecked")
     public Mono<Map<String, Object>> brand(@RequestParam String name) {
         if (name == null || name.isBlank() || name.length() > 80) throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "name is required");
+        return brandPages.get(name.trim().toLowerCase(Locale.ROOT), () -> loadBrand(name));
+    }
+
+    @SuppressWarnings("unchecked")
+    private Mono<Map<String, Object>> loadBrand(String name) {
         Document match = visible();
         match.put("signalProducts.underdog.brandName", new Document("$regex", "^" + Pattern.quote(name.trim()) + "$").append("$options", "i"));
         List<Document> pipeline = List.of(
@@ -371,6 +425,11 @@ public class EditController {
                                            @RequestParam(defaultValue = "16") int limit,
                                            @RequestParam(defaultValue = "1") int perBrand,
                                            @RequestParam(defaultValue = "150000") int maxFollowers) {
+        int d = clamp(days, 1, 60), n = clamp(limit, 1, 60), p = clamp(perBrand, 1, 6), f = clamp(maxFollowers, 1000, 5_000_000);
+        return feeds.get("drops:" + d + ":" + n + ":" + p + ":" + f, () -> loadDrops(d, n, p, f));
+    }
+
+    private Mono<Map<String, Object>> loadDrops(int days, int limit, int perBrand, int maxFollowers) {
         int window = clamp(days, 1, 60);
         Date cutoff = Date.from(Instant.now().minus(window, ChronoUnit.DAYS));
         Document published = new Document("$dateFromString", new Document("dateString", "$$this.publishedAt").append("onError", null).append("onNull", null));
@@ -423,6 +482,10 @@ public class EditController {
     @Operation(summary = "Brand directory", description = "Every label with a live card, A to Z, with Instagram reach and how many pieces we hold.")
     @GetMapping("/brands")
     public Mono<Map<String, Object>> brands() {
+        return feeds.get("brands", this::loadBrands);
+    }
+
+    private Mono<Map<String, Object>> loadBrands() {
         Document match = visible();
         match.put("signalProducts.underdog.brandName", new Document("$type", "string"));
         List<Document> pipeline = List.of(
@@ -479,7 +542,6 @@ public class EditController {
         };
     }
 
-    private final Map<String, Mono<Map<String, Object>>> laneCache = new java.util.concurrent.ConcurrentHashMap<>();
 
     @Operation(summary = "Labels in a lane", description = "Every label with pieces in this lane, from its TrendXee picks and its own store, "
             + "counted the way its brand page lists them. Sorted by hype score.")
@@ -487,8 +549,7 @@ public class EditController {
     public Mono<Map<String, Object>> lane(@RequestParam String category) {
         String lane = category == null ? "" : category.trim().toUpperCase(Locale.ROOT);
         if (!LANES.contains(lane)) throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "unknown lane");
-        return laneCache.computeIfAbsent(lane, k -> laneLabels(k)
-                .cache(v -> java.time.Duration.ofMinutes(5), e -> java.time.Duration.ZERO, () -> java.time.Duration.ZERO))
+        return feeds.get("lane:" + lane, () -> laneLabels(lane))
                 .zipWith(shopperRatings())
                 .map(t -> {
                     Map<String, Object> result = new LinkedHashMap<>(t.getT1());
