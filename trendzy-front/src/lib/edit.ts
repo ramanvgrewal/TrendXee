@@ -253,6 +253,9 @@ export type DirectoryBrand = {
   ratingCount?: number;
   /** Place in the heat index (independent labels that post, as in the lineup); none for the rest. */
   hypeRank?: number | null;
+  /** Pieces for Men and for Women (unisex ones count for both). */
+  men?: number;
+  women?: number;
 };
 
 export async function getBrandDirectory(): Promise<{ total: number; brands: DirectoryBrand[] }> {
@@ -366,9 +369,18 @@ export type LaneLabel = {
   images: string[];
   ratingAverage?: number;
   ratingCount?: number;
+  /** Of `count`, the pieces for Men and for Women (unisex ones count for both), with photos of those when they differ. */
+  men?: number;
+  women?: number;
+  menImages?: string[];
+  womenImages?: string[];
 };
 
 export type LaneLabels = { totalBrands: number; totalProducts: number; brands: LaneLabel[] };
+
+function photoList(value: unknown) {
+  return Array.isArray(value) ? value.filter((src: unknown): src is string => typeof src === "string" && /^https?:\/\//.test(src)) : undefined;
+}
 
 export async function getLaneBrands(laneId: string): Promise<LaneLabels> {
   const data = await getJson(`/api/v2/edit/lane?category=${encodeURIComponent(laneId)}`);
@@ -379,7 +391,11 @@ export async function getLaneBrands(laneId: string): Promise<LaneLabels> {
       count: Number(b.count),
       styles: Number(b.styles) || 0,
       subcategories: (Array.isArray(b.subcategories) ? b.subcategories : []).filter((s: any) => s?.name),
-      images: (Array.isArray(b.images) ? b.images : []).filter((src: unknown): src is string => typeof src === "string" && /^https?:\/\//.test(src)),
+      images: photoList(b.images) ?? [],
+      men: Number.isFinite(Number(b.men)) && b.men != null ? Number(b.men) : undefined,
+      women: Number.isFinite(Number(b.women)) && b.women != null ? Number(b.women) : undefined,
+      menImages: photoList(b.menImages),
+      womenImages: photoList(b.womenImages),
     }));
   return { totalBrands: Number(data?.totalBrands) || brands.length, totalProducts: Number(data?.totalProducts) || 0, brands };
 }

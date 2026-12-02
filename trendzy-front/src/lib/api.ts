@@ -1,6 +1,5 @@
-import type { StyleOption } from "@/lib/lane-filters";
 import type { ProductMatch, BrandProducts, SignalProduct, Trend } from "@/lib/mock-data";
-import { matchesAudience, normalizeProductAudience, type AudienceFilter } from "@/lib/audience";
+import { statedAudience } from "@/lib/audience";
 
 const configuredBaseUrl =
   import.meta.env?.VITE_API_BASE_URL ||
@@ -157,7 +156,8 @@ export function normalizeProduct(raw: any): ProductMatch | undefined {
       imageUrls[position] = url;
     }
   }
-  return { ...raw, imageUrl: imageUrls[0] || "", imageUrls, audience: normalizeProductAudience(raw.audience) };
+  // Only what the store states: a piece that doesn't say is not labelled "Unisex" (matching still treats it as both).
+  return { ...raw, imageUrl: imageUrls[0] || "", imageUrls, audience: statedAudience(raw.audience) };
 }
 
 function normalizeBrandProducts(raw: any): BrandProducts {
@@ -181,55 +181,10 @@ export class CatalogRequestError extends Error {
   constructor(public status: number) { super(`Catalog request failed (${status})`); }
 }
 
-/** One bounded retry for transient outages; no dependency on AbortSignal.timeout support. */
-async function fetchCatalog(path: string) {
-  const controller = new AbortController();
-  const timeout = setTimeout(() => controller.abort(), 15_000);
-  try {
-    for (let attempt = 0; ; attempt++) {
-      try {
-        const response = await fetch(apiUrl(path), { cache: "no-store", signal: controller.signal });
-        if (!response.ok) throw new CatalogRequestError(response.status);
-        return response;
-      } catch (error) {
-        const retryable = !(error instanceof CatalogRequestError) || [408, 429, 500, 502, 503, 504].includes(error.status);
-        if (attempt > 0 || !retryable || controller.signal.aborted) throw error;
-        await new Promise((resolve) => setTimeout(resolve, 250));
-      }
-    }
-  } finally { clearTimeout(timeout); }
-}
-
 export async function getTrend(id: string, signal?: AbortSignal): Promise<Trend> {
   const response = await fetch(apiUrl(`/api/v2/trends/${encodeURIComponent(id)}`), { cache: "no-store", signal });
   if (!response.ok) throw new CatalogRequestError(response.status);
   return normalizeTrend(await response.json());
-}
-
-/** The lane feed requests facets from the whole category, not just its first page. */
-export async function getCatalogPage(
-  category: string, size: number, page: number, audience: AudienceFilter,
-  filters: { style?: string; subcategory?: string; minPrice?: number; maxPrice?: number } = {},
-  includeFilters = true,
-) {
-  const params = new URLSearchParams({ category, size: String(size), page: String(page), audience, includeFilters: String(includeFilters) });
-  if (filters.subcategory) params.set("subcategory", filters.subcategory);
-  if (filters.style) params.set("style", filters.style);
-  if (filters.minPrice != null) params.set("minPrice", String(filters.minPrice));
-  if (filters.maxPrice != null) params.set("maxPrice", String(filters.maxPrice));
-  const response = await fetchCatalog(`/api/v2/trends?${params}`);
-  const data = await response.json();
-  const trends = normalizeTrendList(data).filter((trend) => matchesAudience(trend.products.underdog?.audience, audience));
-  const styles: StyleOption[] = Array.isArray(data.subcategories)
-    ? data.subcategories.filter((label: unknown): label is string => typeof label === "string" && !!label.trim())
-        .map((label: string) => ({ id: label, label }))
-    : [];
-  return {
-    trends,
-    total: typeof data.totalElements === "number" ? data.totalElements : undefined,
-    hasMore: typeof data.hasMore === "boolean" ? data.hasMore : trends.length === size,
-    styles,
-  };
 }
 
 export async function rateTrendProduct(trendId: string, rating: number) {

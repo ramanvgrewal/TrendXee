@@ -22,7 +22,7 @@ export function AuthModal({ isOpen, onClose }: { isOpen: boolean; onClose: () =>
               Keep a board <em className="italic text-clay">of your own.</em>
             </DialogTitle>
             <DialogDescription className="text-[15px] leading-relaxed text-ink/70">
-              Sign in to save drops to your archive. They stay there even after they leave the live feed.
+              Sign in to save pieces to your archive and to rate the labels you've bought from.
             </DialogDescription>
           </DialogHeader>
         </div>

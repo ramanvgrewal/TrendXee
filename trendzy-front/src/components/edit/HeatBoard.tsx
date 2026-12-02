@@ -5,10 +5,10 @@ import { useFollowPreview } from "@/components/edit/FollowPreview";
 import { compactCount, type HeatBrand } from "@/lib/edit";
 
 /**
- * The hype leaderboard: independent labels ranked by trend score (a real
+ * The hype leaderboard: independent labels ranked by hype score (a real
  * ranking, so it is numbered). Hovering a row shows the label's top piece.
  */
-export function HeatBoard({ brands, hasHistory }: { brands: HeatBrand[]; hasHistory: boolean }) {
+export function HeatBoard({ brands }: { brands: HeatBrand[] }) {
   const { bind, layer } = useFollowPreview();
   const rows = brands.slice(0, 12);
   if (rows.length < 5) return null;
@@ -36,7 +36,7 @@ export function HeatBoard({ brands, hasHistory }: { brands: HeatBrand[]; hasHist
                   <Img src={b.imageUrl} alt="" className="h-full w-full object-cover" />
                 </span>
                 <span className="min-w-0">
-                  <span className="block truncate font-display text-[clamp(1.35rem,2.6vw,2.2rem)] font-bold leading-tight tracking-[-0.02em]">{b.brand}</span>
+                  <span className="line-clamp-2 font-display text-[clamp(1.35rem,2.6vw,2.2rem)] font-bold leading-tight tracking-[-0.02em] [overflow-wrap:anywhere] sm:line-clamp-1">{b.brand}</span>
                   {b.handle && <span className="block truncate text-[14px] text-ink/60">@{b.handle}</span>}
                 </span>
                 <span className="text-[15px] max-sm:hidden"><b className="font-semibold">{compactCount(b.followers) ?? "—"}</b> <span className="text-ink/60">followers</span></span>
@@ -57,9 +57,6 @@ export function HeatBoard({ brands, hasHistory }: { brands: HeatBrand[]; hasHist
             </li>
           ))}
         </ol>
-        {!hasHistory && (
-          <p className="mt-5 text-[14px] text-ink/60">Week-on-week movement shows here once two weekly snapshots exist.</p>
-        )}
       </div>
       {layer}
     </section>

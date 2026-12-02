@@ -1,15 +1,33 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { Cta, CtaArrow, ctaClass } from "@/components/Cta";
 import { LaneCard } from "@/components/LaneCard";
-import { normalizeAudienceFilter } from "@/lib/audience";
-import { fetchLaneRotations, LANE_COVER_STALE_TIME } from "@/lib/lanes";
+import { getLaneBrands, laneNoun, type LaneLabels } from "@/lib/edit";
+import type { RotationItem } from "@/lib/lanes";
 import { aesthetics } from "@/lib/mock-data";
 import { pageSeo } from "@/lib/seo";
 
+const streetwearLaneIds = new Set(["tees", "outerwear", "jeans", "bottoms", "caps"]);
+const streetwearLanes = aesthetics.filter((lane) => streetwearLaneIds.has(lane.id));
+
+/** A lane card's slides: a photo from each of the lane's top labels, from the label lists the API keeps ready. */
+function coverSlides(laneId: string, labels: LaneLabels): RotationItem[] {
+  return labels.brands.filter((b) => b.images[0]).slice(0, 5).map((b) => ({
+    id: `${laneId}:${b.brand}`, brand: b.brand, title: `${b.brand} ${laneNoun(laneId)}`, image: b.images[0],
+    shopUrl: "", trendName: b.brand, summary: "", score: Math.round(b.score ?? 0),
+  }));
+}
+
 export const Route = createFileRoute("/trending-streetwear")({
-  loaderDeps: ({ search }) => ({ audience: normalizeAudienceFilter(search.audience) }),
-  loader: async ({ deps }) => ({ rotationMap: await fetchLaneRotations(deps.audience) }),
-  staleTime: LANE_COVER_STALE_TIME,
+  loader: async () => {
+    const lists = await Promise.allSettled(streetwearLanes.map((lane) => getLaneBrands(lane.id)));
+    const covers: Record<string, RotationItem[]> = {};
+    streetwearLanes.forEach((lane, i) => {
+      const list = lists[i];
+      covers[lane.id] = list.status === "fulfilled" ? coverSlides(lane.id, list.value) : [];
+    });
+    return { covers };
+  },
+  staleTime: 5 * 60_000,
   head: () => pageSeo({
     title: "Discover Trending Streetwear Brands in India | TrendXee",
     description: "Explore Indian streetwear brands, oversized tees, baggy jeans and fresh drops. Compare brand details and discover your next fit on TrendXee.",
@@ -18,8 +36,6 @@ export const Route = createFileRoute("/trending-streetwear")({
   component: StreetwearPage,
 });
 
-const streetwearLaneIds = new Set(["tees", "outerwear", "jeans", "bottoms", "caps"]);
-const streetwearLanes = aesthetics.filter((lane) => streetwearLaneIds.has(lane.id));
 const guides = [
   {
     slug: "how-to-style-baggy-jeans",
@@ -34,7 +50,7 @@ const guides = [
 ];
 
 function StreetwearPage() {
-  const { rotationMap } = Route.useLoaderData();
+  const { covers } = Route.useLoaderData();
 
   return (
     <div className="mx-auto w-full max-w-[1440px] px-5 pb-28 pt-12 sm:px-8 lg:pt-20">
@@ -69,12 +85,12 @@ function StreetwearPage() {
           </div>
           <p className="max-w-xl text-base leading-relaxed text-ink/70">
             Begin with the fit you want: a graphic tee, wider denim, relaxed bottoms or a layer. Each
-            lane opens the current catalog, where you can compare product details and explore the labels.
+            lane lists the labels that make those pieces; open one to see everything it sells, sorted by style.
           </p>
         </div>
         <div className="mt-8 grid gap-6 sm:grid-cols-2 lg:grid-cols-3">
           {streetwearLanes.map((lane, index) => {
-            return <LaneCard key={lane.id} aesthetic={lane} index={index} products={rotationMap[lane.id]} eager={index < 2} className="h-[min(72svh,520px)]" />;
+            return <LaneCard key={lane.id} aesthetic={lane} index={index} products={covers[lane.id]} eager={index < 2} className="h-[min(72svh,520px)]" />;
           })}
         </div>
       </section>
@@ -86,8 +102,8 @@ function StreetwearPage() {
             Use the hype. Check the details.
           </h2>
           <p className="mt-5 text-base leading-relaxed text-ink/75">
-            Brand Hype reflects available Instagram signals around a label. Use it as a discovery
-            cue, alongside the product details, brand feedback and your own preferences.
+            The hype score counts the creators posting about a label on Instagram each week and how
+            their posts land. Use it as a discovery cue, alongside the product details, shopper ratings and your own taste.
           </p>
         </div>
         <ul className="space-y-5 text-base leading-relaxed text-ink/75">

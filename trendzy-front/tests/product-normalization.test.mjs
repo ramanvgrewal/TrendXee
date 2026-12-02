@@ -13,7 +13,7 @@ const source = (await readFile(new URL('../src/lib/api.ts', import.meta.url), 'u
 const { outputText } = ts.transpileModule(source, {
   compilerOptions: { module: ts.ModuleKind.ESNext, target: ts.ScriptTarget.ES2022 },
 });
-const { normalizeTrend, normalizeProduct, getCatalogPage } = await import(`data:text/javascript;base64,${Buffer.from(outputText).toString('base64')}`);
+const { normalizeTrend, normalizeProduct } = await import(`data:text/javascript;base64,${Buffer.from(outputText).toString('base64')}`);
 
 test('uncalculated Instagram hype cannot display a legacy score', () => {
   assert.equal(normalizeTrend({trendScore: 80}).trendScore, 0);
@@ -75,7 +75,9 @@ test('unknown and missing product audiences default to unisex and appear in both
   assert.equal(normalizeAudienceFilter('not-a-fit'), 'ALL');
   assert.equal(normalizeProductAudience(' women '), 'WOMEN');
   assert.equal(normalizeProductAudience(''), 'UNISEX');
-  assert.equal(normalizeProduct({ title: 'Oversized tee' }).audience, 'UNISEX');
+  // A product that doesn't state its audience matches both fits but is not labelled "Unisex".
+  assert.equal(normalizeProduct({ title: 'Oversized tee' }).audience, undefined);
+  assert.equal(normalizeProduct({ title: 'Oversized tee', audience: ' unisex ' }).audience, 'UNISEX');
 });
 
 test('stored comparison products are omitted from normalized catalog data', () => {
@@ -86,25 +88,6 @@ test('stored comparison products are omitted from normalized catalog data', () =
   assert.deepEqual(Object.keys(trend.products), ['underdog']);
   assert.equal(trend.signalProducts[0].signalId, 'signal-1');
   assert.equal('comparison' in trend.signalProducts[0], false);
-});
-
-test('audience travels with pagination and an older API cannot mix filtered products', async () => {
-  const originalFetch = globalThis.fetch;
-  const requests = [];
-  globalThis.fetch = async (url) => {
-    requests.push(new URL(url));
-    return { ok: true, json: async () => ['MEN', 'WOMEN', 'UNISEX', undefined].map((audience, index) => ({ id: `${index}`, signalProducts: { underdog: { title: `Fit ${index}`, audience } } })) };
-  };
-  try {
-    const { trends: filtered } = await getCatalogPage('jeans', 12, 2, 'WOMEN', {}, false);
-    assert.deepEqual(filtered.map((trend) => trend.products.underdog.audience), ['WOMEN', 'UNISEX', 'UNISEX']);
-    assert.equal(requests[0].searchParams.get('audience'), 'WOMEN');
-    assert.equal(requests[0].searchParams.get('page'), '2');
-    assert.equal((await getCatalogPage('jeans', 12, 0, 'ALL', {}, false)).trends.length, 4);
-    assert.equal(requests[1].searchParams.get('audience'), 'ALL');
-  } finally {
-    globalThis.fetch = originalFetch;
-  }
 });
 
  test('a thumbnail preceding its Shopify original cannot become the cover', () => {

@@ -2,7 +2,6 @@ import { Link } from "@tanstack/react-router";
 import { AnimatePresence, m, useInView } from "framer-motion";
 import { useEffect, useRef, useState } from "react";
 import { usePrefersReducedMotion } from "@/motion/hooks";
-import type { StyleOption } from "@/lib/lane-filters";
 import type { RotationItem } from "@/lib/lanes";
 import { Parallax, PointerScope } from "@/motion/Parallax";
 import { lift, spring } from "@/motion/tokens";
@@ -12,6 +11,8 @@ import { Img } from "@/components/Img";
 import { useAudience } from "@/components/AudienceFilter";
 
 const SLIDE_INTERVAL = 2_000;
+
+type StyleOption = { id: string; label: string };
 
 type LaneCardProps = {
   aesthetic: Aesthetic;

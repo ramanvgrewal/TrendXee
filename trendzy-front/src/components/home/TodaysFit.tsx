@@ -1,38 +1,43 @@
-import { useEffect, useRef } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { Img } from "@/components/Img";
 import { Cta, CtaArrow, ctaClass } from "@/components/Cta";
 import { SectionTitle } from "@/components/edit/SectionTitle";
 import { ScrollReveal } from "@/motion/ScrollReveal";
 import { useAudience } from "@/components/AudienceFilter";
-import type { RotationItem } from "@/lib/lanes";
+import { dailyOrder } from "@/lib/daily-board";
+import { getFeaturedToday } from "@/lib/featured";
+import { matchesAudience, type AudienceFilter } from "@/lib/audience";
 import type { Trend } from "@/lib/mock-data";
 import { getTrend } from "@/lib/api";
 import { getPairings, trackOutfit, type PairingResult } from "@/lib/pairings";
 import { formatPrice, isShoeCategory, productImageFit } from "@/lib/format";
 import { inPlace, trendHref, useProductView } from "@/lib/product-view";
 
-/** Try at most this many board products to find one with a reviewed outfit. */
+/** Try at most this many pieces to find one with a complete outfit. */
 const MAX_CANDIDATES = 6;
 
-type Fit = { source: Trend; outfit: PairingResult; isLead: boolean };
+type Fit = { source: Trend; outfit: PairingResult; featured: boolean };
 
 type Piece = { trend: Trend; label: string; hero?: boolean };
 
 /**
- * Today's Fit: the hero product plus its reviewed complete outfit, the same
- * format as the daily reels. It uses the hero first and otherwise the next
- * board product that has a reviewed look. With none, the section is hidden.
+ * Today's Fit: a hero piece and its complete outfit, the same format as the daily reels. The day's
+ * featured piece leads when there is one; otherwise the season's edit in today's order, the first
+ * piece that has a complete outfit. With none, the section is hidden.
  */
-async function findTodaysFit(candidates: RotationItem[], audience: "ALL" | "MEN" | "WOMEN", signal: AbortSignal): Promise<Fit | null> {
-  for (const [index, item] of candidates.slice(0, MAX_CANDIDATES).entries()) {
+async function findTodaysFit(season: Trend[], dateKey: string, audience: AudienceFilter, signal: AbortSignal): Promise<Fit | null> {
+  const featured = await getFeaturedToday(audience, signal);
+  const fitting = season.filter((t) => matchesAudience(t.products.underdog?.audience, audience));
+  const ids = [...new Set([...(featured ? [featured.id] : []), ...dailyOrder(fitting, dateKey).map((t) => t.id)])].slice(0, MAX_CANDIDATES);
+  for (const [index, id] of ids.entries()) {
     try {
-      const source = await getTrend(item.id, signal);
+      const source = await getTrend(id, signal);
       const outfit = await getPairings(source, audience, signal);
-      if (outfit.engine === "vision-v2" && outfit.slots.length) return { source, outfit, isLead: index === 0 };
+      if (outfit.engine === "vision-v2" && outfit.slots.length) return { source, outfit, featured: !!featured && index === 0 };
     } catch (error) {
       if (signal.aborted) throw error;
-      // A missing or unreviewed product just moves on to the next candidate.
+      // A missing piece, or one without an outfit, just moves on to the next.
     }
   }
   return null;
@@ -44,16 +49,30 @@ export function publicReason(text?: string) {
   return clean ? clean[0].toUpperCase() + clean.slice(1) : "";
 }
 
-export function TodaysFit({ candidates, featured }: { candidates: RotationItem[]; featured: boolean }) {
+export function TodaysFit({ season, dateKey }: { season: Trend[]; dateKey: string }) {
   const audience = useAudience();
   const { openTrend } = useProductView();
   const impression = useRef<string | null>(null);
-  const key = candidates.slice(0, MAX_CANDIDATES).map((item) => item.id).join(",");
+  const section = useRef<HTMLElement>(null);
+  // Far below the fold: look for the outfit once the section is close, not while the page is still loading.
+  const [near, setNear] = useState(false);
+  useEffect(() => {
+    const node = section.current;
+    if (near || !node) return;
+    const watch = new IntersectionObserver((entries) => {
+      if (entries.some((entry) => entry.isIntersecting)) {
+        setNear(true);
+        watch.disconnect();
+      }
+    }, { rootMargin: "1200px 0px" });
+    watch.observe(node);
+    return () => watch.disconnect();
+  }, [near]);
 
   const { data, isPending } = useQuery({
-    queryKey: ["todays-fit", key, audience],
-    queryFn: ({ signal }) => findTodaysFit(candidates, audience, signal),
-    enabled: candidates.length > 0,
+    queryKey: ["todays-fit", dateKey, audience, season.map((t) => t.id).join(",")],
+    queryFn: ({ signal }) => findTodaysFit(season, dateKey, audience, signal),
+    enabled: near && season.length > 0,
     staleTime: 5 * 60_000,
     refetchOnWindowFocus: false,
     retry: false,
@@ -65,11 +84,11 @@ export function TodaysFit({ candidates, featured }: { candidates: RotationItem[]
     trackOutfit(data.outfit, "IMPRESSION");
   }, [data]);
 
-  if (!candidates.length || (!isPending && !data)) return null;
+  if (!season.length || (!isPending && !data)) return null;
 
   const pieces: Piece[] = data
     ? [
-        { trend: data.source, label: data.isLead && featured ? "Featured underdog" : "The hero piece", hero: true },
+        { trend: data.source, label: data.featured ? "Featured underdog" : "The hero piece", hero: true },
         ...data.outfit.slots.map((slot) => ({ trend: slot.items[0].trend, label: slot.label })),
       ]
     : [];
@@ -78,9 +97,9 @@ export function TodaysFit({ candidates, featured }: { candidates: RotationItem[]
   const reason = publicReason(data?.outfit.reason || data?.outfit.slots[0]?.items[0]?.reason);
 
   return (
-    <section id="todays-fit" aria-labelledby="todays-fit-heading" aria-busy={isPending} className="mx-auto w-full max-w-[1440px] scroll-mt-20 px-5 pb-[clamp(2.5rem,5vw,4.5rem)] pt-[clamp(3rem,6vw,5rem)] sm:px-8">
+    <section ref={section} id="todays-fit" aria-labelledby="todays-fit-heading" aria-busy={isPending} className="mx-auto w-full max-w-[1440px] scroll-mt-20 px-5 pb-[clamp(2.5rem,5vw,4.5rem)] pt-[clamp(3rem,6vw,5rem)] sm:px-8">
       <SectionTitle id="todays-fit-heading" title="Today's fit" hindi="आज का लुक">
-        {reason || "One underdog piece and a complete, reviewed outfit around it, every piece from an Indian label."}
+        {reason || "One piece and a complete outfit built around it, every piece from an independent Indian label."}
       </SectionTitle>
 
       {isPending ? (

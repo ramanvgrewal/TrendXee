@@ -5,6 +5,8 @@ import { RatingChip } from "@/components/edit/Stars";
 import { useFollowPreview } from "@/components/edit/FollowPreview";
 import { compactCount, laneCategories, laneCount, laneNoun, lanePlural, namesTheLane, type LaneLabel, type LaneLabels } from "@/lib/edit";
 import { productImageFit } from "@/lib/format";
+import { AudienceSwitch } from "@/components/AudienceSwitch";
+import type { AudienceFilter } from "@/lib/audience";
 
 const PAGE = 20;
 /** Below this many pieces a label goes in the short list at the end. */
@@ -14,22 +16,37 @@ const FULL_RANGE = 4;
  * A lane, label first: every label with pieces in this lane, with its reach and a few of
  * those pieces. Opening one shows only this lane on its brand page, split by style.
  */
-export function LaneBrands({ laneId, labels, failed }: { laneId: string; labels?: LaneLabels; failed?: boolean }) {
+export function LaneBrands({ laneId, labels, failed, audience = "ALL", onAudience }: {
+  laneId: string;
+  labels?: LaneLabels;
+  failed?: boolean;
+  audience?: AudienceFilter;
+  onAudience?: (next: AudienceFilter) => void;
+}) {
   const router = useRouter();
   const [query, setQuery] = useState("");
   const [order, setOrder] = useState<"hype" | "pieces">("hype");
   const [shown, setShown] = useState(PAGE);
   const { bind, layer } = useFollowPreview();
   const noun = laneNoun(laneId);
-  const all = labels?.brands ?? [];
+  const all = useMemo(() => labels?.brands ?? [], [labels]);
+  // Men / Women: the API counts each label's pieces for each, unisex ones for both.
+  const counts = all.length && all.every((b) => b.men != null && b.women != null)
+    ? { ALL: all.length, MEN: all.filter((b) => b.men! > 0).length, WOMEN: all.filter((b) => b.women! > 0).length }
+    : undefined;
+  const fit: AudienceFilter = counts && audience !== "ALL" && counts[audience] > 0 ? audience : "ALL";
+  const fitted = useMemo(() => fit === "ALL" ? all : all.flatMap((b) => {
+    const n = (fit === "MEN" ? b.men : b.women) ?? 0;
+    return n > 0 ? [{ ...b, count: n, images: (fit === "MEN" ? b.menImages : b.womenImages) ?? b.images }] : [];
+  }), [all, fit]);
 
   const { main, few } = useMemo(() => {
     const q = query.trim().toLowerCase();
-    const list = q ? all.filter((b) => b.brand.toLowerCase().includes(q) || (b.handle ?? "").toLowerCase().includes(q)) : all;
+    const list = q ? fitted.filter((b) => b.brand.toLowerCase().includes(q) || (b.handle ?? "").toLowerCase().includes(q)) : fitted;
     // The API sends labels by hype score.
     const sorted = order === "pieces" ? [...list].sort((a, b) => b.count - a.count || (b.score ?? 0) - (a.score ?? 0)) : list;
     return { main: sorted.filter((b) => b.count >= FULL_RANGE), few: sorted.filter((b) => b.count < FULL_RANGE) };
-  }, [all, query, order]);
+  }, [fitted, query, order]);
 
   return (
     <section aria-labelledby="lane-labels-heading" className="mx-auto w-full max-w-[1440px] px-5 pt-5 sm:px-8 lg:pt-7">
@@ -59,12 +76,15 @@ export function LaneBrands({ laneId, labels, failed }: { laneId: string; labels?
               </button>
             ))}
           </div>
+          {counts && onAudience && (counts.MEN < counts.ALL || counts.WOMEN < counts.ALL) && (
+            <AudienceSwitch value={fit} counts={counts} onChange={(next) => { onAudience(next); setShown(PAGE); }} />
+          )}
         </div>
       )}
 
       {main.length > 0 && (
         <ul className="border-t border-ink">
-          {main.slice(0, shown).map((b, i) => <LabelRow key={b.brand} label={b} laneId={laneId} eager={i < 3} />)}
+          {main.slice(0, shown).map((b, i) => <LabelRow key={b.brand} label={b} laneId={laneId} eager={i < 3} styles={fit === "ALL"} />)}
         </ul>
       )}
       {main.length > shown && (
@@ -118,7 +138,8 @@ export function LaneBrands({ laneId, labels, failed }: { laneId: string; labels?
   );
 }
 
-function LabelRow({ label: b, laneId, eager }: { label: LaneLabel; laneId: string; eager: boolean }) {
+/** `styles`: list the label's styles with their counts (counted over all its pieces, so only without a Men / Women filter). */
+function LabelRow({ label: b, laneId, eager, styles }: { label: LaneLabel; laneId: string; eager: boolean; styles: boolean }) {
   // A style that only repeats the lane ("Sneakers" in Sneakers) says nothing, so it isn't listed.
   const named = b.subcategories.filter((s) => !namesTheLane(laneId, s.name));
   const subs = named.slice(0, 3);
@@ -140,10 +161,10 @@ function LabelRow({ label: b, laneId, eager }: { label: LaneLabel; laneId: strin
           <span className="mt-2 flex flex-wrap items-baseline gap-x-4 gap-y-1 text-[15px]">
             <b className="font-semibold tabular-nums">{laneCount(laneId, b.count)}</b>
             {followers && <span className="text-ink/65">{followers} followers</span>}
-            {b.score ? <span className="text-ink/65">Trend score {b.score.toFixed(1)}</span> : null}
+            {b.score ? <span className="text-ink/65">Hype score {b.score.toFixed(1)}</span> : null}
             <RatingChip average={b.ratingAverage} count={b.ratingCount} className="text-ink/65" />
           </span>
-          {subs.length > 0 && (
+          {styles && subs.length > 0 && (
             <span className="mt-1.5 block text-[14px] leading-snug text-ink/60">
               {subs.map((s) => `${s.name} ${s.count}`).join(", ")}
               {more > 0 && `, and ${more} more ${more === 1 ? "style" : "styles"}`}

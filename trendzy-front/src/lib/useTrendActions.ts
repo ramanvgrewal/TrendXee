@@ -48,7 +48,7 @@ export function useToggleArchive(trendId: string, onUnarchived?: () => void) {
     onSuccess: (nowArchived) => {
       queryClient.setQueryData(["archiveStatus", trendId], nowArchived);
       if (nowArchived) {
-        toast.success("Pinned to your archive");
+        toast.success("Saved to your archive");
         if (typeof window !== 'undefined') window.dispatchEvent(new CustomEvent('trendxee:outfit-action', { detail: { trendId, type: 'SAVE' } }));
       }
       else {

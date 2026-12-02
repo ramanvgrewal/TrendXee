@@ -1,5 +1,5 @@
 import { apiUrl, normalizeTrend } from "@/lib/api";
-import type { AudienceFilter } from "@/lib/audience";
+import { normalizeProductAudience, type AudienceFilter } from "@/lib/audience";
 import type { Trend } from "@/lib/mock-data";
 
 export type PairingItem = { trend: Trend; identity: string; reason: string };
@@ -31,8 +31,8 @@ export function normalizePairings(raw: any): PairingResult {
       const trend = normalizeTrend(item.trend);
       const product = trend.products.underdog;
       if (!trend.id || !product?.imageUrl || !product.shopUrl || !Number.isFinite(product.price) || product.price <= 0) continue;
-      if (!['MEN', 'WOMEN', 'UNISEX'].includes(product.audience ?? "")) continue;
-      if (product.audience !== 'UNISEX' && product.audience !== raw.audience) continue;
+      const fit = normalizeProductAudience(product.audience);
+      if (fit !== 'UNISEX' && fit !== raw.audience) continue;
       seen.add(item.identity);
       items.push({ trend, identity: item.identity, reason: item.reason.trim() });
       if (items.length === 4) break;

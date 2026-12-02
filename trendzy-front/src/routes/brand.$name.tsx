@@ -1,16 +1,19 @@
 import { useEffect, useRef, useState } from "react";
 import { useQueryClient } from "@tanstack/react-query";
-import { createFileRoute, Link, notFound, useRouter, type ErrorComponentProps } from "@tanstack/react-router";
+import { createFileRoute, Link, notFound, useNavigate, useRouter, type ErrorComponentProps } from "@tanstack/react-router";
 import { brandPageQuery, inPlace, pickTrendId, pieceHref, useProductView, type Piece } from "@/lib/product-view";
 import { pageSeo } from "@/lib/seo";
 import { Img } from "@/components/Img";
 import { StoreTile } from "@/components/edit/EditTiles";
 import { BrandReviews, HeroRating, useBrandRating } from "@/components/edit/BrandReviews";
+import { AudienceSwitch } from "@/components/AudienceSwitch";
+import { useAudience } from "@/components/AudienceFilter";
+import { audiencePossessive, fitsAudience, labelFit, type AudienceFilter, type LabelFit } from "@/lib/audience";
 import { CatalogRequestError } from "@/lib/api";
 import { formatPrice, laneLabel } from "@/lib/format";
 import { retailerHref } from "@/lib/outbound";
 import { aesthetics } from "@/lib/mock-data";
-import { compactCount, getBrandPage, laneCategories, laneCount, laneNoun, productKeyOf, seasonLabel, storeShelves, type BrandPageData, type BrandSignals } from "@/lib/edit";
+import { compactCount, getBrandPage, laneCategories, laneCount, laneNoun, productKeyOf, seasonLabel, storeShelves, type BrandGroup, type BrandPageData, type BrandSignals } from "@/lib/edit";
 
 /** More tabs than this fold behind a "more" button, so a store with 38 types stays readable. */
 const TAB_LIMIT = 10;
@@ -44,7 +47,7 @@ export const Route = createFileRoute("/brand/$name")({
     const brand = loaderData?.brand ?? params.name;
     return pageSeo({
       title: `${brand} — every piece, on TrendXee`,
-      description: `Shop ${brand}, an independent Indian label: every product from its own store, by the store's own categories, with its Instagram heat and the pick for the season.`,
+      description: `Shop ${brand}, an independent Indian label: every piece from its own store, sorted by style, with its hype score and what shoppers say about it.`,
       path: `/brand/${encodeURIComponent(params.name)}`,
     });
   },
@@ -105,6 +108,21 @@ function CreatorBuzz({ signals: s }: { signals: BrandSignals }) {
 
 const textLink = "underline decoration-ink/30 underline-offset-4 hover:text-[var(--signal)] hover:decoration-[var(--signal)]";
 
+/** The groups' pieces for Men or Women. A group whose TrendXee pick drops out is no longer led by a pick here. */
+function forAudience(groups: BrandGroup[], audience: AudienceFilter, fit: LabelFit): BrandGroup[] {
+  if (audience === "ALL") return groups;
+  return groups.flatMap((g) => {
+    const products = g.products.filter((p) => fitsAudience(p.audience, audience, fit));
+    if (!products.length) return [];
+    return [{ ...g, pick: products[0], products, trendId: products[0] === g.products[0] ? g.trendId : null }];
+  });
+}
+
+/** Pieces as the shelves list them (a piece with no style to file it under is not shown). */
+function pieceCount(groups: BrandGroup[]) {
+  return storeShelves(groups).reduce((sum, shelf) => sum + shelf.items.length, 0);
+}
+
 function BrandPending() {
   return (
     <div className="mx-auto w-full max-w-[1440px] px-5 pb-24 sm:px-8" role="status" aria-label="Loading the brand">
@@ -142,21 +160,33 @@ function BrandPage() {
   const data = Route.useLoaderData();
   const { name } = Route.useParams();
   const { lane, tab, piece } = Route.useSearch();
-  // Tabs and paging start fresh for each label, lane and requested tab.
-  return <BrandView key={`${data.brand}|${lane ?? ""}|${tab ?? ""}`} data={data} name={name} laneId={lane} tabName={tab} pieceKey={piece} />;
+  const audience = useAudience();
+  // Tabs and paging start fresh for each label, lane, requested tab and fit.
+  return <BrandView key={`${data.brand}|${lane ?? ""}|${tab ?? ""}|${audience}`} data={data} name={name} laneId={lane} tabName={tab} pieceKey={piece} audience={audience} />;
 }
 
-function BrandView({ data, name, laneId, tabName, pieceKey }: { data: BrandPageData; name: string; laneId?: string; tabName?: string; pieceKey?: string }) {
+function BrandView({ data, name, laneId, tabName, pieceKey, audience }: { data: BrandPageData; name: string; laneId?: string; tabName?: string; pieceKey?: string; audience: AudienceFilter }) {
+  const navigate = useNavigate({ from: Route.fullPath });
   const all = data.groups;
   const cats = laneId ? laneCategories(laneId) : [];
   const inLane = all.filter((g) => cats.includes(String(g.category).toUpperCase()));
   // A lane link for a label with nothing in that lane falls back to everything.
   const lane = inLane.length ? aesthetics.find((a) => a.id === laneId) : undefined;
-  const groups = lane ? inLane : all;
-  // One tab per category of the brand's own store ("Shirts", "Cargo Pants"), biggest first; from a lane, only that lane's.
+  const base = lane ? inLane : all;
+  // Men / Women. A piece that states neither goes with what the label names elsewhere (a men's label's are men's).
+  const fit = labelFit(all.flatMap((g) => g.products.map((p) => p.audience)));
+  const counts = { ALL: pieceCount(base), MEN: pieceCount(forAudience(base, "MEN", fit)), WOMEN: pieceCount(forAudience(base, "WOMEN", fit)) };
+  const splits = counts.MEN < counts.ALL || counts.WOMEN < counts.ALL;
+  // A fit this label has nothing for shows everything, and says so.
+  const shopFor: AudienceFilter = audience !== "ALL" && !counts[audience] ? "ALL" : audience;
+  const chooseAudience = (next: AudienceFilter) =>
+    void navigate({ search: (previous) => ({ ...previous, audience: next === "ALL" ? undefined : next }), replace: true, resetScroll: false });
+  const groups = forAudience(base, shopFor, fit);
+  // One tab per TrendXee style ("Baggy Jeans", "Overshirts & Flannels"), biggest first; from a lane, only that lane's.
   const shelves = storeShelves(groups);
-  const totalAll = lane ? storeShelves(all).reduce((sum, shelf) => sum + shelf.items.length, 0) : 0;
-  const seasonPick = data.seasonPick && (!lane || groups.some((g) => g.subcategory === data.seasonPick!.subcategory)) ? data.seasonPick : null;
+  const totalAll = lane ? pieceCount(forAudience(all, shopFor, fit)) : 0;
+  // The season pick leads only when it is among the pieces shown (this lane, this fit).
+  const seasonPick = data.seasonPick && groups.some((g) => g.products.some((p) => p.shopUrl === data.seasonPick!.shopUrl)) ? data.seasonPick : null;
   const seasonKey = seasonPick?.shopUrl;
   const seasonTab = seasonKey ? shelves.findIndex((shelf) => shelf.items.some((i) => i.product.shopUrl === seasonKey)) : -1;
   // Opened from a search: the tab it asked for, else the tab of the piece it opened; else the season pick's.
@@ -220,7 +250,7 @@ function BrandView({ data, name, laneId, tabName, pieceKey }: { data: BrandPageD
           </span>
         ) : (
           <span className="text-ink/60">
-            {totalPieces.toLocaleString("en-IN")} {totalPieces === 1 ? "piece" : "pieces"} in {shelves.length} {shelves.length === 1 ? "category" : "categories"}
+            {totalPieces.toLocaleString("en-IN")} {splits && shopFor !== "ALL" ? `${audiencePossessive(shopFor)} ` : ""}{totalPieces === 1 ? "piece" : "pieces"} in {shelves.length} {shelves.length === 1 ? "style" : "styles"}
           </span>
         )}
       </div>
@@ -243,17 +273,20 @@ function BrandView({ data, name, laneId, tabName, pieceKey }: { data: BrandPageD
         <div className="flex min-w-0 flex-col justify-center gap-7">
           <div className="flex flex-wrap gap-2.5">
             <span className="border border-ink px-2.5 py-1.5 text-[13px] font-semibold">Independent Indian label</span>
-            {score ? <span className="bg-[var(--signal)] px-2.5 py-1.5 text-[13px] font-semibold text-[var(--on-signal)]">Trend score {score.toFixed(1)}</span> : null}
+            {score ? <span className="bg-[var(--signal)] px-2.5 py-1.5 text-[13px] font-semibold text-[var(--on-signal)]">Hype score {score.toFixed(1)}</span> : null}
           </div>
           <h1 className="break-words font-display text-[clamp(4rem,9vw,8.5rem)] font-bold leading-[0.88] tracking-[-0.045em]">{data.brand}</h1>
           <div className="flex flex-col gap-4">
             {data.handle && (
-              <a href={`https://www.instagram.com/${data.handle}/`} target="_blank" rel="noopener" className="w-fit text-[16px] font-semibold hover:text-clay-ink">@{data.handle} ↗</a>
+              <p className="flex flex-wrap items-baseline gap-x-3 gap-y-1">
+                <a href={`https://www.instagram.com/${data.handle}/`} target="_blank" rel="noopener" className="w-fit text-[16px] font-semibold hover:text-clay-ink">@{data.handle} ↗</a>
+                {s?.scoreVersion === 2 && compactCount(s.followers) && <span className="text-[15px] text-ink/65">{compactCount(s.followers)} followers</span>}
+              </p>
             )}
             <HeroRating brand={data.brand} average={rating.average} count={rating.count} />
           </div>
 
-          {s && (
+          {s && s.scoreVersion !== 2 && (
             <dl className="grid grid-cols-3 border-y border-ink">
               <div className="flex flex-col gap-1 py-4">
                 <dt className="order-2 text-[14px] text-ink/65">Followers</dt>
@@ -278,9 +311,10 @@ function BrandView({ data, name, laneId, tabName, pieceKey }: { data: BrandPageD
                 <span>Hype meter</span>
                 {meterNote && <span className="text-ink/65">{meterNote}</span>}
               </div>
-              <div role="meter" aria-label="Trend score" aria-valuemin={0} aria-valuemax={100} aria-valuenow={Math.round(score)} className="relative h-2.5 bg-cream">
+              <div role="meter" aria-label="Hype score" aria-valuemin={0} aria-valuemax={100} aria-valuenow={Math.round(score)} className="relative h-2.5 bg-cream">
                 <div className="absolute inset-y-0 left-0 bg-ink" style={{ width: `${meter}%` }} />
               </div>
+              <Link to="/" hash="engine" className={`w-fit text-[13px] text-ink/65 ${textLink}`}>How the hype score works</Link>
             </div>
           ) : null}
 
@@ -303,9 +337,13 @@ function BrandView({ data, name, laneId, tabName, pieceKey }: { data: BrandPageD
               {current.items.length} {current.items.length === 1 ? "piece" : "pieces"}{lane ? ` in ${current.label}` : ""}
             </span>
           </div>
+          {splits && <AudienceSwitch value={shopFor} counts={counts} onChange={chooseAudience} className="mb-4" />}
+          {shopFor !== audience && (
+            <p className="mb-4 text-[14px] text-ink/65">{data.brand} has no {audiencePossessive(audience)} pieces{lane ? ` in ${laneLabel(lane.name).toLowerCase()}` : ""} on TrendXee, so here is everything.</p>
+          )}
           {(shelves.length > 1 || beyondLane) && (
             <div ref={tabRow} className="-mx-5 mb-10 flex gap-2.5 overflow-x-auto px-5 [scrollbar-width:none] sm:mx-0 sm:flex-wrap sm:px-0 [&::-webkit-scrollbar]:hidden">
-              {shelves.length > 1 && <div role="tablist" aria-label={`${data.brand} categories`} className="flex shrink-0 gap-2.5 sm:shrink sm:flex-wrap">
+              {shelves.length > 1 && <div role="tablist" aria-label={`${data.brand} styles`} className="flex shrink-0 gap-2.5 sm:shrink sm:flex-wrap">
                 {shelves.map((shelf, i) => (allTabs || i < TAB_LIMIT || shelf === current) && (
                   <button
                     key={shelf.label}
@@ -326,7 +364,7 @@ function BrandView({ data, name, laneId, tabName, pieceKey }: { data: BrandPageD
                   onClick={() => setAllTabs((open) => !open)}
                   className={`inline-flex min-h-11 shrink-0 items-center whitespace-nowrap px-2 text-[14px] font-semibold ${textLink}`}
                 >
-                  {allTabs ? "Fewer categories" : `${shelves.length - TAB_LIMIT} more ${shelves.length - TAB_LIMIT === 1 ? "category" : "categories"}`}
+                  {allTabs ? "Fewer styles" : `${shelves.length - TAB_LIMIT} more ${shelves.length - TAB_LIMIT === 1 ? "style" : "styles"}`}
                 </button>
               )}
               {beyondLane && (

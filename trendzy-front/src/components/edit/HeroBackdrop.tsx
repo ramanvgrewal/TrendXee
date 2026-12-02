@@ -15,13 +15,15 @@ const GAP = 12;
 
 type Spot = { x: number; y: number; row: number };
 
-/** The season's real product photos, two views each, never repeated; Shopify photos first, they come in small sizes. */
+/**
+ * The season's real product photos, one each, never repeated; Shopify photos first, they come in small sizes.
+ * One per piece keeps the cover to about eighteen small downloads (the strips repeat them).
+ */
 function seasonPhotos(items: Trend[]) {
   const photos: string[] = [];
   for (const t of items) {
-    const u = t.products.underdog;
-    if (!u) continue;
-    for (const src of (u.imageUrls?.length ? u.imageUrls : [u.imageUrl]).slice(0, 2)) if (src && !photos.includes(src)) photos.push(src);
+    const src = t.products.underdog?.imageUrl;
+    if (src && !photos.includes(src)) photos.push(src);
   }
   const sized = photos.filter((src) => cdnSizedSource(src, 320));
   return sized.length >= 12 ? sized : photos;

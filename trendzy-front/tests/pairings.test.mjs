@@ -6,17 +6,18 @@ import ts from 'typescript';
 const encode = code => `data:text/javascript;base64,${Buffer.from(ts.transpileModule(code, { compilerOptions: { module: ts.ModuleKind.ESNext, target: ts.ScriptTarget.ES2022 } }).outputText).toString('base64')}`;
 const audience = encode(await readFile(new URL('../src/lib/audience.ts',import.meta.url),'utf8'));
 const api = encode((await readFile(new URL('../src/lib/api.ts',import.meta.url),'utf8')).replace('"@/lib/audience"',JSON.stringify(audience)));
-const {normalizePairings, getPairingTrend, getOutfitSwap} = await import(encode((await readFile(new URL('../src/lib/pairings.ts',import.meta.url),'utf8')).replace('"@/lib/api"',JSON.stringify(api))));
+const {normalizePairings, getPairingTrend, getOutfitSwap} = await import(encode((await readFile(new URL('../src/lib/pairings.ts',import.meta.url),'utf8')).replace('"@/lib/api"',JSON.stringify(api)).replace('"@/lib/audience"',JSON.stringify(audience))));
 const raw = (id,audience='UNISEX') => ({identity:`https://store/products/${id}`,reason:'A relaxed silhouette.',trend:{id,category:'JEANS',signalProducts:{underdog:{title:'Baggy Jeans',shopUrl:`https://store/products/${id}`,imageUrl:'https://store/image.jpg',price:900,audience}}}});
 
 const reviewed = () => ({sourceIdentity:'https://store/products/source',audience:'MEN',engine:'vision-v2',outfitId:'reviewed-look',slots:[
   {role:'BOTTOM',label:'Bottoms',items:[raw('unknown','UNKNOWN')]}, {role:'SHOES',label:'Shoes',items:[raw('shoe')]},
 ]});
-test('reviewed complete outfits retain unknown audiences as unisex',()=>{
+test('reviewed complete outfits keep pieces whose audience is unknown, without labelling them',()=>{
   const result=normalizePairings(reviewed());
   assert.equal(result.engine,'vision-v2');
   assert.equal(result.slots.length,2);
-  assert.equal(result.slots[0].items[0].trend.products.underdog.audience,'UNISEX');
+  // It still pairs as unisex; it just isn't shown as "Unisex".
+  assert.equal(result.slots[0].items[0].trend.products.underdog.audience,undefined);
 });
 test('old API metadata responses never display or emit reviewed feedback',()=>{
   for (const engine of ['metadata-v1',undefined,'unrecognized']) {

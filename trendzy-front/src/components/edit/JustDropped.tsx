@@ -18,7 +18,7 @@ export function JustDropped({ items, days, readAt, now }: { items: Drop[]; days:
         <div className="lg:sticky lg:top-28 lg:self-start">
           <SectionTitle id="drops-heading" title="Just dropped" hindi="अभी-अभी आया" tone="dark">
             New pieces the labels put on their own stores in the last {days === 21 ? "three weeks" : `${days} days`}, newest first.
-            {read && ` We read every store once a week, last on ${read}.`}
+            {read && ` We check every label's store once a week, last on ${read}.`}
           </SectionTitle>
           <p className="mt-6 flex items-center gap-2.5 text-[15px] text-[var(--night-muted)]">
             <span aria-hidden className="relative flex size-2.5">

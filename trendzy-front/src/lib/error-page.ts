@@ -20,7 +20,6 @@ export function renderErrorPage(): string {
   </head>
   <body>
     <div class="card">
-      <p class="eyebrow">something came unpinned</p>
       <h1>This page didn't load.</h1>
       <p>It's on our side, not yours. Try again, or head back to the board.</p>
       <div class="actions">

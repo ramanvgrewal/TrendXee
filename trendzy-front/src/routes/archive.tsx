@@ -50,7 +50,7 @@ function ArchivePage() {
         </div>
         {isAuthenticated && !loading && !error && trends.length > 0 && (
           <p className="meta">
-            {trends.length} saved {trends.length === 1 ? "drop" : "drops"}
+            {trends.length} saved {trends.length === 1 ? "piece" : "pieces"}
           </p>
         )}
       </div>
@@ -61,7 +61,7 @@ function ArchivePage() {
         ) : !isAuthenticated ? (
           <Notice
             title="Sign in to keep a board of your own."
-            body="Save drops from any lane and come back to them whenever you like."
+            body="Save the pieces you like and come back to them whenever you want."
             steps
             action={
               <Cta magnetic>
@@ -74,7 +74,7 @@ function ArchivePage() {
         ) : error ? (
           <Notice
             title="Your archive didn't load."
-            body="We couldn't reach your saved drops just now. They're safe — try again in a moment."
+            body="We couldn't reach your saved pieces just now. They're safe — try again in a moment."
             action={
               <button type="button" onClick={() => fetchArchive()} className={ctaClass("primary")}>
                 Try again
@@ -83,7 +83,7 @@ function ArchivePage() {
           />
         ) : trends.length === 0 ? (
           <Notice
-            title="Nothing pinned yet."
+            title="Nothing saved yet."
             body="Start with a lane that's close to your wardrobe and save what catches your eye."
             steps
             action={
@@ -95,8 +95,7 @@ function ArchivePage() {
         ) : (
           <>
             <p className="mb-10 max-w-2xl text-[14px] leading-relaxed text-ink/70">
-              Saved drops stay here even after they leave the live feed. Removing one is permanent if it's no longer on
-              the board.
+              Saved pieces stay here even after they leave TrendXee. Removing one that has left can't be undone.
             </p>
             <TrendBoard
               trends={trends}
@@ -114,9 +113,9 @@ function ArchivePage() {
 }
 
 const SAVING_STEPS = [
-  "Tap the bookmark on any drop.",
-  "It lands here with the brand and shop links.",
-  "It stays, even after it leaves the live feed.",
+  "Tap Save to archive on a piece you like.",
+  "It lands here with the label and a link to its store.",
+  "It stays here, even after it leaves TrendXee.",
 ];
 
 function Notice({

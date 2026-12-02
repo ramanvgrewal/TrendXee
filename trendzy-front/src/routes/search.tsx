@@ -3,7 +3,7 @@ import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
 import { keepPreviousData, useInfiniteQuery, useQuery } from "@tanstack/react-query";
 import { useAudience } from "@/components/AudienceFilter";
 import { ctaClass } from "@/components/Cta";
-import { LaneFilters } from "@/components/LaneFilters";
+import { AudienceSwitch } from "@/components/AudienceSwitch";
 import { BrandRow } from "@/components/search/BrandResults";
 import { aesthetics } from "@/lib/mock-data";
 import { audienceLabel } from "@/lib/audience";
@@ -72,8 +72,8 @@ function SearchPage() {
                 ? "Search is temporarily unavailable"
                 : `${(first?.totalBrands ?? 0).toLocaleString("en-IN")} ${first?.totalBrands === 1 ? "brand" : "brands"} · ${(first?.totalPieces ?? 0).toLocaleString("en-IN")} ${first?.totalPieces === 1 ? "piece" : "pieces"}, highest hype first${audience !== "ALL" ? ` · ${audienceLabel(audience)} + unisex` : ""}`}
           </p>
-          <LaneFilters audience={audience} laneName="Search results" pending={loading}
-            onApply={(next) => void navigate({
+          <AudienceSwitch value={audience}
+            onChange={(next) => void navigate({
               search: (previous) => ({ ...previous, audience: next === "ALL" ? undefined : next }),
               resetScroll: false, viewTransition: false,
             })} />

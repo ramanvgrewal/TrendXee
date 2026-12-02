@@ -78,7 +78,7 @@ export function EditGallery({ items, season }: { items: Trend[]; season: Season 
   const header = (
     <div className="flex flex-wrap items-end justify-between gap-6 px-5 sm:px-8">
       <SectionTitle id="edit-heading" title={title} hindi={hindi}>
-        One piece per label for the season, ranked by trend score. Re-ranked after every weekly refresh.
+        One piece per label for the season, in order of the label's hype score, updated every week.
       </SectionTitle>
     </div>
   );

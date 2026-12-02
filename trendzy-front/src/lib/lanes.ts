@@ -1,8 +1,7 @@
-import { getCatalogPage } from "@/lib/api";
-import { productIdentity } from "@/lib/daily-board";
-import { aesthetics, type Trend } from "@/lib/mock-data";
-import type { AudienceFilter, ProductAudience } from "@/lib/audience";
+import type { Trend } from "@/lib/mock-data";
+import type { ProductAudience } from "@/lib/audience";
 
+/** A product as a lane card slide or the day's featured piece shows it. */
 export type RotationItem = {
   /** Trend id (for click tracking). */
   id: string;
@@ -56,71 +55,10 @@ export function toRotationItem(t: Trend, laneId: string): RotationItem {
   };
 }
 
-export type RotationMap = Record<string, RotationItem[]>;
-
 /** Match the public API's lane aliases without changing stored product categories. */
-const LANE_CATEGORIES: Record<string, string[]> = {
-
-};
+const LANE_CATEGORIES: Record<string, string[]> = {};
 
 export function belongsToLane(trend: Trend, laneId: string) {
   const allowed = LANE_CATEGORIES[laneId] ?? [laneId];
   return allowed.includes(trend.aestheticId);
-}
-
-function rotationItems(trends: Trend[], laneId: string) {
-  const items = trends
-    .filter((t) => belongsToLane(t, laneId) && t.products?.underdog?.imageUrl && t.products.underdog.shopUrl)
-    .map((t) => toRotationItem(t, laneId));
-  const seen = new Set<string>();
-  return items.filter((item) => {
-    const key = productIdentity(item);
-    if (seen.has(key)) return false;
-    seen.add(key);
-    return true;
-  });
-}
-
-export const LANE_COVER_STALE_TIME = 60_000;
-const rotationCache = new Map<AudienceFilter, { at: number; data: Promise<RotationMap> }>();
-
-/**
- * Up to fifteen underdog products per lane, used by the home hero and lane
- * posters. One failing lane no longer blanks the others. Shared in memory
- * for 60s to avoid repeat catalog requests.
- */
-export function fetchLaneRotations(audience: AudienceFilter = "ALL"): Promise<RotationMap> {
-  const cached = rotationCache.get(audience);
-  if (cached && Date.now() - cached.at < LANE_COVER_STALE_TIME) {
-    return cached.data;
-  }
-
-  const data = Promise.allSettled(
-    aesthetics.map(async (a) => {
-      // The catalog response applies the lane's current style rules on older API deployments too.
-      const { trends } = await getCatalogPage(a.id, 15, 0, audience);
-      return [a.id, rotationItems(trends, a.id)] as const;
-    }),
-  ).then((results) => {
-    const map: RotationMap = {};
-    for (const result of results) {
-      if (result.status === "fulfilled") {
-        const [id, items] = result.value;
-        map[id] = items;
-      } else {
-        console.error("Failed to fetch lane rotation", result.reason);
-      }
-    }
-    // A partial outage must not pin missing lanes into the home cache during the next refresh.
-    if (results.some((result) => result.status === "rejected") && rotationCache.get(audience)?.data === data) {
-      rotationCache.delete(audience);
-    }
-    return map;
-  });
-
-  rotationCache.set(audience, { at: Date.now(), data });
-  data.catch(() => {
-    if (rotationCache.get(audience)?.data === data) rotationCache.delete(audience);
-  });
-  return data;
 }

@@ -1,5 +1,8 @@
 import { useEffect, useMemo, useState } from "react";
-import { createFileRoute, Link } from "@tanstack/react-router";
+import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
+import { AudienceSwitch } from "@/components/AudienceSwitch";
+import { useAudience } from "@/components/AudienceFilter";
+import type { AudienceFilter } from "@/lib/audience";
 import { pageSeo } from "@/lib/seo";
 import { Img } from "@/components/Img";
 import { SectionTitle } from "@/components/edit/SectionTitle";
@@ -14,11 +17,16 @@ export const Route = createFileRoute("/brands")({
   staleTime: 5 * 60_000,
   head: () => pageSeo({
     title: "Every label on TrendXee, A to Z",
-    description: "All the independent Indian fashion labels on TrendXee, with their Instagram reach and every piece we track from their stores.",
+    description: "Every independent Indian fashion label on TrendXee, A to Z, with its hype score, shopper ratings and every piece from its own store.",
     path: "/brands",
   }),
   component: BrandsPage,
 });
+
+/** A label's pieces for the fit shown (Men or Women include unisex pieces). */
+function piecesFor(b: DirectoryBrand, fit: AudienceFilter) {
+  return (fit === "MEN" ? b.men : fit === "WOMEN" ? b.women : b.pieces) ?? 0;
+}
 
 function letterOf(name: string) {
   const first = name.trim().charAt(0).toUpperCase();
@@ -33,14 +41,24 @@ function BrandsPage() {
   // A second "by hype" link while already here still switches the list.
   useEffect(() => { if (requested === "hype") setOrder("hype"); }, [requested]);
   const { bind, layer } = useFollowPreview();
+  const audience = useAudience();
+  const navigate = useNavigate({ from: Route.fullPath });
+  // Men / Women, once the API counts each label's pieces for each.
+  const counts = brands.length && brands.every((b) => b.men != null && b.women != null)
+    ? { ALL: brands.length, MEN: brands.filter((b) => b.men! > 0).length, WOMEN: brands.filter((b) => b.women! > 0).length }
+    : undefined;
+  const fit: AudienceFilter = counts && audience !== "ALL" && counts[audience] > 0 ? audience : "ALL";
+  const chooseAudience = (next: AudienceFilter) =>
+    void navigate({ search: (previous) => ({ ...previous, audience: next === "ALL" ? undefined : next }), replace: true, resetScroll: false });
 
   const shown = useMemo(() => {
     const q = query.trim().toLowerCase();
-    const list = q ? brands.filter((b) => b.brand.toLowerCase().includes(q) || (b.handle ?? "").toLowerCase().includes(q)) : brands;
+    const fitted = fit === "ALL" ? brands : brands.filter((b) => piecesFor(b, fit) > 0);
+    const list = q ? fitted.filter((b) => b.brand.toLowerCase().includes(q) || (b.handle ?? "").toLowerCase().includes(q)) : fitted;
     return order === "hype"
       ? byHype(list)
       : [...list].sort((a, b) => a.brand.localeCompare(b.brand, "en", { sensitivity: "base" }));
-  }, [brands, query, order]);
+  }, [brands, query, order, fit]);
 
   const groups = useMemo(() => {
     if (order === "hype") return [["", shown] as const];
@@ -56,7 +74,7 @@ function BrandsPage() {
     <div className="px-5 pb-[clamp(4rem,8vw,7rem)] pt-[clamp(2.5rem,6vw,5rem)] sm:px-8">
       <div className="mx-auto max-w-[1360px]">
         <SectionTitle id="brands-heading" title="Every label on TrendXee" hindi="सारे लेबल, एक जगह">
-          {total} independent Indian labels. Open one to see every piece from its own store, in the store's own categories.
+          {total} independent Indian labels. Open one to see every piece from its own store, sorted by style.
         </SectionTitle>
 
         <div className="mt-10 flex flex-wrap items-center gap-3 border-y border-ink/15 py-4">
@@ -83,6 +101,9 @@ function BrandsPage() {
               </button>
             ))}
           </div>
+          {counts && (counts.MEN < counts.ALL || counts.WOMEN < counts.ALL) && (
+            <AudienceSwitch value={fit} counts={counts} onChange={chooseAudience} />
+          )}
         </div>
 
         {order === "az" && !query && (
@@ -122,7 +143,7 @@ function BrandsPage() {
                       </span>
                     </span>
                     <span className="text-[15px] max-sm:hidden"><b className="font-semibold">{compactCount(b.followers) ?? "—"}</b> <span className="text-ink/60">followers</span></span>
-                    <span className="text-right text-[15px] tabular-nums sm:text-left"><b className="font-semibold">{(b.pieces ?? 0).toLocaleString("en-IN")}</b> <span className="text-ink/60">pieces</span></span>
+                    <span className="text-right text-[15px] tabular-nums sm:text-left"><b className="font-semibold">{piecesFor(b, fit).toLocaleString("en-IN")}</b> <span className="text-ink/60">{piecesFor(b, fit) === 1 ? "piece" : "pieces"}</span></span>
                     <span className="text-right text-[15px] font-semibold tabular-nums max-sm:hidden">{b.score ? b.score.toFixed(1) : "—"}</span>
                   </Link>
                 </li>

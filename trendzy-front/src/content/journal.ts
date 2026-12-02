@@ -41,23 +41,23 @@ export const journalArticles: JournalArticle[] = [
         id: "start-with-a-lane",
         title: "Start with what your wardrobe needs",
         paragraphs: [
-          "Instead of opening another endless feed, pick a lane: tees, shirts, outerwear, jeans, bottoms, anime, sneakers, sportswear, or caps & accessories. Each gives you a smaller place to explore.",
-          "Open a product to see its gallery, brand information and a link to the retailer. You buy from that store; TrendXee is a discovery site and does not take your order or handle delivery.",
+          "Instead of opening another endless feed, pick a lane: tees, shirts, outerwear, jeans, bottoms, anime, sneakers, sportswear, or caps & accessories. Each lane lists the independent labels that make those pieces, so you start from the brand.",
+          "Open a label to see every piece from its own store, sorted by style, then open a piece for its photos and a link to the store. You buy from that store; TrendXee is a discovery site and does not take your order or handle delivery.",
         ],
       },
       {
         id: "read-the-signals",
         title: "Treat scores as a starting point",
         paragraphs: [
-          "Brand Hype describes Instagram signals when usable analytics are available. It is separate from ratings and community reviews. A score is a clue to investigate, rather than a promise about quality, fit or customer service.",
-          "When usable Instagram analytics are missing, hype is unmeasured. That does not establish whether a brand is good or bad. Before ordering, check the retailer's current size chart, return terms, delivery information and price.",
+          "The hype score shows how much Instagram creators are posting about a label: how many posted this week, the likes and comments those posts got, and whether that is growing. It is separate from shopper ratings and reviews. A score is a clue to investigate, rather than a promise about quality, fit or customer service.",
+          "A low score can simply mean a label is new or had a quiet week. It does not establish whether a brand is good or bad. Before ordering, check the retailer's current size chart, return terms, delivery information and price.",
         ],
       },
       {
         id: "make-an-outfit",
         title: "Go from a piece to an outfit",
         paragraphs: [
-          "The Pair up with section suggests complementary pieces from the catalogue. It uses product information and compatibility rules to surface options across lanes. It does not know your measurements or guarantee a personal fit.",
+          "On a TrendXee pick, the Pair it with section suggests pieces from other labels that go with it, matched to how it is styled in the photos. It does not know your measurements or guarantee a personal fit.",
           "Use the suggestions as a shortlist: compare silhouettes, choose the shoes you would actually wear, and save pieces to your archive if you want to return to them. The best outfit is still the one that feels right to you.",
         ],
       },
@@ -115,7 +115,7 @@ export const journalArticles: JournalArticle[] = [
         title: "Keep one thing simple",
         paragraphs: [
           "If the denim has heavy fading, prints or extra pockets, try a quieter top first. If the jeans are plain, the tee or jacket can carry more colour. This is a starting point rather than a dress code.",
-          "Use the Jeans lane to compare silhouettes, then open Pair up with for complementary options. Check each retailer's current measurements and return policy before you order.",
+          "Use the Jeans lane to find the labels that make the shape you want; each label's page sorts its denim by style, such as baggy or wide-leg. Check each retailer's current measurements and return policy before you order.",
         ],
       },
     ],
@@ -164,7 +164,7 @@ export const journalArticles: JournalArticle[] = [
         title: "Match the fabric to the day",
         paragraphs: [
           "Fabric weight, texture and your local weather matter more than a label such as essential. A lighter base can feel easier under a substantial jacket; a heavier tee can hold its shape when you take that jacket off.",
-          "Browse the Polos and Regular filters in Tees for everyday base layers, and Outerwear for jackets and overshirts. Compare fabric details and measurements at the store, then use Pair up with to explore alternatives around the piece you like.",
+          "Browse the Tees lane for everyday base layers and Outerwear for jackets and overshirts; each label's page sorts its pieces by style, such as basic or polo tees. Compare fabric details and measurements at the store before you order.",
         ],
       },
     ],

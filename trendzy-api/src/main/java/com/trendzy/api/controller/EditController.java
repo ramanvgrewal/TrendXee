@@ -126,6 +126,8 @@ public class EditController {
 
     private static int clamp(int value, int min, int max) { return Math.max(min, Math.min(max, value)); }
 
+    private static int number(Object value) { return value instanceof Number n ? n.intValue() : 0; }
+
     /** One card per brand, best score first. */
     private Mono<List<Trend>> onePerBrand(Document criteria, int limit) {
         // The product pool is three quarters of each card's size and a Trend does not carry it: leave it on the server.
@@ -424,14 +426,35 @@ public class EditController {
                 .map(t -> withRating(t.getT1(), t.getT2(), String.valueOf(t.getT1().get("brand"))));
     }
 
-    /** $lookup stage: product counts of the catalogues of any of a label's spellings, as "cat": [{n}]. */
+    /**
+     * $lookup stage: product counts of the catalogues of any of a label's spellings, and how many of those
+     * products state men, women or unisex, as "cat": [{n, men, women, unisex}].
+     */
     static Document catalogueCountAny(String keysField) {
         return new Document("$lookup", new Document("from", "brand_catalog")
                 .append("let", new Document("k", keysField))
                 .append("pipeline", List.of(
                         new Document("$match", new Document("$expr", new Document("$in", List.of("$brandKey", "$$k")))),
-                        new Document("$project", new Document("n", new Document("$size", "$products")))))
+                        new Document("$project", new Document("n", new Document("$size", "$products"))
+                                .append("men", stating("MEN")).append("women", stating("WOMEN")).append("unisex", stating("UNISEX")))))
                 .append("as", "cat"));
+    }
+
+    /** How many of a catalogue's products state this audience. */
+    private static Document stating(String audience) {
+        Document says = new Document("$toUpper", new Document("$ifNull", List.of("$$this.audience", "")));
+        return new Document("$size", new Document("$filter", new Document("input", "$products")
+                .append("cond", new Document("$eq", List.of(says, audience)))));
+    }
+
+    /**
+     * A label's pieces for Men and for Women: those that say so, unisex ones, and those that state nothing when
+     * the label names that audience (or names both, or neither). Pieces only in card pools state nothing here.
+     */
+    static int[] menAndWomen(int pieces, int men, int women, int unisex) {
+        int unstated = Math.max(0, pieces - men - women - unisex);
+        boolean either = (men > 0) == (women > 0);
+        return new int[] {men + unisex + (either || men > 0 ? unstated : 0), women + unisex + (either || women > 0 ? unstated : 0)};
     }
 
     /**
@@ -589,7 +612,9 @@ public class EditController {
                         .append("pooled", new Document("$sum", new Document("$size", new Document("$ifNull", List.of("$underdogProductsPool", List.of())))))
                         .append("imageUrl", new Document("$first", "$signalProducts.underdog.imageUrl"))),
                 catalogueCountAny("$brandKeys"),
-                new Document("$addFields", new Document("catalogCount", new Document("$sum", "$cat.n"))),
+                new Document("$addFields", new Document("catalogCount", new Document("$sum", "$cat.n"))
+                        .append("men", new Document("$sum", "$cat.men")).append("women", new Document("$sum", "$cat.women"))
+                        .append("unisex", new Document("$sum", "$cat.unisex"))),
                 new Document("$project", new Document("cat", 0).append("brandKeys", 0)),
                 new Document("$sort", new Document("brand", 1)));
         return mongo.getCollection("trends")
@@ -603,7 +628,12 @@ public class EditController {
                     if (name != null) row.put("brand", name);
                     int catalog = doc.get("catalogCount") instanceof Number n ? n.intValue() : 0;
                     int pooled = doc.get("pooled") instanceof Number n ? n.intValue() : 0;
-                    row.put("pieces", Math.max(catalog, pooled));
+                    int pieces = Math.max(catalog, pooled);
+                    row.put("pieces", pieces);
+                    int[] fit = menAndWomen(pieces, number(doc.get("men")), number(doc.get("women")), number(doc.get("unisex")));
+                    row.put("men", fit[0]);
+                    row.put("women", fit[1]);
+                    row.remove("unisex");
                     return row;
                 })
                 .collectList()
@@ -718,7 +748,8 @@ public class EditController {
                         .append("cond", new Document("$in", List.of("$$this.category", cats)))))
                 .append("in", new Document("title", "$$this.title").append("shopUrl", "$$this.shopUrl")
                         .append("imageUrl", "$$this.imageUrl").append("category", "$$this.category")
-                        .append("subcategory", "$$this.subcategory").append("productType", "$$this.productType")));
+                        .append("subcategory", "$$this.subcategory").append("productType", "$$this.productType")
+                        .append("audience", "$$this.audience")));
         List<Document> catalogue = List.of(
                 new Document("$project", new Document("brandKey", 1).append("items", items)),
                 new Document("$match", new Document("items.0", new Document("$exists", true))));
@@ -840,7 +871,8 @@ public class EditController {
         Map<String, String> groupCategory = new HashMap<>();
         // The lane's pieces by TrendXee subcategory; their tab names come from the store's own types below.
         Map<String, List<Map<String, Object>>> bySub = new LinkedHashMap<>();
-        List<String> images = new ArrayList<>(), poolImages = new ArrayList<>();
+        // The lane's pieces in photo order: the card picks, then the store's own (newest first), then the rest of the cards' pools.
+        List<Map<String, Object>> lead = new ArrayList<>(), rest = new ArrayList<>();
         int count = 0;
         for (Document c : cards) {
             Map<String, Object> pick = product(c.get("pick"));
@@ -865,8 +897,7 @@ public class EditController {
                 if (!claimed.add(productKey(String.valueOf(p.get("shopUrl"))))) continue;
                 count++;
                 bySub.computeIfAbsent(sub, k -> new ArrayList<>()).add(p);
-                if (p == pick && images.size() < 4) images.add(String.valueOf(p.get("imageUrl")));
-                else if (p != pick && poolImages.size() < 4) poolImages.add(String.valueOf(p.get("imageUrl")));
+                (p == pick ? lead : rest).add(p);
             }
         }
         for (Document store : stores) {
@@ -881,7 +912,7 @@ public class EditController {
                 if (!cats.contains(category)) continue;
                 count++;
                 bySub.computeIfAbsent(sub, k -> new ArrayList<>()).add(p);
-                if (images.size() < 4) images.add(String.valueOf(p.get("imageUrl")));
+                lead.add(p);
             }
         }
         if (count == 0) return null;
@@ -912,8 +943,36 @@ public class EditController {
         subs.entrySet().stream().sorted((x, y) -> y.getValue() - x.getValue()).limit(4)
                 .forEach(e -> top.add(Map.of("name", e.getKey(), "count", e.getValue())));
         row.put("subcategories", top);
-        images.addAll(poolImages);
-        row.put("images", images.stream().distinct().limit(4).toList());
+        List<Map<String, Object>> pieces = new ArrayList<>(lead);
+        pieces.addAll(rest);
+        row.put("images", photos(pieces));
+        // Men and Women. A piece that states neither goes with what the label names elsewhere: a label
+        // whose pieces only ever say "men" is a men's label; one that names both, or neither, could be either.
+        boolean namesMen = pieces.stream().anyMatch(p -> "MEN".equals(stated(p.get("audience"))));
+        boolean namesWomen = pieces.stream().anyMatch(p -> "WOMEN".equals(stated(p.get("audience"))));
+        List<Map<String, Object>> men = pieces.stream().filter(p -> fits(p, "MEN", namesMen || !namesWomen)).toList();
+        List<Map<String, Object>> women = pieces.stream().filter(p -> fits(p, "WOMEN", namesWomen || !namesMen)).toList();
+        row.put("men", men.size());
+        row.put("women", women.size());
+        if (men.size() < count) row.put("menImages", photos(men));
+        if (women.size() < count) row.put("womenImages", photos(women));
         return row;
+    }
+
+    /** The audience a piece states (MEN, WOMEN or UNISEX), or null when its store doesn't say. */
+    static String stated(Object audience) {
+        String a = audience == null ? "" : audience.toString().trim().toUpperCase(Locale.ROOT);
+        return a.equals("MEN") || a.equals("WOMEN") || a.equals("UNISEX") ? a : null;
+    }
+
+    /** Whether a piece shows for MEN (or WOMEN): it says so or is unisex; one that says nothing follows its label. */
+    static boolean fits(Map<String, Object> piece, String audience, boolean unstatedFits) {
+        String a = stated(piece.get("audience"));
+        return a == null ? unstatedFits : a.equals(audience) || a.equals("UNISEX");
+    }
+
+    /** The first four different photos. */
+    static List<String> photos(List<Map<String, Object>> pieces) {
+        return pieces.stream().map(p -> String.valueOf(p.get("imageUrl"))).distinct().limit(4).toList();
     }
 }

@@ -123,7 +123,7 @@ export function BookmarkButton({
           <AlertDialogHeader className="text-left">
             <AlertDialogTitle className="font-display text-2xl font-normal tracking-tight">Remove from your archive?</AlertDialogTitle>
             <AlertDialogDescription className="text-[15px] leading-relaxed text-ink/70">
-              If “{trendName}” has already left the live feed, you won't be able to find it again.
+              If “{trendName}” has already left TrendXee, you won't be able to find it again.
             </AlertDialogDescription>
           </AlertDialogHeader>
           <AlertDialogFooter className="mt-2 gap-2">

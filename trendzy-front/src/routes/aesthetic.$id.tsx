@@ -1,6 +1,8 @@
 import { laneSeo, notFoundSeo } from "@/lib/seo";
 import { useEffect, useRef } from "react";
-import { createFileRoute, Link, notFound, redirect } from "@tanstack/react-router";
+import { createFileRoute, Link, notFound, redirect, useNavigate } from "@tanstack/react-router";
+import { useAudience } from "@/components/AudienceFilter";
+import { normalizeAudienceFilter, type AudienceFilter } from "@/lib/audience";
 import { m } from "framer-motion";
 import { LaneBrands } from "@/components/edit/LaneBrands";
 import { ctaClass } from "@/components/Cta";
@@ -13,8 +15,8 @@ import { LaneReading } from "@/components/LaneReading";
 
 type LaneData = { aesthetic: Aesthetic; failed: boolean; labels?: LaneLabels };
 
-/** Old lane links carried product filters (style, collection, page, audience); a lane now lists its labels. */
-const OLD_FILTERS = ["style", "collection", "page", "audience", "sort", "minPrice", "maxPrice"];
+/** Old lane links carried product filters (style, collection, page); a lane now lists its labels. Men / Women (?audience=) still applies. */
+const OLD_FILTERS = ["style", "collection", "page", "sort", "minPrice", "maxPrice"];
 
 export const Route = createFileRoute("/aesthetic/$id")({
   validateSearch: (search: Record<string, unknown>): { trend?: string } =>
@@ -24,7 +26,9 @@ export const Route = createFileRoute("/aesthetic/$id")({
     if (!aesthetic) throw notFound();
     const raw = location.search as Record<string, unknown>;
     if (OLD_FILTERS.some((key) => raw[key] !== undefined)) {
-      throw redirect({ to: "/aesthetic/$id", params, search: typeof raw.trend === "string" ? { trend: raw.trend } : {}, replace: true });
+      const fit = normalizeAudienceFilter(raw.audience);
+      const keep = { ...(typeof raw.trend === "string" ? { trend: raw.trend } : {}), ...(fit !== "ALL" ? { audience: fit } : {}) };
+      throw redirect({ to: "/aesthetic/$id", params, search: keep, replace: true });
     }
     try {
       return { aesthetic, labels: await getLaneBrands(params.id), failed: false };
@@ -46,6 +50,10 @@ export const Route = createFileRoute("/aesthetic/$id")({
 function LanePage() {
   const { aesthetic, failed, labels } = Route.useLoaderData();
   const categoryName = laneLabel(aesthetic.name);
+  const audience = useAudience();
+  const navigate = useNavigate({ from: Route.fullPath });
+  const chooseAudience = (next: AudienceFilter) =>
+    void navigate({ search: (previous) => ({ ...previous, audience: next === "ALL" ? undefined : next }), replace: true, resetScroll: false });
   return (
     <div className="pb-24">
       <header className="mx-auto w-full max-w-[1440px] px-5 pt-10 sm:px-8 lg:pt-14">
@@ -61,7 +69,7 @@ function LanePage() {
         )}
       </header>
       <LaneSwitcher activeId={aesthetic.id} />
-      <LaneBrands key={aesthetic.id} laneId={aesthetic.id} labels={labels} failed={failed} />
+      <LaneBrands key={aesthetic.id} laneId={aesthetic.id} labels={labels} failed={failed} audience={audience} onAudience={chooseAudience} />
       <LaneReading laneId={aesthetic.id} />
     </div>
   );

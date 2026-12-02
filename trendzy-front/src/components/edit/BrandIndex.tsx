@@ -23,7 +23,7 @@ export function BrandIndex({ brands, total }: { brands: DirectoryBrand[]; total:
     <section id="brands" aria-labelledby="brands-heading" className="scroll-mt-20 px-5 py-[clamp(4.5rem,9vw,7.5rem)] sm:px-8">
       <div className="mx-auto max-w-[1360px]">
         <SectionTitle id="brands-heading" title="Every label, by hype" hindi="हर लेबल, हाइप के हिसाब से">
-          {total} independent Indian labels, highest hype first. Open one to shop its whole store in the store's own categories.
+          {total} independent Indian labels, highest hype first. Open one to shop every piece from its own store, sorted by style.
         </SectionTitle>
 
         <ol className="mt-10 border-t border-ink">

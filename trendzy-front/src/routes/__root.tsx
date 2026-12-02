@@ -9,7 +9,7 @@ import {
   Scripts,
   retainSearchParams,
 } from "@tanstack/react-router";
-import { useEffect, type ReactNode } from "react";
+import { lazy, Suspense, useEffect, type ReactNode } from "react";
 
 import appCss from "../styles.css?url";
 import { SiteHeader } from "@/components/SiteHeader";
@@ -21,8 +21,11 @@ import { normalizeAudienceFilter, type AudienceFilter } from "@/lib/audience";
 import { Breadcrumbs } from "@/components/Breadcrumbs";
 import { pageSeo, notFoundSeo, siteSchema, jsonLd } from "@/lib/seo";
 import { GOOGLE_ANALYTICS_ID, googleAnalyticsBootstrap } from "@/lib/google-analytics";
-import { ProductViewHost } from "@/components/product/ProductView";
 import { validateProductSearch, type ProductSearch } from "@/lib/product-view";
+
+// The product view (gallery, outfits, ratings) is its own download, fetched as the page starts, so the
+// first screen of every page doesn't wait for it. Every product on the site opens in it.
+const ProductViewHost = lazy(() => import("@/components/product/ProductView").then((m) => ({ default: m.ProductViewHost })));
 
 function NotFoundComponent() {
   return (
@@ -52,8 +55,7 @@ function ErrorComponent({ error, reset }: { error: unknown; reset: () => void })
 
   return (
     <div className="mx-auto flex min-h-[70svh] w-full max-w-[1440px] flex-col justify-center px-5 py-24 sm:px-8">
-      <p className="hand text-xl text-clay-ink">something came unpinned</p>
-      <h1 className="mt-3 max-w-2xl font-display text-[clamp(2.6rem,6vw,5rem)] leading-[1] tracking-[-0.03em]">
+      <h1 className="max-w-2xl font-display text-[clamp(2.6rem,6vw,5rem)] leading-[1] tracking-[-0.03em]">
         This page didn't load.
       </h1>
       <p className="mt-5 max-w-md text-[17px] leading-relaxed text-ink/70">
@@ -89,7 +91,7 @@ export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()(
     meta: [
       { charSet: "utf-8" },
       { name: "viewport", content: "width=device-width, initial-scale=1, viewport-fit=cover" },
-      ...pageSeo({ title: "TrendXee — Indian indie fashion discovery", description: "Discover rising Indian fashion brands, explore current drops and find reviewed outfit combinations on TrendXee." }).meta,
+      ...pageSeo({ title: "TrendXee — Indian indie fashion discovery", description: "Independent Indian fashion labels in one place: every piece from their own stores, ranked every week by how much creators post about them." }).meta,
       ...(matches.some(match => match.status === "notFound" || match._notFound) ? notFoundSeo().meta : []),
     ],
     links: [
@@ -181,7 +183,9 @@ function RootComponent() {
         </div>
         <Toaster />
         {/* Every product on the site opens here, over the page it was found on. */}
-        <ProductViewHost />
+        <Suspense fallback={null}>
+          <ProductViewHost />
+        </Suspense>
         {/* Soft edge light over the whole board (static, pointer-transparent). */}
         <div aria-hidden className="page-vignette" />
       </MotionProvider>

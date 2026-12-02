@@ -6,9 +6,9 @@ import type { AudienceFilter } from "@/lib/audience";
 export type FeaturedPick = { date: string; trendId: string; note?: string };
 
 /** Today's admin-chosen product (India date), or null when none is set or the API is unavailable. */
-export async function getFeaturedToday(audience: AudienceFilter): Promise<RotationItem | null> {
+export async function getFeaturedToday(audience: AudienceFilter, signal?: AbortSignal): Promise<RotationItem | null> {
   try {
-    const response = await apiFetch("/api/v2/featured/today");
+    const response = await apiFetch("/api/v2/featured/today", { signal });
     if (response.status !== 200) return null;
     const body = await response.json();
     const trend: Trend = normalizeTrend(body?.trend);

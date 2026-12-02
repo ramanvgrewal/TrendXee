@@ -2,7 +2,7 @@ import { Fragment } from "react";
 import { Link } from "@tanstack/react-router";
 import { SectionTitle } from "@/components/edit/SectionTitle";
 import { useFollowPreview } from "@/components/edit/FollowPreview";
-import type { HeatBrand } from "@/lib/edit";
+import type { HeatBrand, Season } from "@/lib/edit";
 
 /** Poster sizes by hype rank: headliners, then the undercard. */
 function tier(rank: number) {
@@ -17,14 +17,14 @@ function tier(rank: number) {
  * The bigger the name, the higher its hype score. Names are separated by the
  * Devanagari danda (।), the Hindi full stop.
  */
-export function Lineup({ brands, total }: { brands: HeatBrand[]; total?: number }) {
+export function Lineup({ brands, total, season = "WINTER" }: { brands: HeatBrand[]; total?: number; season?: Season }) {
   const { bind, layer } = useFollowPreview();
   if (brands.length < 12) return null;
   return (
     <section id="lineup" aria-labelledby="lineup-heading" className="scroll-mt-20 px-5 py-[clamp(4.5rem,10vw,8rem)] sm:px-8">
       <div className="mx-auto max-w-[1360px]">
-        <SectionTitle id="lineup-heading" title="This winter’s lineup" hindi="इस सर्दी की लाइनअप" align="center">
-          Independent Indian labels on TrendXee this week. The bigger the name, the higher its hype score on Instagram.
+        <SectionTitle id="lineup-heading" title={season === "SUMMER" ? "This summer’s lineup" : "This winter’s lineup"} hindi={season === "SUMMER" ? "इस गर्मी की लाइनअप" : "इस सर्दी की लाइनअप"} align="center">
+          Independent Indian labels on TrendXee this week. The bigger the name, the more buzz it has with creators right now.
         </SectionTitle>
 
         <ul className="mx-auto mt-[clamp(2.5rem,6vw,4.5rem)] flex max-w-[1240px] flex-wrap items-baseline justify-center gap-x-[0.55em] gap-y-[0.15em] text-center font-display uppercase leading-[1.02]">

@@ -6,20 +6,20 @@ import { follow } from "@/motion/tokens";
 
 const STEPS = [
   {
-    title: "Discover",
-    body: "We track rising fashion drops across indie storefronts and creators to find the labels behind each fit.",
+    title: "Find",
+    body: "We look for independent Indian labels with their own online store, and bring in the pieces they sell, sorted into lanes and styles.",
   },
   {
-    title: "Audit",
-    body: "Every underdog brand is vetted for genuine trust signals — verifying Cash on Delivery readiness, verified reviews, and fulfillment reliability.",
+    title: "Track",
+    body: "Every week we count the creators posting about each label on Instagram, and the likes and comments their posts get.",
   },
   {
-    title: "Hype Score",
-    body: "We measure true momentum (0–100) from the label's Instagram footprint — analyzing authentic follower growth, real engagement, and posting cadence.",
+    title: "Rank",
+    body: "That becomes the label's hype score, out of 100. More creators, more reactions and a growing buzz all lift it.",
   },
   {
-    title: "Back",
-    body: "The community rates and reviews the brand, helping shoppers learn about the label before buying from its own store.",
+    title: "Shop",
+    body: "Every piece links to the label's own store. Shoppers rate the labels they've bought from, so you know what to expect.",
   },
 ];
 
@@ -36,7 +36,7 @@ export function EngineSection() {
   return (
     <section ref={ref} id="engine" aria-labelledby="engine-heading" className="mx-auto w-full max-w-[1440px] scroll-mt-20 px-5 pb-[clamp(3rem,5vw,4.5rem)] pt-[clamp(5rem,9vw,8.5rem)] sm:px-8">
       <SectionTitle id="engine-heading" title="How TrendXee picks labels" hindi="हम लेबल कैसे चुनते हैं">
-        Every label on the board goes through the same steps: found, checked for trust, scored for hype, then reviewed by the people who buy from it.
+        Every label on the board goes through the same steps: found, tracked every week, ranked by hype, then rated by the people who buy from it.
       </SectionTitle>
 
       <div className="relative mt-16">

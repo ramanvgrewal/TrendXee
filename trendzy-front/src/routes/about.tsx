@@ -4,34 +4,34 @@ import { Cta, CtaArrow, ctaClass } from "@/components/Cta";
 import { ScrollReveal } from "@/motion/ScrollReveal";
 
 export const Route = createFileRoute("/about")({
-  head: () => pageSeo({ title: "About TrendXee — Discover the underdogs", description: "Meet TrendXee, a fashion discovery platform for Indian indie labels. Learn how we bring retailer details, Instagram hype and reviewed outfits together.", path: "/about" }),
+  head: () => pageSeo({ title: "About TrendXee — Discover the underdogs", description: "Meet TrendXee: independent Indian fashion labels in one place, every piece linked to the label's own store, ranked each week by how much creators post about them.", path: "/about" }),
   component: AboutPage,
 });
 
 const notes = [
   {
     title: "No gatekeeping",
-    body: "When an indie label drops heat, we show who made it first, how their trust metrics stack up, and where to buy. No vague mood boards, no paywalls.",
+    body: "When an indie label makes something good, we show who made it, how much creators are talking about it, and where to buy it. No vague mood boards, no paywalls.",
   },
   {
     title: "Underdogs first",
-    body: "Every drop puts the Indian indie label behind it in focus, with product details and a link to its own store.",
+    body: "Every piece puts the Indian label behind it in focus, with its details and a link to the label's own store.",
   },
   {
     title: "Straight to the store",
     body: "Every product here links to the brand's own official store. Nothing is marked up or resold through us.",
   },
   {
-    title: "Audited, not guessed",
-    body: "We audit each indie label's trust signals (COD, verified buyer reviews) and track their Instagram momentum to calculate real Brand Hype. No sponsored fluff.",
+    title: "Counted, not guessed",
+    body: "Every week we count the creators posting about each label on Instagram and how their posts land. That is the hype score. No sponsored fluff.",
   },
 ];
 
 const howTo = [
-  "Pick the lane closest to your wardrobe — jeans, bottoms, tees, shirts, outerwear, sneakers, sportswear, anime, or caps & accessories.",
-  "Check the Brand Hype and 5-Star Trust badges to verify Instagram momentum and verified legitimacy before you buy.",
-  "Open a drop to review community feedback, check Instagram metrics, and visit the brand’s own store.",
-  "Save the ones you like to your archive, leave your own brand review, or buy directly from the underdog.",
+  "Pick the lane closest to your wardrobe — tees, shirts, jeans, bottoms, outerwear, sneakers, sportswear, anime, or caps & accessories.",
+  "Open a label to see every piece from its store, sorted by style, with its hype score and what shoppers say about it.",
+  "Open a piece for more photos and the label's other pieces, then buy it on the label's own store.",
+  "Save the pieces you like to your archive, and rate the labels you've bought from.",
 ];
 
 /** About is a reading page: calm type, almost no motion. */
@@ -80,7 +80,7 @@ function AboutPage() {
           </Link>
         </Cta>
         <Link to="/" hash="engine" className="hit ed-link-rest text-sm font-semibold text-ink/75 hover:text-clay">
-          How the engine works
+          How TrendXee picks labels
         </Link>
       </div>
     </div>

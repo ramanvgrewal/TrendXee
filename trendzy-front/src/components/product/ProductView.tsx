@@ -179,7 +179,7 @@ function TrendTarget({ id, from, onClose }: { id: string; from: string; onClose:
   const query = useQuery(productTrendQuery(id));
   if (query.data) return <TrendSession source={query.data} from={from} onClose={onClose} />;
   if (query.isError) {
-    return <Unavailable title="This piece couldn't be opened." body="It may have left the board, or the connection dropped. The page behind it is still here." retry={() => void query.refetch()} />;
+    return <Unavailable title="This piece couldn't be opened." body="It may have left TrendXee, or the connection dropped. The page behind it is still here." retry={() => void query.refetch()} />;
   }
   return <Opening />;
 }
@@ -208,7 +208,28 @@ function PieceTarget({ pieceKey, by, from }: { pieceKey: string; by: string; fro
 }
 
 /** What the view shows for any product, whichever way it was found. */
-type LabelFacts = { handle?: string; followers?: number; postsPerWeek?: number; engagementRate?: number; score?: number; updated?: string | number };
+type LabelFacts = {
+  handle?: string;
+  followers?: number;
+  postsPerWeek?: number;
+  engagementRate?: number;
+  score?: number;
+  updated?: string | number;
+  /** The score comes from creator buzz (scoreVersion 2): who posted about the label this week. */
+  buzz?: boolean;
+  creators7?: number;
+  posts7?: number;
+  engagement7?: number;
+  /** The week was scaled up from a shorter read of a busy label's posts. */
+  estimated?: boolean;
+};
+
+/** The creator-buzz fields of a label's signals, as LabelFacts. */
+function buzzFacts(s?: { scoreVersion?: number; creators7?: number; posts7?: number; engagement7?: number; buzzEstimated?: boolean } | null) {
+  return s?.scoreVersion === 2
+    ? { buzz: true, creators7: s.creators7, posts7: s.posts7, engagement7: s.engagement7, estimated: !!s.buzzEstimated }
+    : {};
+}
 type StoryData = {
   key: string;
   brand: string;
@@ -268,6 +289,7 @@ function trendStory(trend: Trend): StoryData {
       engagementRate: hype?.engagementRate,
       score: trend.trendScore,
       updated: trend.trendScoreUpdatedAt,
+      ...buzzFacts(hype),
     },
   };
 }
@@ -295,7 +317,7 @@ function PieceStory({ piece, from }: { piece: Piece; from: string }) {
     shareUrl: pieceHref(piece),
     rating: { average: page?.ratingAverage, count: page?.ratingCount },
     facts: page
-      ? { handle: page.handle, followers: signals?.followers, postsPerWeek: signals?.postsPerWeek, engagementRate: signals?.engagementRate, score: page.score ?? signals?.trendScore }
+      ? { handle: page.handle, followers: signals?.followers, postsPerWeek: signals?.postsPerWeek, engagementRate: signals?.engagementRate, score: page.score ?? signals?.trendScore, ...buzzFacts(signals) }
       : null,
   };
   return <Story key={data.key} data={data} from={from} />;
@@ -590,16 +612,22 @@ function RatingLine({ brand, average, count }: { brand: string; average?: number
   );
 }
 
+/**
+ * Notes written when a piece was picked: some name internal checks ("within price and image criteria")
+ * or only restate the lane ("X from Y, selected for SNEAKERS."). Those say nothing to a shopper.
+ */
+const INTERNAL_NOTE = /\bcriteria\b|\bselected for\b/i;
+
 function TrendNotes({ trend }: { trend: Trend }) {
-  const reasons = trend.whyTrending ?? [];
+  const reasons = (trend.whyTrending ?? []).filter((r) => r?.trim() && !INTERNAL_NOTE.test(r));
   const plain = (text: string) => text.toLowerCase().replace(/[^a-z0-9]+/g, " ").trim();
   // The summary often repeats the only reason word for word; say it once.
-  const summary = trend.aiSummary?.trim() && !reasons.some((r) => plain(r) === plain(trend.aiSummary)) ? trend.aiSummary.trim() : "";
+  const summary = trend.aiSummary?.trim() && !INTERNAL_NOTE.test(trend.aiSummary) && !reasons.some((r) => plain(r) === plain(trend.aiSummary)) ? trend.aiSummary.trim() : "";
   const tags = trend.vibeTags ?? [];
   if (!reasons.length && !summary && !tags.length) return null;
   return (
     <section aria-labelledby="product-why-heading" className="mt-10 border-t border-ink pt-6">
-      <h3 id="product-why-heading" className="font-display text-[1.6rem] font-bold leading-tight tracking-[-0.02em]">Why it's climbing</h3>
+      <h3 id="product-why-heading" className="font-display text-[1.6rem] font-bold leading-tight tracking-[-0.02em]">Why we picked it</h3>
       {reasons.length > 0 && (
         <ul className="mt-2 divide-y divide-ink/15">
           {reasons.map((reason) => (
@@ -613,12 +641,11 @@ function TrendNotes({ trend }: { trend: Trend }) {
           <p className="mt-1.5 whitespace-pre-line text-pretty text-[15px] leading-relaxed text-ink/80">{summary}</p>
         </div>
       )}
-      {(tags.length > 0 || trend.indiaRelevant) && (
+      {tags.length > 0 && (
         <ul className="mt-5 flex flex-wrap gap-2">
           {tags.map((tag) => (
             <li key={tag} className="border border-ink/25 px-2.5 py-1 text-[13px] font-semibold text-ink/75">{tag}</li>
           ))}
-          {trend.indiaRelevant && <li className="border border-[var(--signal)] px-2.5 py-1 text-[13px] font-semibold">Relevant in India</li>}
         </ul>
       )}
     </section>
@@ -711,11 +738,20 @@ function MoreTile({ page, product, group }: { page: BrandPageData; product: Prod
 }
 
 function LabelStats({ brand, facts }: { brand: string; facts: LabelFacts }) {
-  const stats = [
-    { label: "Followers", value: compactCount(facts.followers) },
-    { label: "Posts a week", value: facts.postsPerWeek != null && facts.postsPerWeek > 0 ? String(Math.round(facts.postsPerWeek)) : null },
-    { label: "Engagement", value: facts.engagementRate ? `${facts.engagementRate.toFixed(1)}%` : null },
-  ];
+  const about = facts.estimated ? "~" : "";
+  const count = (n?: number) => `${about}${(n ?? 0).toLocaleString("en-IN")}`;
+  // A creator-buzz score shows the week behind it; an older score shows the label's own profile.
+  const stats = facts.buzz
+    ? [
+        { label: facts.creators7 === 1 ? "Creator posting this week" : "Creators posting this week", value: count(facts.creators7) },
+        { label: facts.posts7 === 1 ? "Post about it" : "Posts about it", value: count(facts.posts7) },
+        { label: "Likes and comments", value: `${about}${compactCount(facts.engagement7) ?? "0"}` },
+      ]
+    : [
+        { label: "Followers", value: compactCount(facts.followers) },
+        { label: "Posts a week", value: facts.postsPerWeek != null && facts.postsPerWeek > 0 ? String(Math.round(facts.postsPerWeek)) : null },
+        { label: "Engagement", value: facts.engagementRate ? `${facts.engagementRate.toFixed(1)}%` : null },
+      ];
   const score = facts.score && facts.score > 0 ? Math.round(facts.score) : 0;
   const updated = facts.updated ? new Date(facts.updated) : null;
   if (!facts.handle && !score && !stats.some((s) => s.value)) return null;
@@ -741,8 +777,8 @@ function LabelStats({ brand, facts }: { brand: string; facts: LabelFacts }) {
       )}
       {score > 0 && (
         <div className="mt-4 flex flex-wrap items-center gap-x-3 gap-y-2">
-          <ScoreDetails kind="hype" score={score} />
-          <span className="text-[13px] text-ink/60">How we rank the label, from its Instagram activity.</span>
+          <ScoreDetails score={score} buzz={!!facts.buzz} />
+          <span className="text-[13px] text-ink/60">{facts.buzz ? "How much creators post about the label, updated every week." : "From the label's Instagram activity, updated every week."}</span>
         </div>
       )}
       {updated && !Number.isNaN(updated.getTime()) && (
@@ -915,7 +951,7 @@ function AdminTools({ trend, onChanged, onDeleted }: { trend: Trend; onChanged: 
       <Dialog open={!!editing} onOpenChange={(o) => !o && setEditing(null)}>
         <DialogContent className="max-w-sm rounded-none border-0 bg-raised p-7 shadow-lift">
           <DialogHeader>
-            <DialogTitle className="font-display text-2xl font-normal">{editing === "score" ? "Brand hype score" : "Underdog price (₹)"}</DialogTitle>
+            <DialogTitle className="font-display text-2xl font-normal">{editing === "score" ? "Hype score" : "Underdog price (₹)"}</DialogTitle>
           </DialogHeader>
           <form onSubmit={save} className="mt-2 flex flex-col gap-4">
             <input autoFocus inputMode="decimal" value={value} onChange={(e) => setValue(e.target.value)}

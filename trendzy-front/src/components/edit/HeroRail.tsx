@@ -37,7 +37,7 @@ export function HeroRail({ backdrop, season, pieces, labels }: { backdrop: Trend
           <Words text="वायरल होने से पहले" start={6} />
         </p>
         <p data-cover-copy className="tx-fade mt-7 max-w-[34rem] text-[clamp(1.05rem,1.5vw,1.2rem)] leading-relaxed text-[var(--night-muted)]" style={{ "--i": 11 } as CSSProperties}>
-          {season === "WINTER" ? "This winter’s" : "This summer’s"} best pieces from independent Indian brands, found on Instagram and ranked every week.
+          {season === "WINTER" ? "This winter’s" : "This summer’s"} best pieces from independent Indian labels, ranked every week by how much creators post about them.
         </p>
         <div data-cover-copy className="tx-fade mt-9 flex flex-wrap justify-center gap-3" style={{ "--i": 12 } as CSSProperties}>
           <a href="#edit" className="inline-flex min-h-[52px] items-center bg-[var(--night-ink)] px-8 text-[15px] font-semibold text-[var(--night)] hover:bg-white">

@@ -143,7 +143,7 @@ export function PairUpWith({ source, audience, setAudience, choices, setChoices,
       </div> : !data ? <div className="mt-4 grid gap-2" aria-busy="true" aria-label="Finding complementary pieces">
         {[0, 1].map((i) => <div key={i} className="flex gap-3 border border-ink/15 p-2 motion-safe:animate-pulse"><div className="h-24 w-[72px] shrink-0 bg-cream" /><div className="flex-1 space-y-3 py-3"><div className="h-2 w-1/3 bg-cream" /><div className="h-3 w-4/5 bg-cream" /><div className="h-2 w-1/2 bg-cream" /></div></div>)}
       </div> : data.needsAudience ? <p className="mt-5 border-l-2 border-[var(--signal)] bg-cream/60 p-4 text-[14px] leading-relaxed text-ink/75">Choose Men or Women above to find complementary fits. This is a styling preference; it doesn't change the product's sizing.</p>
-        : data.slots.length === 0 ? <p className="mt-5 border-l-2 border-[var(--signal)] bg-cream/60 p-4 text-[14px] leading-relaxed text-ink/75">Pairings for this piece haven't been reviewed yet.</p>
+        : data.slots.length === 0 ? <p className="mt-5 border-l-2 border-[var(--signal)] bg-cream/60 p-4 text-[14px] leading-relaxed text-ink/75">No pairings for this piece yet.</p>
           : <div id="pairing-pieces" className={`mt-4 grid gap-2.5 ${data.slots.length === 3 ? "grid-cols-3" : "grid-cols-2"}`}>
             {data.slots.map((slot) => {
               const item = slot.items[0];

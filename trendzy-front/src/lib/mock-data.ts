@@ -54,6 +54,12 @@ export interface Trend {
     followers?: number;
     engagementRate?: number;
     postsPerWeek?: number;
+    /** 2 when the score comes from creator buzz; the fields below are set then. */
+    scoreVersion?: number;
+    creators7?: number;
+    posts7?: number;
+    engagement7?: number;
+    buzzEstimated?: boolean;
   };
   vibeTags: string[];
   aiSummary: string;
