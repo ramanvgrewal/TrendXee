@@ -766,11 +766,11 @@ function LabelStats({ brand, facts }: { brand: string; facts: LabelFacts }) {
         )}
       </div>
       {stats.some((s) => s.value) && (
-        <dl className="mt-4 grid grid-cols-3 border-y border-ink/20">
-          {stats.map((s, i) => (
+        <dl className={`mt-4 grid border-y border-ink/20 ${["grid-cols-1", "grid-cols-2", "grid-cols-3"][stats.filter((s) => s.value).length - 1]}`}>
+          {stats.filter((s) => s.value).map((s, i) => (
             <div key={s.label} className={`flex min-w-0 flex-col gap-1 py-3.5 ${i ? "border-l border-ink/20 px-3" : "pr-3"}`}>
               <dt className="order-2 text-[13px] text-ink/60">{s.label}</dt>
-              <dd className="font-display text-[1.5rem] tabular-nums">{s.value ?? "—"}</dd>
+              <dd className="font-display text-[1.5rem] tabular-nums">{s.value}</dd>
             </div>
           ))}
         </dl>

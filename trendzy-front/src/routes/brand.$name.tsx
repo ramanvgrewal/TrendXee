@@ -108,6 +108,26 @@ function CreatorBuzz({ signals: s }: { signals: BrandSignals }) {
 
 const textLink = "underline decoration-ink/30 underline-offset-4 hover:text-[var(--signal)] hover:decoration-[var(--signal)]";
 
+/** The label's own Instagram profile, for a score from before creator buzz. Only the numbers it has. */
+function ProfileFacts({ signals: s }: { signals: BrandSignals }) {
+  const facts = [
+    ["Followers", compactCount(s.followers)],
+    ["Posts a week", s.postsPerWeek != null && s.postsPerWeek > 0 ? `~${Math.round(s.postsPerWeek)}` : null],
+    ["Engagement", s.engagementRate ? `${s.engagementRate.toFixed(1)}%` : null],
+  ].filter((fact): fact is [string, string] => !!fact[1]);
+  if (!facts.length) return null;
+  return (
+    <dl className={`grid border-y border-ink ${facts.length === 3 ? "grid-cols-3" : facts.length === 2 ? "grid-cols-2" : "grid-cols-1"}`}>
+      {facts.map(([label, value], i) => (
+        <div key={label} className={`flex flex-col gap-1 py-4 ${i ? "border-l border-ink/20 px-4" : ""}`}>
+          <dt className="order-2 text-[14px] text-ink/65">{label}</dt>
+          <dd className="font-display text-[clamp(1.8rem,3vw,2.6rem)]">{value}</dd>
+        </div>
+      ))}
+    </dl>
+  );
+}
+
 /** The groups' pieces for Men or Women. A group whose TrendXee pick drops out is no longer led by a pick here. */
 function forAudience(groups: BrandGroup[], audience: AudienceFilter, fit: LabelFit): BrandGroup[] {
   if (audience === "ALL") return groups;
@@ -188,8 +208,9 @@ function BrandView({ data, name, laneId, tabName, pieceKey, audience }: { data: 
   // The season pick leads only when it is among the pieces shown (this lane, this fit).
   const seasonPick = data.seasonPick && groups.some((g) => g.products.some((p) => p.shopUrl === data.seasonPick!.shopUrl)) ? data.seasonPick : null;
   const seasonKey = seasonPick?.shopUrl;
-  const seasonTab = seasonKey ? shelves.findIndex((shelf) => shelf.items.some((i) => i.product.shopUrl === seasonKey)) : -1;
-  // Opened from a search: the tab it asked for, else the tab of the piece it opened; else the season pick's.
+  // The season pick's style opens first when it is a real shelf; a style of one or two pieces is a thin first look.
+  const seasonTab = seasonKey ? shelves.findIndex((shelf) => shelf.items.length >= 4 && shelf.items.some((i) => i.product.shopUrl === seasonKey)) : -1;
+  // Opened from a search: the tab it asked for, else the tab of the piece it opened; else the season pick's, else the biggest.
   const askedTab = tabName ? shelves.findIndex((shelf) => shelf.label.toLowerCase() === tabName.toLowerCase()) : -1;
   const pieceTab = pieceKey ? shelves.findIndex((shelf) => shelf.items.some((i) => productKeyOf(i.product.shopUrl) === pieceKey)) : -1;
   const startTab = askedTab >= 0 ? askedTab : pieceTab >= 0 ? pieceTab : seasonTab;
@@ -286,22 +307,7 @@ function BrandView({ data, name, laneId, tabName, pieceKey, audience }: { data: 
             <HeroRating brand={data.brand} average={rating.average} count={rating.count} />
           </div>
 
-          {s && s.scoreVersion !== 2 && (
-            <dl className="grid grid-cols-3 border-y border-ink">
-              <div className="flex flex-col gap-1 py-4">
-                <dt className="order-2 text-[14px] text-ink/65">Followers</dt>
-                <dd className="font-display text-[clamp(1.8rem,3vw,2.6rem)]">{compactCount(s.followers) ?? "—"}</dd>
-              </div>
-              <div className="flex flex-col gap-1 border-l border-ink/20 px-4 py-4">
-                <dt className="order-2 text-[14px] text-ink/65">Posts a week</dt>
-                <dd className="font-display text-[clamp(1.8rem,3vw,2.6rem)]">{s.postsPerWeek != null ? `~${Math.round(s.postsPerWeek)}` : "—"}</dd>
-              </div>
-              <div className="flex flex-col gap-1 border-l border-ink/20 px-4 py-4">
-                <dt className="order-2 text-[14px] text-ink/65">Engagement</dt>
-                <dd className="font-display text-[clamp(1.8rem,3vw,2.6rem)]">{s.engagementRate ? `${s.engagementRate.toFixed(1)}%` : "—"}</dd>
-              </div>
-            </dl>
-          )}
+          {s && s.scoreVersion !== 2 && <ProfileFacts signals={s} />}
 
           {s?.scoreVersion === 2 && <CreatorBuzz signals={s} />}
 

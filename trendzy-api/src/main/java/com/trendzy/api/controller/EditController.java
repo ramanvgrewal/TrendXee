@@ -244,9 +244,17 @@ public class EditController {
         p.put("shopUrl", d.getString("shopUrl"));
         p.put("imageUrl", images.get(0));
         p.put("imageUrls", images);
-        p.put("audience", d.get("audience"));
+        p.put("audience", statedBy(d));
         p.put("available", d.get("available"));
         return p;
+    }
+
+    /**
+     * The audience the store gave a product. Card products whose store said nothing were filed as UNISEX by default
+     * (audienceSource "default:..."); those state nothing here, so they are neither labelled Unisex nor shown as both.
+     */
+    static Object statedBy(Document d) {
+        return Objects.toString(d.get("audienceSource"), "").startsWith("default:") ? null : d.get("audience");
     }
 
     /** host + /products/handle, so card links and catalogue links match. */
@@ -278,18 +286,26 @@ public class EditController {
     @SuppressWarnings("unchecked")
     static void mergeCatalogue(List<Map<String, Object>> groups, List<Document> catalogues) {
         Map<String, Map<String, Object>> bySub = new LinkedHashMap<>();
-        Set<String> seen = new HashSet<>();
+        Map<String, Map<String, Object>> cards = new HashMap<>();
         for (Map<String, Object> g : groups) {
             bySub.putIfAbsent(String.valueOf(g.get("subcategory")), g);
-            for (Map<String, Object> p : (List<Map<String, Object>>) g.get("products")) seen.add(productKey(String.valueOf(p.get("shopUrl"))));
+            for (Map<String, Object> p : (List<Map<String, Object>>) g.get("products")) cards.putIfAbsent(productKey(String.valueOf(p.get("shopUrl"))), p);
         }
+        Set<String> seen = new HashSet<>(cards.keySet());
         List<Map<String, Object>> added = new ArrayList<>();
         for (Document cat : catalogues) {
             if (!(cat.get("products") instanceof List<?> list)) continue;
             for (Object o : list) {
                 if (!(o instanceof Document d)) continue;
                 Map<String, Object> p = product(d);
-                if (p == null || !seen.add(productKey(String.valueOf(p.get("shopUrl"))))) continue;
+                if (p == null) continue;
+                String key = productKey(String.valueOf(p.get("shopUrl")));
+                if (!seen.add(key)) {
+                    // The same piece is already on a card: the store's own answer on who it is for wins.
+                    Map<String, Object> card = cards.get(key);
+                    if (card != null && card.get("audience") == null && p.get("audience") != null) card.put("audience", p.get("audience"));
+                    continue;
+                }
                 String sub = Objects.toString(d.get("subcategory"), "");
                 if (sub.isBlank()) continue;
                 Map<String, Object> g = bySub.get(sub);
@@ -870,6 +886,8 @@ public class EditController {
     @SuppressWarnings("unchecked")
     static Map<String, Object> laneRow(Document b, List<Document> cards, List<Document> stores, List<String> cats) {
         Set<String> claimed = new HashSet<>();
+        // The lane's card pieces by product, so the store's own audience can fill in one the card doesn't state.
+        Map<String, Map<String, Object>> onCards = new HashMap<>();
         Map<String, String> groupCategory = new HashMap<>();
         // The lane's pieces by TrendXee subcategory; their tab names come from the store's own types below.
         Map<String, List<Map<String, Object>>> bySub = new LinkedHashMap<>();
@@ -896,7 +914,9 @@ public class EditController {
                 if (p != null) products.add(p);
             }
             for (Map<String, Object> p : products) {
-                if (!claimed.add(productKey(String.valueOf(p.get("shopUrl"))))) continue;
+                String key = productKey(String.valueOf(p.get("shopUrl")));
+                if (!claimed.add(key)) continue;
+                onCards.put(key, p);
                 count++;
                 bySub.computeIfAbsent(sub, k -> new ArrayList<>()).add(p);
                 (p == pick ? lead : rest).add(p);
@@ -907,7 +927,13 @@ public class EditController {
             for (Object o : list) {
                 if (!(o instanceof Document d)) continue;
                 Map<String, Object> p = product(d);
-                if (p == null || !claimed.add(productKey(String.valueOf(p.get("shopUrl"))))) continue;
+                if (p == null) continue;
+                String key = productKey(String.valueOf(p.get("shopUrl")));
+                if (!claimed.add(key)) {
+                    Map<String, Object> card = onCards.get(key);
+                    if (card != null && card.get("audience") == null && p.get("audience") != null) card.put("audience", p.get("audience"));
+                    continue;
+                }
                 String sub = Objects.toString(d.get("subcategory"), "");
                 if (sub.isBlank()) continue;
                 String category = groupCategory.computeIfAbsent(sub, s -> Objects.toString(d.get("category"), ""));

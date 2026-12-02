@@ -56,6 +56,24 @@ class AudienceSplitTest {
         assertArrayEquals(new int[] {12, 12}, EditController.menAndWomen(12, 0, 0, 0));
     }
 
+    @Test void aDefaultUnisexStatesNothing() {
+        assertNull(EditController.statedBy(new Document("audience", "UNISEX").append("audienceSource", "default:unknown-as-unisex")));
+        assertEquals("UNISEX", EditController.statedBy(new Document("audience", "UNISEX").append("audienceSource", "retailer:tags: Men | Women")));
+        assertEquals("MEN", EditController.statedBy(new Document("audience", "MEN")));
+    }
+
+    @Test void theStoreSaysWhoACardPieceIsForWhenTheCardDoesNot() {
+        Document pick = piece("a", "UNISEX").append("audienceSource", "default:unknown-as-unisex");
+        Document card = new Document("lane", true).append("category", "TEES").append("sub", "Graphic Tees").append("pick", pick).append("pool", List.of());
+        Document label = new Document("brand", "Label").append("handles", List.of("label")).append("followers", 1000).append("score", 80.0);
+        Document store = new Document("items", new ArrayList<>(List.of(piece("a", "WOMEN"))));
+        Map<String, Object> row = EditController.laneRow(label, List.of(card), List.of(store), List.of("TEES"));
+        assertEquals(1, row.get("count"), "the store's copy is the same piece");
+        assertEquals(0, row.get("men"));
+        assertEquals(1, row.get("women"));
+        assertEquals("WOMEN", row.get("names"));
+    }
+
     @Test void onlyStatedAudiencesCount() {
         assertEquals("MEN", EditController.stated(" men "));
         assertEquals("UNISEX", EditController.stated("Unisex"));
