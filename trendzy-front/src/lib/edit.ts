@@ -256,7 +256,21 @@ export type DirectoryBrand = {
   /** Pieces for Men and for Women (unisex ones count for both). */
   men?: number;
   women?: number;
+  /** Which audiences the label's store marks its pieces for; null when it marks neither. */
+  names?: LabelNames;
 };
+
+export type LabelNames = "MEN" | "WOMEN" | "BOTH" | null;
+
+/** Shown under a Men / Women filter on label lists. */
+export const MARKING_NOTE = "Labels whose stores don't mark pieces as men's or women's show under both, after the rest.";
+
+/** Labels that mark pieces for this audience first; those whose stores mark nothing (shown under both) after. */
+export function markedFirst<T extends { names?: LabelNames }>(labels: T[], audience: "ALL" | "MEN" | "WOMEN"): T[] {
+  if (audience === "ALL") return labels;
+  const marks = (b: T) => b.names === audience || b.names === "BOTH";
+  return [...labels.filter(marks), ...labels.filter((b) => !marks(b))];
+}
 
 export async function getBrandDirectory(): Promise<{ total: number; brands: DirectoryBrand[] }> {
   const data = await getJson("/api/v2/edit/brands");
@@ -374,6 +388,8 @@ export type LaneLabel = {
   women?: number;
   menImages?: string[];
   womenImages?: string[];
+  /** Which audiences the label's store marks its pieces for; null when it marks neither. */
+  names?: LabelNames;
 };
 
 export type LaneLabels = { totalBrands: number; totalProducts: number; brands: LaneLabel[] };

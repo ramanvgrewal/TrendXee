@@ -20,7 +20,8 @@ export function AudienceSwitch({
 }) {
   return (
     <div role="group" aria-label={label} className={`flex flex-wrap items-center gap-2 ${className}`}>
-      <span className="mr-1 text-[14px] text-ink/65">{label}</span>
+      {/* On phones the three choices need the whole row; the group still carries the label for screen readers. */}
+      <span className="mr-1 text-[14px] text-ink/65 max-sm:sr-only">{label}</span>
       {AUDIENCE_OPTIONS.map((option) => {
         const n = counts?.[option.value];
         const active = value === option.value;

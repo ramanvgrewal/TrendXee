@@ -3,7 +3,7 @@ import { Link, useRouter } from "@tanstack/react-router";
 import { Img } from "@/components/Img";
 import { RatingChip } from "@/components/edit/Stars";
 import { useFollowPreview } from "@/components/edit/FollowPreview";
-import { compactCount, laneCategories, laneCount, laneNoun, lanePlural, namesTheLane, type LaneLabel, type LaneLabels } from "@/lib/edit";
+import { compactCount, laneCategories, laneCount, laneNoun, lanePlural, markedFirst, MARKING_NOTE, namesTheLane, type LaneLabel, type LaneLabels } from "@/lib/edit";
 import { productImageFit } from "@/lib/format";
 import { AudienceSwitch } from "@/components/AudienceSwitch";
 import type { AudienceFilter } from "@/lib/audience";
@@ -44,9 +44,9 @@ export function LaneBrands({ laneId, labels, failed, audience = "ALL", onAudienc
     const q = query.trim().toLowerCase();
     const list = q ? fitted.filter((b) => b.brand.toLowerCase().includes(q) || (b.handle ?? "").toLowerCase().includes(q)) : fitted;
     // The API sends labels by hype score.
-    const sorted = order === "pieces" ? [...list].sort((a, b) => b.count - a.count || (b.score ?? 0) - (a.score ?? 0)) : list;
+    const sorted = markedFirst(order === "pieces" ? [...list].sort((a, b) => b.count - a.count || (b.score ?? 0) - (a.score ?? 0)) : list, fit);
     return { main: sorted.filter((b) => b.count >= FULL_RANGE), few: sorted.filter((b) => b.count < FULL_RANGE) };
-  }, [fitted, query, order]);
+  }, [fitted, query, order, fit]);
 
   return (
     <section aria-labelledby="lane-labels-heading" className="mx-auto w-full max-w-[1440px] px-5 pt-5 sm:px-8 lg:pt-7">
@@ -79,6 +79,7 @@ export function LaneBrands({ laneId, labels, failed, audience = "ALL", onAudienc
           {counts && onAudience && (counts.MEN < counts.ALL || counts.WOMEN < counts.ALL) && (
             <AudienceSwitch value={fit} counts={counts} onChange={(next) => { onAudience(next); setShown(PAGE); }} />
           )}
+          {fit !== "ALL" && <p className="w-full text-[13px] text-ink/60">{MARKING_NOTE}</p>}
         </div>
       )}
 

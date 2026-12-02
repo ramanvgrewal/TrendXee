@@ -33,15 +33,18 @@ class AudienceSplitTest {
         assertEquals(1, row.get("women"));
         assertEquals(List.of("https://cdn.shopify.com/c.jpg"), row.get("womenImages"));
         assertNull(row.get("menImages"), "every piece is for men, so the usual photos serve");
+        assertEquals("MEN", row.get("names"));
     }
 
     @Test void aLabelThatNamesBothOrNeitherCouldBeEither() {
         Map<String, Object> both = row(piece("a", "MEN"), piece("b", "WOMEN"), piece("c", null));
         assertEquals(2, both.get("men"));
         assertEquals(2, both.get("women"));
+        assertEquals("BOTH", both.get("names"));
         Map<String, Object> neither = row(piece("a", null), piece("b", ""));
         assertEquals(2, neither.get("men"));
         assertEquals(2, neither.get("women"));
+        assertNull(neither.get("names"), "a store that marks nothing names no audience");
     }
 
     @Test void theDirectorySplitsTheSameWay() {

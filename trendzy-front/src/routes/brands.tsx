@@ -8,7 +8,7 @@ import { Img } from "@/components/Img";
 import { SectionTitle } from "@/components/edit/SectionTitle";
 import { RatingChip } from "@/components/edit/Stars";
 import { useFollowPreview } from "@/components/edit/FollowPreview";
-import { byHype, compactCount, getBrandDirectory, type DirectoryBrand } from "@/lib/edit";
+import { byHype, compactCount, getBrandDirectory, markedFirst, MARKING_NOTE, type DirectoryBrand } from "@/lib/edit";
 
 export const Route = createFileRoute("/brands")({
   // ?order=hype opens the list highest hype first (the menus link to it).
@@ -56,7 +56,7 @@ function BrandsPage() {
     const fitted = fit === "ALL" ? brands : brands.filter((b) => piecesFor(b, fit) > 0);
     const list = q ? fitted.filter((b) => b.brand.toLowerCase().includes(q) || (b.handle ?? "").toLowerCase().includes(q)) : fitted;
     return order === "hype"
-      ? byHype(list)
+      ? markedFirst(byHype(list), fit)
       : [...list].sort((a, b) => a.brand.localeCompare(b.brand, "en", { sensitivity: "base" }));
   }, [brands, query, order, fit]);
 
@@ -104,6 +104,7 @@ function BrandsPage() {
           {counts && (counts.MEN < counts.ALL || counts.WOMEN < counts.ALL) && (
             <AudienceSwitch value={fit} counts={counts} onChange={chooseAudience} />
           )}
+          {fit !== "ALL" && <p className="w-full text-[13px] text-ink/60">{MARKING_NOTE.replace(", after the rest", "")}</p>}
         </div>
 
         {order === "az" && !query && (

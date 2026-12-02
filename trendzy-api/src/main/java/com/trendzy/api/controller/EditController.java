@@ -630,9 +630,11 @@ public class EditController {
                     int pooled = doc.get("pooled") instanceof Number n ? n.intValue() : 0;
                     int pieces = Math.max(catalog, pooled);
                     row.put("pieces", pieces);
-                    int[] fit = menAndWomen(pieces, number(doc.get("men")), number(doc.get("women")), number(doc.get("unisex")));
+                    int statedMen = number(doc.get("men")), statedWomen = number(doc.get("women"));
+                    int[] fit = menAndWomen(pieces, statedMen, statedWomen, number(doc.get("unisex")));
                     row.put("men", fit[0]);
                     row.put("women", fit[1]);
+                    row.put("names", names(statedMen > 0, statedWomen > 0));
                     row.remove("unisex");
                     return row;
                 })
@@ -954,9 +956,15 @@ public class EditController {
         List<Map<String, Object>> women = pieces.stream().filter(p -> fits(p, "WOMEN", namesWomen || !namesMen)).toList();
         row.put("men", men.size());
         row.put("women", women.size());
+        row.put("names", names(namesMen, namesWomen));
         if (men.size() < count) row.put("menImages", photos(men));
         if (women.size() < count) row.put("womenImages", photos(women));
         return row;
+    }
+
+    /** Which audiences a label's store marks its pieces for: MEN, WOMEN, BOTH, or null when it marks neither. */
+    static String names(boolean men, boolean women) {
+        return men && women ? "BOTH" : men ? "MEN" : women ? "WOMEN" : null;
     }
 
     /** The audience a piece states (MEN, WOMEN or UNISEX), or null when its store doesn't say. */
