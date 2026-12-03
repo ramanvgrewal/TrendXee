@@ -116,7 +116,7 @@ public class EditController {
      */
     static final List<String> BRAND_SIGNALS = List.of("followers", "postsPerWeek", "engagementRate", "daysSinceLastPost",
             "trendScore", "scoreVersion", "creators7", "posts7", "reels7", "collabs7", "engagement7", "views7", "momentum",
-            "buzzEstimated", "buzzCollectedAt", "topCreatorPosts");
+            "buzzEstimated", "buzzCollectedAt", "topCreatorPosts", "engagementPerPost", "ownPostPoints");
 
     static boolean coldSeason() {
         int month = java.time.LocalDate.now(java.time.ZoneId.of("Asia/Kolkata")).getMonthValue();

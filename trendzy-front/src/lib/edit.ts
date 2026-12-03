@@ -63,6 +63,9 @@ export type BrandSignals = {
   buzzEstimated?: boolean;
   buzzCollectedAt?: number;
   topCreatorPosts?: CreatorPost[];
+  /** Likes + comments per post on the label's own page, from its profile read. */
+  engagementPerPost?: number;
+  ownPostPoints?: number;
 };
 
 export type BrandPageData = {

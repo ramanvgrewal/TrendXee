@@ -68,28 +68,42 @@ function momentumLabel(momentum?: number | null) {
   return "As many creator posts as the weeks before";
 }
 
-/** The creator buzz behind a label's hype score: who posted about it this week, and how those posts did. */
+/**
+ * The Instagram week behind a label's hype score: its followers, the creators who posted about it, and all posts
+ * this week (creators' and the label's own) with their likes and comments.
+ */
 function CreatorBuzz({ signals: s }: { signals: BrandSignals }) {
   const about = s.buzzEstimated ? "~" : "";
   const posts = (s.topCreatorPosts ?? []).filter((p) => p.url?.startsWith("https://www.instagram.com/") && p.author);
-  const stat = "font-display text-[clamp(1.8rem,3vw,2.6rem)]";
+  const stat = "font-display text-[clamp(1.6rem,2.6vw,2.3rem)]";
+  // The label's own posts this week: its weekly posting pace, counted only while it is posting.
+  const ownPosts = s.daysSinceLastPost != null && s.daysSinceLastPost <= 21 ? Math.round(s.postsPerWeek ?? 0) : 0;
+  const ownLikes = ownPosts * Math.round(s.engagementPerPost ?? 0);
+  const allPosts = (s.posts7 ?? 0) + ownPosts;
+  const allLikes = (s.engagement7 ?? 0) + ownLikes;
+  const cells: [string, string][] = [
+    ["Followers", compactCount(s.followers) ?? "—"],
+    [s.creators7 === 1 ? "Creator posting" : "Creators posting", `${about}${(s.creators7 ?? 0).toLocaleString("en-IN")}`],
+    [allPosts === 1 ? "Post this week" : "Posts this week", `${about || (ownPosts ? "~" : "")}${allPosts.toLocaleString("en-IN")}`],
+    ["Likes and comments", `${about || (ownLikes ? "~" : "")}${compactCount(allLikes) ?? "0"}`],
+  ];
   return (
     <section aria-labelledby="creator-buzz" className="flex flex-col gap-3">
-      <h2 id="creator-buzz" className="text-[13px] font-semibold">Creator buzz on Instagram, last 7 days</h2>
-      <dl className="grid grid-cols-3 border-y border-ink">
-        <div className="flex flex-col gap-1 py-4">
-          <dt className="order-2 text-[14px] text-ink/65">{s.creators7 === 1 ? "Creator posting" : "Creators posting"}</dt>
-          <dd className={stat}>{about}{(s.creators7 ?? 0).toLocaleString("en-IN")}</dd>
-        </div>
-        <div className="flex flex-col gap-1 border-l border-ink/20 px-4 py-4">
-          <dt className="order-2 text-[14px] text-ink/65">{s.posts7 === 1 ? "Post about it" : "Posts about it"}</dt>
-          <dd className={stat}>{about}{(s.posts7 ?? 0).toLocaleString("en-IN")}</dd>
-        </div>
-        <div className="flex flex-col gap-1 border-l border-ink/20 px-4 py-4">
-          <dt className="order-2 text-[14px] text-ink/65">Likes and comments</dt>
-          <dd className={stat}>{about}{compactCount(s.engagement7) ?? "0"}</dd>
-        </div>
+      <h2 id="creator-buzz" className="text-[13px] font-semibold">On Instagram, last 7 days</h2>
+      <dl className="grid grid-cols-2 border-y border-ink sm:grid-cols-4">
+        {cells.map(([label, value], i) => (
+          <div key={label} className={`flex flex-col gap-1 py-4 ${i % 2 ? "border-l border-ink/20 px-4" : i ? "sm:border-l sm:border-ink/20 sm:px-4" : ""} ${i > 1 ? "max-sm:border-t max-sm:border-ink/20" : ""}`}>
+            <dt className="order-2 text-[14px] text-ink/65">{label}</dt>
+            <dd className={stat}>{value}</dd>
+          </div>
+        ))}
       </dl>
+      {ownPosts > 0 && (
+        <p className="text-[14px] text-ink/65">
+          Includes about {ownPosts} {ownPosts === 1 ? "post" : "posts"} from the label itself
+          {s.engagementPerPost ? `, ~${compactCount(Math.round(s.engagementPerPost))} likes and comments each` : ""}.
+        </p>
+      )}
       {posts.length > 0 && (
         <ul className="flex flex-col gap-1.5 text-[14px]" aria-label="Most liked creator posts this week">
           {posts.map((p) => (
@@ -301,7 +315,6 @@ function BrandView({ data, name, laneId, tabName, pieceKey, audience }: { data: 
             {data.handle && (
               <p className="flex flex-wrap items-baseline gap-x-3 gap-y-1">
                 <a href={`https://www.instagram.com/${data.handle}/`} target="_blank" rel="noopener" className="w-fit text-[16px] font-semibold hover:text-clay-ink">@{data.handle} ↗</a>
-                {s?.scoreVersion === 2 && compactCount(s.followers) && <span className="text-[15px] text-ink/65">{compactCount(s.followers)} followers</span>}
               </p>
             )}
             <HeroRating brand={data.brand} average={rating.average} count={rating.count} />
