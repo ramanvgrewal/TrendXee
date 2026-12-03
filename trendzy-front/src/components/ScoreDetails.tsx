@@ -4,9 +4,10 @@ import { Eye, X } from "lucide-react";
 /** What each part of a creator-buzz hype score can add. */
 const PARTS = [
   ["Every label we track starts at", "60"],
-  ["Creators posting about it this week", "up to 18"],
-  ["Likes and comments on those posts", "up to 14"],
-  ["Growth on the weeks before", "up to 8"],
+  ["Creators posting about it this week", "up to 14"],
+  ["Likes and comments on those posts", "up to 20"],
+  ["Likes and comments on the label's own posts", "up to 4"],
+  ["Growth on the weeks before", "up to 2"],
 ];
 
 /**
@@ -39,7 +40,7 @@ export function ScoreDetails({ score, buzz }: { score: number; buzz: boolean }) 
             </dl>
           )}
           <p className="mt-5 border-t border-border pt-4 text-xs leading-relaxed text-ink/60">
-            {buzz ? "Each part is ranked against the other labels, so the score shows where a label stands this week. " : ""}We update it every week. It is a discovery cue, not a verdict on quality or fit.
+            {buzz ? "Creators and likes count against the label with the most buzz this week, so far more reach means a clearly higher score. " : ""}We update it every week. It is a discovery cue, not a verdict on quality or fit.
           </p>
           <Dialog.Close aria-label="Close" className="absolute right-2 top-2 grid size-11 place-items-center rounded-none text-ink/60 transition-colors hover:bg-cream hover:text-ink focus-visible:outline focus-visible:outline-2 focus-visible:outline-clay"><X className="size-4" aria-hidden /></Dialog.Close>
         </Dialog.Content>
