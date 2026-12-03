@@ -72,7 +72,7 @@ public class CatalogSearch {
                 .append("y", "$$this.productType").append("s", "$$this.subcategory").append("i", "$$this.imageUrl")
                 .append("u", "$$this.shopUrl").append("p", "$$this.price").append("c", "$$this.currency").append("a", "$$this.available")
                 .append("g", "$$this.audience").append("k", "$$this.category")));
-        List<Document> pipeline = List.of(new Document("$project", new Document("brand", 1).append("brandKey", 1).append("items", slim)));
+        List<Document> pipeline = List.of(new Document("$project", new Document("brand", 1).append("brandKey", 1).append("statedAudience", 1).append("items", slim)));
         Document visible = Document.parse("{" + TrendRepository.VISIBLE + "}");
         visible.put("signalProducts.underdog.brandName", new Document("$type", "string"));
         List<Document> names = List.of(
@@ -115,6 +115,8 @@ public class CatalogSearch {
             if (!cardScores.isEmpty() && !cardNames.containsKey(key)) continue;
             String name = cardNames.getOrDefault(key, Objects.toString(store.get("brand"), key));
             if (name.isBlank() || !(store.get("items") instanceof List<?> items)) continue;
+            // Pieces that say nothing follow what the whole store says (Littlebox marks women's pieces and never men's).
+            String storeFit = storeFit(store.get("statedAudience"));
             int b = brandList.size();
             brandList.add(name);
             scoreList.add(cardScores.getOrDefault(key, 0.0));
@@ -128,6 +130,7 @@ public class CatalogSearch {
                 words.addAll(words(Objects.toString(d.get("y"), "") + " " + Objects.toString(d.get("s"), "") + " " + name));
                 for (String w : words) vocabulary.merge(w, 1, Integer::sum);
                 String audience = Objects.toString(d.get("g"), "").trim().toUpperCase(Locale.ROOT);
+                if (audience.isEmpty()) audience = storeFit;
                 list.add(new Piece(b, words, titleWords, title, image, url, d.get("p"), d.get("c"), audience, d.get("k"), d.get("s")));
             }
         }
@@ -136,6 +139,14 @@ public class CatalogSearch {
         pieces = list;
         words = Map.copyOf(vocabulary);
         log.info("[CATALOG-SEARCH] Indexed {} pieces from {} stores", list.size(), brandList.size());
+    }
+
+    /** MEN or WOMEN when a store marks pieces for only that side, else "" (both, or neither). */
+    static String storeFit(Object stated) {
+        if (!(stated instanceof Document d)) return "";
+        int men = d.get("MEN") instanceof Number n ? n.intValue() : 0;
+        int women = d.get("WOMEN") instanceof Number n ? n.intValue() : 0;
+        return men > 0 && women == 0 ? "MEN" : women > 0 && men == 0 ? "WOMEN" : "";
     }
 
     /** Several words that name one thing, written as one word on both sides of a search. */

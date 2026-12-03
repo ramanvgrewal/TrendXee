@@ -123,4 +123,15 @@ class CatalogSearchTest {
         assertEquals(2, result.get("totalPieces"));
         assertEquals(Boolean.FALSE, search.search("maroon hoodie", 10, 20).get("relaxed"));
     }
+
+    @Test void unmarkedPiecesFollowWhatTheirWholeStoreSays() {
+        CatalogSearch search = new CatalogSearch(null);
+        search.index(List.of(
+                new Document("brandKey", "littlebox india").append("brand", "Littlebox India")
+                        .append("statedAudience", new Document("MEN", 0).append("WOMEN", 52)).append("items", List.of(item("Cargo Pants", "Cargo"))),
+                new Document("brandKey", "snitch").append("brand", "SNITCH").append("items", List.of(item("Black Cargo Pants", "Cargo")))),
+                Map.of("littlebox india", "Littlebox India", "snitch", "SNITCH"));
+        assertEquals(List.of("Black Cargo Pants"), titles(search.search("cargo pants for men", "ALL", 0, 10, 20, null)));
+        assertEquals(2, titles(search.search("cargo pants", "WOMEN", 0, 10, 20, null)).size());
+    }
 }
