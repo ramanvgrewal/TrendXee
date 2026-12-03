@@ -34,13 +34,8 @@ jobs:
           distribution: temurin
           java-version: '17'
           cache: maven
-      # Maven Central sometimes answers 429 (Too Many Requests) to shared runners; download the
-      # dependencies with retries first, so a rate limit is not reported as a failed build.
-      - name: Fetch dependencies
-        run: |
-          for i in 1 2 3 4; do
-            mvn -B -q -f ${{ matrix.service }}/pom.xml dependency:go-offline -Daether.connector.http.retryHandler.count=5 && exit 0
-            echo "Maven Central refused (try $i), waiting before retrying"; sleep $((i * 30))
-          done
-          exit 1
-      - run: mvn -B -q -f ${{ matrix.service }}/pom.xml test package -Daether.connector.http.retryHandler.count=5
+      # Maven Central rate limits (429) shared runners and makes Maven wait minutes per retry,
+      # so dependencies come from Google's mirror of Central (.github/maven-settings.xml).
+      - name: Test and package
+        timeout-minutes: 10
+        run: mvn -B -q -s .github/maven-settings.xml -f ${{ matrix.service }}/pom.xml test package
