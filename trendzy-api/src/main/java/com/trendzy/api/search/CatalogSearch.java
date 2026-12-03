@@ -82,7 +82,7 @@ public class CatalogSearch {
         visible.put("signalProducts.underdog.brandName", new Document("$type", "string"));
         List<Document> names = List.of(
                 new Document("$match", visible),
-                new Document("$sort", new Document("trendScore", -1)),
+                new Document("$sort", new Document("trendScore", -1).append("_id", 1)),
                 new Document("$group", new Document("_id", new Document("$toLower", "$signalProducts.underdog.brandName"))
                         .append("name", new Document("$first", "$signalProducts.underdog.brandName"))
                         .append("score", new Document("$max", "$trendScore"))));

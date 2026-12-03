@@ -185,7 +185,7 @@ public class EditController {
         match.put("signalProducts.underdog.brandName", new Document("$type", "string"));
         List<Document> pipeline = List.of(
                 new Document("$match", match),
-                new Document("$sort", new Document("trendScore", -1)),
+                new Document("$sort", new Document("trendScore", -1).append("_id", 1)),
                 new Document("$group", new Document("_id", new Document("$toLower", new Document("$ifNull", List.of("$brandInstagramHandle", "$signalProducts.underdog.brandName"))))
                         .append("brand", new Document("$first", "$signalProducts.underdog.brandName"))
                         .append("handle", new Document("$first", "$brandInstagramHandle"))
@@ -344,7 +344,7 @@ public class EditController {
         if (ids != null && !ids.isEmpty()) match.put("_id", new Document("$in", ids));
         List<Document> pipeline = List.of(
                 new Document("$match", match),
-                new Document("$sort", new Document("trendScore", -1)),
+                new Document("$sort", new Document("trendScore", -1).append("_id", 1)),
                 new Document("$project", new Document("category", 1).append("subcategory", 1).append("trendScore", 1)
                         .append("brandInstagramHandle", 1).append("brandHypeSignals", 1).append("productRefreshedAt", 1)
                         .append("signalProducts.underdog", 1).append("underdogProductsPool", 1)));
@@ -615,7 +615,7 @@ public class EditController {
         match.put("signalProducts.underdog.brandName", new Document("$type", "string"));
         List<Document> pipeline = List.of(
                 new Document("$match", match),
-                new Document("$sort", new Document("trendScore", -1)),
+                new Document("$sort", new Document("trendScore", -1).append("_id", 1)),
                 // One row per label, as in the heat index: spellings that share an Instagram handle ("Off Duty", "Offduty") are one label.
                 new Document("$group", new Document("_id", new Document("$toLower", new Document("$ifNull", List.of("$brandInstagramHandle", "$signalProducts.underdog.brandName"))))
                         .append("brandKeys", new Document("$addToSet", new Document("$toLower", "$signalProducts.underdog.brandName")))
@@ -783,7 +783,7 @@ public class EditController {
                         new Document("$ifNull", List.of("$underdogProductsPool.shopUrl", List.of())))));
         List<Document> cards = List.of(
                 new Document("$match", match),
-                new Document("$sort", new Document("trendScore", -1)),
+                new Document("$sort", new Document("trendScore", -1).append("_id", 1)),
                 new Document("$group", new Document("_id", new Document("$toLower", "$signalProducts.underdog.brandName"))
                         .append("brand", new Document("$first", "$signalProducts.underdog.brandName"))
                         .append("handles", new Document("$push", "$brandInstagramHandle"))
