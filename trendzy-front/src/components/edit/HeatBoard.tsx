@@ -17,7 +17,7 @@ export function HeatBoard({ brands }: { brands: HeatBrand[] }) {
     <section id="heat" aria-labelledby="heat-heading" className="scroll-mt-20 px-5 py-[clamp(4.5rem,9vw,7.5rem)] sm:px-8">
       <div className="mx-auto max-w-[1360px]">
         <SectionTitle id="heat-heading" title="Whose hype is rising" hindi="किसका क्रेज़ बढ़ रहा है">
-          Independent labels under 150K followers, ranked by how many creators posted about them on Instagram this week, the likes and comments those posts got, and whether that is rising.
+          Independent Indian labels, ranked by how many creators posted about them on Instagram this week, the likes and comments those posts got, and whether that is rising.
         </SectionTitle>
 
         <ol className="mt-12 border-t border-ink">

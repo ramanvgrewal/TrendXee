@@ -47,13 +47,16 @@ public class EditController {
     private final FeedCache feeds = new FeedCache(Duration.ofMinutes(30), 64);
     private final FeedCache brandPages = new FeedCache(Duration.ofMinutes(30), 40);
 
+    /** No follower cap: lineup, heat, drops and the season edit rank every label by hype. */
+    private static final int NO_CAP = 5_000_000;
+
     @EventListener(ApplicationReadyEvent.class)
     public void warmFeeds() {
         Flux.interval(Duration.ofSeconds(5), Duration.ofMinutes(30))
                 .concatMap(tick -> Flux.concat(
                         quiet("season:18", feeds.rebuild("season:18", () -> loadSeason(18))),
-                        quiet("heat:80:150000", feeds.rebuild("heat:80:150000", () -> loadHeat(80, 150000))),
-                        quiet("drops:21:14:1:150000", feeds.rebuild("drops:21:14:1:150000", () -> loadDrops(21, 14, 1, 150000))),
+                        quiet("heat:80:" + NO_CAP, feeds.rebuild("heat:80:" + NO_CAP, () -> loadHeat(80, NO_CAP))),
+                        quiet("drops:21:14:1:" + NO_CAP, feeds.rebuild("drops:21:14:1:" + NO_CAP, () -> loadDrops(21, 14, 1, NO_CAP))),
                         quiet("brands", feeds.rebuild("brands", this::loadBrands)),
                         Flux.fromIterable(LANES).concatMap(l -> quiet("lane:" + l, feeds.rebuild("lane:" + l, () -> laneLabels(l)))),
                         quiet("card-ids", loadCardIds()),
@@ -160,9 +163,6 @@ public class EditController {
         boolean cold = coldSeason();
         Document criteria = visible();
         criteria.put("subcategory", new Document("$regex", cold ? WINTER : SUMMER));
-        criteria.put("$and", List.of(new Document("$or", List.of(
-                new Document("brandHypeSignals.followers", new Document("$lte", 150_000)),
-                new Document("brandHypeSignals.followers", null)))));
         return onePerBrand(criteria, clamp(limit, 1, 24)).map(items -> {
             Map<String, Object> result = new LinkedHashMap<>();
             result.put("season", cold ? "WINTER" : "SUMMER");
@@ -173,15 +173,15 @@ public class EditController {
 
     @Operation(summary = "Instagram heat index", description = "Brands ranked by their best trend score, with Instagram signals.")
     @GetMapping("/heat")
-    public Mono<Map<String, Object>> heat(@RequestParam(defaultValue = "12") int limit, @RequestParam(defaultValue = "150000") int maxFollowers) {
+    public Mono<Map<String, Object>> heat(@RequestParam(defaultValue = "12") int limit, @RequestParam(defaultValue = "5000000") int maxFollowers) {
         int n = clamp(limit, 1, 120), f = clamp(maxFollowers, 1000, 5_000_000);
         return feeds.get("heat:" + n + ":" + f, () -> loadHeat(n, f));
     }
 
     private Mono<Map<String, Object>> loadHeat(int limit, int maxFollowers) {
         Document match = visible();
-        // Independent labels only: big chains are not what the index is for.
-        match.put("brandHypeSignals.followers", new Document("$gt", 0).append("$lte", clamp(maxFollowers, 1000, 5_000_000)));
+        // Every label, highest hype first. A follower cap applies only when a caller asks for one.
+        if (maxFollowers < NO_CAP) match.put("brandHypeSignals.followers", new Document("$lte", clamp(maxFollowers, 1000, NO_CAP)));
         match.put("signalProducts.underdog.brandName", new Document("$type", "string"));
         List<Document> pipeline = List.of(
                 new Document("$match", match),
@@ -501,7 +501,7 @@ public class EditController {
      * orders by this, then by score, so "highest hype" means the same thing everywhere on the site.
      */
     private Mono<Map<String, Integer>> hypeRanks() {
-        return heat(80, 150_000).map(heat -> {
+        return heat(80, NO_CAP).map(heat -> {
             Map<String, Integer> ranks = new HashMap<>();
             if (heat.get("brands") instanceof List<?> list) {
                 int rank = 0;
@@ -549,7 +549,7 @@ public class EditController {
     public Mono<Map<String, Object>> drops(@RequestParam(defaultValue = "21") int days,
                                            @RequestParam(defaultValue = "16") int limit,
                                            @RequestParam(defaultValue = "1") int perBrand,
-                                           @RequestParam(defaultValue = "150000") int maxFollowers) {
+                                           @RequestParam(defaultValue = "5000000") int maxFollowers) {
         int d = clamp(days, 1, 60), n = clamp(limit, 1, 60), p = clamp(perBrand, 1, 6), f = clamp(maxFollowers, 1000, 5_000_000);
         return feeds.get("drops:" + d + ":" + n + ":" + p + ":" + f, () -> loadDrops(d, n, p, f));
     }
