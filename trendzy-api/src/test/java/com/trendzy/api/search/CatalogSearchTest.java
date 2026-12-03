@@ -65,4 +65,62 @@ class CatalogSearchTest {
         List<Map<String, Object>> men = (List<Map<String, Object>>) search.search("black jeans", "MEN", 0, 10, 4).get("brands");
         assertEquals(List.of("SNITCH"), men.stream().map(b -> b.get("brand")).toList());
     }
+
+    @SuppressWarnings("unchecked")
+    private static List<String> titles(Map<String, Object> result) {
+        return ((List<Map<String, Object>>) result.get("brands")).stream()
+                .flatMap(b -> ((List<Map<String, Object>>) b.get("pieces")).stream()).map(p -> (String) p.get("title")).toList();
+    }
+
+    private static CatalogSearch store(Document... items) {
+        CatalogSearch search = new CatalogSearch(null);
+        search.index(List.of(new Document("brandKey", "armadio india").append("brand", "Armadio India").append("items", List.of(items))),
+                Map.of("armadio india", "Armadio India"));
+        return search;
+    }
+
+    @Test void nicknamesFindWhatStoresCallIt() {
+        CatalogSearch search = store(item("SF Pit Lane Hoodie - Red", "Hoodie"), item("SF Track Tee", "T-Shirt"),
+                item("Indian Army SF Soft Cotton T-shirt", "T-Shirt"), item("Mercedes AMG Petronas Tee", "T-Shirt"));
+        // Ferrari's "SF" is found next to racing words, never on an army "SF" (Special Forces) tee.
+        assertEquals(List.of("SF Track Tee"), titles(search.search("ferrari tshirt", 10, 20)));
+        assertTrue(titles(search.search("ferrari", 10, 20)).contains("SF Pit Lane Hoodie - Red"));
+        assertEquals(List.of("Mercedes AMG Petronas Tee"), titles(search.search("amg tee", 10, 20)));
+    }
+
+    @Test void typosAndHalfTypedWordsStillFind() {
+        CatalogSearch search = store(item("Black Oversized Hoodie", "Hoodie"), item("Olive Cargo Pants", "Cargo"),
+                item("Denim Jacket", "Jacket"));
+        assertEquals(List.of("Black Oversized Hoodie"), titles(search.search("blak hoddie", 10, 20)));
+        assertEquals(List.of("Denim Jacket"), titles(search.search("jack", 10, 20)));
+        assertEquals(List.of("Olive Cargo Pants"), titles(search.search("olive cargo trousers", 10, 20)));
+    }
+
+    @SuppressWarnings("unchecked")
+    @Test void fitWordsChooseTheFitAndFillerIsIgnored() {
+        Document mens = item("Black Cargo Pants", "Cargo").append("g", "MEN");
+        Document womens = item("Black Cargo Skirt", "Cargo").append("g", "WOMEN");
+        CatalogSearch search = store(mens, womens);
+        Map<String, Object> result = search.search("black cargo for men", "ALL", 0, 10, 20, null);
+        assertEquals(List.of("Black Cargo Pants"), titles(result));
+        assertEquals("MEN", result.get("audience"));
+    }
+
+    @Test void brandNamesNarrowASearchAndOneBrandCanBeAskedForInFull() {
+        CatalogSearch search = new CatalogSearch(null);
+        search.index(List.of(
+                new Document("brandKey", "snitch").append("brand", "SNITCH").append("items", List.of(item("Linen Shirt", "Shirt"), item("Cuban Shirt", "Shirt"))),
+                new Document("brandKey", "kraus").append("brand", "KRAUS").append("items", List.of(item("Denim Shirt", "Shirt")))),
+                Map.of("snitch", "SNITCH", "kraus", "KRAUS"));
+        assertEquals(List.of("Linen Shirt", "Cuban Shirt"), titles(search.search("snitch shirt", 10, 20)));
+        assertEquals(List.of("Denim Shirt"), titles(search.search("shirt", "ALL", 0, 10, 20, "KRAUS")));
+    }
+
+    @Test void whenNothingHasEveryWordTheClosestShowAndSaySo() {
+        CatalogSearch search = store(item("Maroon Varsity Jacket", "Jacket"), item("Maroon Hoodie", "Hoodie"));
+        Map<String, Object> result = search.search("maroon varsity hoodie", 10, 20);
+        assertEquals(Boolean.TRUE, result.get("relaxed"));
+        assertEquals(2, result.get("totalPieces"));
+        assertEquals(Boolean.FALSE, search.search("maroon hoodie", 10, 20).get("relaxed"));
+    }
 }

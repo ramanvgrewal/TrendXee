@@ -4,7 +4,9 @@ import type { AudienceFilter } from "@/lib/audience";
 export const MAX_QUERY_LENGTH = 80;
 const MIN_QUERY_LENGTH = 2;
 /** Brands per page of results; the search box preview shows fewer. */
-export const BRANDS_PER_PAGE = 12;
+export const BRANDS_PER_PAGE = 20;
+/** Pieces each brand shows at first; "Show all" loads the rest. */
+export const PIECES_PER_BRAND = 12;
 
 /** URL values can arrive parsed as numbers ("710"). */
 export function normalizeSearchQuery(value: unknown): string {
@@ -28,13 +30,15 @@ export type MakerPiece = {
 };
 /** A label whose store sells matching pieces: its hype score, how many match, and a few of them. */
 export type Maker = { brand: string; score?: number; count: number; pieces: MakerPiece[] };
-export type MakersPage = { totalPieces: number; totalBrands: number; offset: number; brands: Maker[] };
+/** relaxed: no piece had every word, so these match all but one. audience: the fit used (a query's "men" sets it). */
+export type MakersPage = { totalPieces: number; totalBrands: number; offset: number; brands: Maker[]; relaxed: boolean; audience: AudienceFilter };
 
 /** The catalogue index is still loading after a deploy: worth asking again shortly. */
 export class SearchWarmingUp extends Error {}
 
-async function fetchMakers(query: string, audience: AudienceFilter, offset: number, limit: number, perBrand: number, signal: AbortSignal): Promise<MakersPage> {
+async function fetchMakers(query: string, audience: AudienceFilter, offset: number, limit: number, perBrand: number, signal: AbortSignal, brand?: string): Promise<MakersPage> {
   const params = new URLSearchParams({ q: query, audience, offset: String(offset), limit: String(limit), perBrand: String(perBrand) });
+  if (brand) params.set("brand", brand);
   const response = await fetch(apiUrl(`/api/v2/search/brands?${params}`), { signal });
   if (!response.ok) throw new CatalogRequestError(response.status);
   const data = await response.json();
@@ -47,6 +51,8 @@ async function fetchMakers(query: string, audience: AudienceFilter, offset: numb
     totalBrands: Number(data?.totalBrands) || 0,
     offset: Number(data?.offset) || offset,
     brands,
+    relaxed: data?.relaxed === true,
+    audience: data?.audience === "MEN" || data?.audience === "WOMEN" ? data.audience : "ALL",
   };
 }
 
@@ -62,7 +68,7 @@ const retryDelay = (failures: number, error: Error) =>
  * Search results, answered by brand: every label whose own store sells matching pieces, highest hype score
  * first, each with a few of those pieces. Pages through the labels ("Show more brands").
  */
-export function brandSearchQuery(query: string, audience: AudienceFilter, perBrand = 8, limit = BRANDS_PER_PAGE) {
+export function brandSearchQuery(query: string, audience: AudienceFilter, perBrand = PIECES_PER_BRAND, limit = BRANDS_PER_PAGE) {
   return {
     queryKey: ["brand-search", query, audience, perBrand, limit] as const,
     queryFn: ({ pageParam, signal }: { pageParam: number; signal: AbortSignal }) => fetchMakers(query, audience, pageParam, limit, perBrand, signal),
@@ -84,6 +90,18 @@ export function brandPreviewQuery(query: string, audience: AudienceFilter, limit
     queryKey: ["brand-search-preview", query, audience, limit, perBrand] as const,
     queryFn: ({ signal }: { signal: AbortSignal }) => fetchMakers(query, audience, 0, limit, perBrand, signal),
     enabled: isSearchable(query),
+    staleTime: 5 * 60_000,
+    retry,
+    retryDelay,
+  };
+}
+
+/** Every matching piece from one brand, for its "Show all" in the results. */
+export function oneBrandQuery(query: string, audience: AudienceFilter, brand: string, enabled: boolean) {
+  return {
+    queryKey: ["brand-search-one", query, audience, brand] as const,
+    queryFn: ({ signal }: { signal: AbortSignal }) => fetchMakers(query, audience, 0, 1, 400, signal, brand).then((page) => page.brands[0] ?? null),
+    enabled: enabled && isSearchable(query),
     staleTime: 5 * 60_000,
     retry,
     retryDelay,

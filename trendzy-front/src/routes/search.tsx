@@ -42,6 +42,8 @@ function SearchPage() {
   const first = results?.pages[0];
   const brands = results?.pages.flatMap((page) => page.brands) ?? [];
   const loading = searchable && (!results || isPlaceholderData) && !isError;
+  // "cargo pants for men" picks Men even when the switch says All.
+  const fit = first?.audience && first.audience !== "ALL" ? first.audience : audience;
 
   const submit = (event: FormEvent) => {
     event.preventDefault();
@@ -70,7 +72,7 @@ function SearchPage() {
               ? "Searching…"
               : isError && !first
                 ? "Search is temporarily unavailable"
-                : `${(first?.totalBrands ?? 0).toLocaleString("en-IN")} ${first?.totalBrands === 1 ? "brand" : "brands"} · ${(first?.totalPieces ?? 0).toLocaleString("en-IN")} ${first?.totalPieces === 1 ? "piece" : "pieces"}, highest hype first${audience !== "ALL" ? ` · ${audienceLabel(audience)} + unisex` : ""}`}
+                : `${(first?.totalBrands ?? 0).toLocaleString("en-IN")} ${first?.totalBrands === 1 ? "brand" : "brands"} · ${(first?.totalPieces ?? 0).toLocaleString("en-IN")} ${first?.totalPieces === 1 ? "piece" : "pieces"}, best matches first${fit !== "ALL" ? ` · ${audienceLabel(fit)} + unisex` : ""}`}
           </p>
           <AudienceSwitch value={audience}
             onChange={(next) => void navigate({
@@ -110,9 +112,14 @@ function SearchPage() {
             <TopBrands />
           </>
         ) : (
-          <ul aria-label={`Brands with ${q}`}>
-            {brands.map((maker) => <BrandRow key={maker.brand} maker={maker} />)}
-          </ul>
+          <>
+            {first?.relaxed && (
+              <p className="mt-6 max-w-2xl text-[15px] text-ink/75">No piece has every word of “{q}”, so these are the closest: each matches all but one word.</p>
+            )}
+            <ul aria-label={`Brands with ${q}`}>
+              {brands.map((maker) => <BrandRow key={maker.brand} maker={maker} query={q} audience={fit} />)}
+            </ul>
+          </>
         )}
       </div>
 

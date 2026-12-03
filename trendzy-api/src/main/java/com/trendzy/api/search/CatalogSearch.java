@@ -37,22 +37,17 @@ public class CatalogSearch {
     static final Duration REFRESH_EVERY = Duration.ofHours(6);
     private static final Duration RETRY_AFTER = Duration.ofMinutes(5);
     private static final Pattern KIDS = Pattern.compile("(?i)\\b(kids?|girls|boys|baby|infant|toddler)\\b");
-    /** Words that mean the same piece, both ways. */
-    private static final Map<String, List<String>> SAME = Map.ofEntries(
-            Map.entry("tee", List.of("tshirt")), Map.entry("tshirt", List.of("tee")),
-            Map.entry("pant", List.of("trouser")), Map.entry("trouser", List.of("pant")),
-            Map.entry("sneaker", List.of("shoe")), Map.entry("shoe", List.of("sneaker")),
-            Map.entry("hoodie", List.of("hoody", "sweatshirt")), Map.entry("jogger", List.of("sweatpant", "trackpant")),
-            Map.entry("jean", List.of("denim")), Map.entry("grey", List.of("gray")), Map.entry("gray", List.of("grey")));
 
-    record Piece(int brand, Set<String> words, String title, String imageUrl, String shopUrl, Object price, Object currency,
-                 String audience, Object category, Object subcategory) {}
+    record Piece(int brand, Set<String> words, Set<String> titleWords, String title, String imageUrl, String shopUrl,
+                 Object price, Object currency, String audience, Object category, Object subcategory) {}
 
     private final ReactiveMongoTemplate mongo;
     private volatile List<String> brands = List.of();
     /** Each indexed brand's hype score (its best card's trend score), by position in {@code brands}. */
     private volatile List<Double> scores = List.of();
     private volatile List<Piece> pieces = List.of();
+    /** Every word in the index and how many pieces carry it, for typo and half-typed matching. */
+    private volatile Map<String, Integer> words = Map.of();
     private Disposable refreshing;
 
     @EventListener(ApplicationReadyEvent.class)
@@ -113,6 +108,7 @@ public class CatalogSearch {
         List<String> brandList = new ArrayList<>();
         List<Double> scoreList = new ArrayList<>();
         List<Piece> list = new ArrayList<>();
+        Map<String, Integer> vocabulary = new HashMap<>();
         for (Document store : stores) {
             String key = Objects.toString(store.get("brandKey"), "").trim().toLowerCase(Locale.ROOT);
             // The name the brand page knows it by (its cards), else the store's own.
@@ -126,34 +122,138 @@ public class CatalogSearch {
                 if (!(o instanceof Document d) || Boolean.FALSE.equals(d.get("a"))) continue;
                 String title = d.getString("t"), image = d.getString("i"), url = d.getString("u");
                 if (title == null || image == null || url == null || KIDS.matcher(title).find()) continue;
-                Set<String> words = words(title + " " + Objects.toString(d.get("y"), "") + " " + Objects.toString(d.get("s"), ""));
+                Set<String> titleWords = words(title);
+                // Also found by its store type, TrendXee subcategory and brand name ("snitch shirt", "bonkers hoodie").
+                Set<String> words = new HashSet<>(titleWords);
+                words.addAll(words(Objects.toString(d.get("y"), "") + " " + Objects.toString(d.get("s"), "") + " " + name));
+                for (String w : words) vocabulary.merge(w, 1, Integer::sum);
                 String audience = Objects.toString(d.get("g"), "").trim().toUpperCase(Locale.ROOT);
-                list.add(new Piece(b, words, title, image, url, d.get("p"), d.get("c"), audience, d.get("k"), d.get("s")));
+                list.add(new Piece(b, words, titleWords, title, image, url, d.get("p"), d.get("c"), audience, d.get("k"), d.get("s")));
             }
         }
         scores = scoreList;
         brands = brandList;
         pieces = list;
+        words = Map.copyOf(vocabulary);
         log.info("[CATALOG-SEARCH] Indexed {} pieces from {} stores", list.size(), brandList.size());
     }
 
-    /** Lower case, no punctuation, "t shirt" as "tshirt", plurals folded: the same rules as store categories. */
+    /** Several words that name one thing, written as one word on both sides of a search. */
+    private static final List<String[]> PHRASES = List.of(
+            new String[]{"\\bt shirt", "tshirt"}, new String[]{"\\btee shirt", "tshirt"},
+            new String[]{"\\bformula (?:1|one)\\b", "f1"}, new String[]{"\\bred bull\\b", "redbull"},
+            new String[]{"\\bman(?:chester)? (?:utd|united)\\b", "manutd"}, new String[]{"\\breal madrid\\b", "realmadrid"},
+            new String[]{"\\bgrand theft auto\\b", "gta"}, new String[]{"\\bspider man\\b", "spiderman"},
+            new String[]{"\\bover sized?\\b", "oversized"}, new String[]{"\\btrack pants?\\b", "trackpant"},
+            new String[]{"\\bsweat pants?\\b", "sweatpant"}, new String[]{"\\bsweat shirts?\\b", "sweatshirt"},
+            new String[]{"\\bpit lane\\b", "pitlane"}, new String[]{"\\bco ords?\\b", "coord"});
+
+    /** Words racing pieces carry: "SF" means Scuderia Ferrari next to them, Special Forces elsewhere. */
+    private static final Set<String> RACING = Set.of("racing", "race", "pit", "pitlane", "paddock", "monaco", "track",
+            "scuderia", "f1", "formula", "prix", "motorsport", "tifosi", "heritage", "rosso", "maranello", "grid",
+            "podium", "crema", "motor");
+
+    /** Another word a piece may use for a searched word; with a context, only on pieces that also carry one of it. */
+    record Alias(String word, Set<String> context) {}
+
+    /** Other words for a searched word: the same garment, a nickname, a team or marque's short form. */
+    static final Map<String, List<Alias>> ALIASES = aliases(Map.ofEntries(
+            Map.entry("tee", "tshirt"), Map.entry("tshirt", "tee"), Map.entry("pant", "trouser"), Map.entry("trouser", "pant"),
+            Map.entry("sneaker", "shoe"), Map.entry("shoe", "sneaker"), Map.entry("hoodie", "hoody hooded"),
+            Map.entry("hoody", "hoodie"), Map.entry("jogger", "sweatpant trackpant"), Map.entry("sweatpant", "jogger"),
+            Map.entry("trackpant", "jogger"), Map.entry("jean", "denim"), Map.entry("denim", "jean"),
+            Map.entry("grey", "gray"), Map.entry("gray", "grey"), Map.entry("oversized", "oversize"),
+            Map.entry("oversize", "oversized"), Map.entry("baggy", "loose"), Map.entry("loose", "baggy"),
+            Map.entry("shade", "sunglass eyewear"), Map.entry("sunglass", "shade eyewear"), Map.entry("spec", "eyewear sunglass"),
+            Map.entry("goggle", "sunglass eyewear"), Map.entry("cap", "hat snapback"), Map.entry("hat", "cap"),
+            Map.entry("jort", "short"), Map.entry("sweater", "knit pullover jumper"),
+            Map.entry("pullover", "sweater"), Map.entry("jumper", "sweater"), Map.entry("knit", "sweater knitted"),
+            Map.entry("lambo", "lamborghini"), Map.entry("lamborghini", "lambo"),
+            // Not "merc": stores use it for mercerised cotton.
+            Map.entry("mercedes", "amg benz"), Map.entry("amg", "mercedes"), Map.entry("barca", "barcelona fcb"),
+            Map.entry("barcelona", "barca fcb"), Map.entry("juve", "juventus"), Map.entry("juventus", "juve"),
+            Map.entry("spidey", "spiderman"), Map.entry("spiderman", "spidey"), Map.entry("f1", "racing"),
+            Map.entry("ferrari", "scuderia maranello sf:racing rosso:racing prancing:racing")));
+
+    private static Map<String, List<Alias>> aliases(Map<String, String> table) {
+        Map<String, List<Alias>> out = new HashMap<>();
+        table.forEach((word, others) -> {
+            List<Alias> list = new ArrayList<>();
+            for (String other : others.split(" ")) {
+                String[] parts = other.split(":");
+                list.add(new Alias(parts[0], parts.length > 1 && parts[1].equals("racing") ? RACING : Set.of()));
+            }
+            out.put(word, List.copyOf(list));
+        });
+        return Map.copyOf(out);
+    }
+
+    /** Lower case, no punctuation, phrases joined ("t shirt" as "tshirt"), plurals folded: the same rules as store categories. */
     static Set<String> words(String text) {
-        String k = text.toLowerCase(Locale.ROOT).replace("'", "").replace("&", " ");
-        k = k.replaceAll("[^\\p{L}\\p{N}]+", " ").trim().replaceAll("\\bt shirt", "tshirt");
-        Set<String> out = new HashSet<>();
+        return new HashSet<>(orderedWords(text));
+    }
+
+    static List<String> orderedWords(String text) {
+        String k = text.toLowerCase(Locale.ROOT).replace("'", "").replace("’", "").replace("&", " ");
+        k = k.replaceAll("[^\\p{L}\\p{N}]+", " ").trim();
+        for (String[] phrase : PHRASES) k = k.replaceAll(phrase[0], phrase[1]);
+        List<String> out = new ArrayList<>();
         for (String w : k.split(" ")) {
             if (w.isEmpty()) continue;
             if (w.length() > 3 && w.endsWith("s") && !w.endsWith("ss")) w = w.substring(0, w.length() - 1);
-            out.add(w);
+            if (!out.contains(w)) out.add(w);
         }
         return out;
     }
 
-    private static boolean has(Set<String> words, String q) {
-        if (words.contains(q)) return true;
-        for (String other : SAME.getOrDefault(q, List.of())) if (words.contains(other)) return true;
-        return false;
+    private static final Set<String> FILLER = Set.of("a", "an", "and", "for", "in", "of", "the", "with", "on", "to", "by", "my");
+    private static final Map<String, String> FIT_WORDS = Map.ofEntries(Map.entry("men", "MEN"), Map.entry("man", "MEN"),
+            Map.entry("guy", "MEN"), Map.entry("boy", "MEN"), Map.entry("male", "MEN"), Map.entry("him", "MEN"),
+            Map.entry("women", "WOMEN"), Map.entry("woman", "WOMEN"), Map.entry("girl", "WOMEN"), Map.entry("ladie", "WOMEN"),
+            Map.entry("lady", "WOMEN"), Map.entry("female", "WOMEN"), Map.entry("her", "WOMEN"), Map.entry("unisex", "UNISEX"));
+
+    /** One way a piece can answer a searched word, and how sure that is (1 = the word itself). */
+    record Option(String word, double weight, Set<String> context) {}
+
+    /** Fewer pieces than this carrying a word (or its aliases) and near spellings are tried too: a store's "Hoddie". */
+    static final int RARE = 5;
+
+    /**
+     * The ways a searched word can be met: itself and its aliases; and when those are rare or in no store, the words
+     * it could be a typo of ("hoddie", "ferari") or the start of ("jack").
+     */
+    static List<Option> options(String word, Map<String, Integer> vocabulary) {
+        List<Option> out = new ArrayList<>();
+        out.add(new Option(word, 1.0, Set.of()));
+        for (Alias alias : ALIASES.getOrDefault(word, List.of())) out.add(new Option(alias.word(), 0.9, alias.context()));
+        int found = out.stream().mapToInt(o -> vocabulary.getOrDefault(o.word(), 0)).sum();
+        if (found >= RARE) return out;
+        int typos = SearchText.allowedTypos(word);
+        if (typos > 0) {
+            // A misspelt nickname ("ferari") still reaches what stores call it ("SF", "Scuderia").
+            for (Map.Entry<String, List<Alias>> known : ALIASES.entrySet()) {
+                if (known.getKey().equals(word) || SearchText.distance(word, known.getKey(), typos) > typos) continue;
+                out.add(new Option(known.getKey(), 0.7, Set.of()));
+                for (Alias alias : known.getValue()) out.add(new Option(alias.word(), 0.65, alias.context()));
+            }
+        }
+        for (String v : vocabulary.keySet()) {
+            if (v.equals(word)) continue;
+            if (word.length() >= 3 && found == 0 && v.startsWith(word) && v.length() <= word.length() + 6) out.add(new Option(v, 0.75, Set.of()));
+            else if (typos > 0 && SearchText.distance(word, v, typos) <= typos) out.add(new Option(v, 0.7, Set.of()));
+        }
+        return out;
+    }
+
+    /** How well a piece answers one searched word: 0 when it doesn't; a word in its title counts more than in its type. */
+    private static double answer(Piece p, List<Option> options) {
+        double best = 0;
+        for (Option o : options) {
+            if (!p.words().contains(o.word())) continue;
+            if (!o.context().isEmpty() && o.context().stream().noneMatch(p.words()::contains)) continue;
+            best = Math.max(best, p.titleWords().contains(o.word()) ? o.weight() : o.weight() * 0.8);
+        }
+        return best;
     }
 
     /** A piece shows for an audience when it is cut for it or for everyone (untagged pieces count as unisex). */
@@ -165,52 +265,88 @@ public class CatalogSearch {
 
     /** The first {@code limit} brands for every audience, highest hype first. */
     public Map<String, Object> search(String query, int limit, int perBrand) {
-        return search(query, "ALL", 0, limit, perBrand);
+        return search(query, "ALL", 0, limit, perBrand, null);
     }
 
-    /**
-     * Brands with pieces matching every word of the query, highest hype score first (most matches on a tie),
-     * each with a few of them; {@code offset} pages through the brands.
-     */
     public Map<String, Object> search(String query, String audience, int offset, int limit, int perBrand) {
-        Set<String> q = words(query);
+        return search(query, audience, offset, limit, perBrand, null);
+    }
+
+    private record Hit(Piece piece, double score) {}
+
+    /**
+     * Brands with pieces matching every word of the query (by the word itself, an alias, or a near spelling), the
+     * best-matching brands first and then by hype score, each with its matching pieces best first. When nothing
+     * matches every word, pieces matching all but one show instead ("relaxed"). {@code brand} keeps one brand only;
+     * {@code offset} pages through the brands.
+     */
+    public Map<String, Object> search(String query, String audience, int offset, int limit, int perBrand, String brand) {
+        List<String> q = new ArrayList<>(orderedWords(query));
+        // "for", "with"... say nothing about a piece; "men", "women" choose the fit instead of a word to find.
+        if (q.stream().anyMatch(w -> !FILLER.contains(w) && !FIT_WORDS.containsKey(w))) {
+            for (String w : List.copyOf(q)) {
+                if (FIT_WORDS.containsKey(w) && (audience == null || "ALL".equals(audience))) audience = FIT_WORDS.get(w);
+                if (FILLER.contains(w) || FIT_WORDS.containsKey(w)) q.remove(w);
+            }
+        }
         List<Piece> all = pieces;
         List<String> names = brands;
         List<Double> hype = scores;
-        // One store saved under two keys counts as one brand.
-        Map<String, List<Piece>> byBrand = new LinkedHashMap<>();
-        Map<String, String> display = new HashMap<>();
-        Map<String, Double> score = new HashMap<>();
-        int total = 0;
+        Map<String, Integer> vocabulary = words;
+        List<List<Option>> wanted = q.stream().map(w -> options(w, vocabulary)).toList();
+        String onlyBrand = brand == null || brand.isBlank() ? null : brand.trim().toLowerCase(Locale.ROOT);
+
+        List<Hit> exact = new ArrayList<>(), near = new ArrayList<>();
         if (!q.isEmpty()) {
             for (Piece p : all) {
                 if (!fits(p.audience(), audience)) continue;
-                boolean match = true;
-                for (String w : q) if (!has(p.words(), w)) { match = false; break; }
-                if (!match) continue;
-                total++;
-                String name = names.get(p.brand());
-                String key = name.toLowerCase(Locale.ROOT);
-                display.putIfAbsent(key, name);
-                score.merge(key, p.brand() < hype.size() ? hype.get(p.brand()) : 0.0, Math::max);
-                byBrand.computeIfAbsent(key, k -> new ArrayList<>()).add(p);
+                if (onlyBrand != null && !names.get(p.brand()).toLowerCase(Locale.ROOT).equals(onlyBrand)) continue;
+                double score = 0;
+                int missed = 0;
+                for (List<Option> options : wanted) {
+                    double a = answer(p, options);
+                    if (a == 0 && ++missed > 1) break;
+                    score += a;
+                }
+                if (missed == 0) exact.add(new Hit(p, score / q.size()));
+                else if (missed == 1 && q.size() >= 2) near.add(new Hit(p, score / q.size()));
             }
         }
+        boolean relaxed = exact.isEmpty() && !near.isEmpty();
+        List<Hit> hits = relaxed ? near : exact;
+
+        // One store saved under two keys counts as one brand.
+        Map<String, List<Hit>> byBrand = new LinkedHashMap<>();
+        Map<String, String> display = new HashMap<>();
+        Map<String, Double> score = new HashMap<>();
+        Map<String, Double> best = new HashMap<>();
+        for (Hit h : hits) {
+            String name = names.get(h.piece().brand());
+            String key = name.toLowerCase(Locale.ROOT);
+            display.putIfAbsent(key, name);
+            score.merge(key, h.piece().brand() < hype.size() ? hype.get(h.piece().brand()) : 0.0, Math::max);
+            best.merge(key, h.score(), Math::max);
+            byBrand.computeIfAbsent(key, k -> new ArrayList<>()).add(h);
+        }
         List<String> ranked = new ArrayList<>(byBrand.keySet());
-        ranked.sort(Comparator.comparingDouble((String k) -> -score.getOrDefault(k, 0.0))
+        // Brands with a piece that has every searched word itself come first; then hype, then how many match.
+        ranked.sort(Comparator.comparingInt((String k) -> best.get(k) >= 0.999 ? 0 : 1)
+                .thenComparingDouble(k -> -score.getOrDefault(k, 0.0))
                 .thenComparingInt(k -> -byBrand.get(k).size())
                 .thenComparing(k -> k));
         List<Map<String, Object>> rows = new ArrayList<>();
         int from = Math.min(Math.max(0, offset), ranked.size());
         for (String key : ranked.subList(from, Math.min(from + limit, ranked.size()))) {
-            List<Piece> matched = byBrand.get(key);
+            List<Hit> matched = new ArrayList<>(byBrand.get(key));
+            matched.sort(Comparator.comparingDouble((Hit h) -> -h.score()));
             Map<String, Object> row = new LinkedHashMap<>();
             row.put("brand", display.get(key));
             row.put("score", score.get(key));
             row.put("count", matched.size());
             List<Map<String, Object>> shown = new ArrayList<>();
-            for (Piece p : matched) {
+            for (Hit h : matched) {
                 if (shown.size() >= perBrand) break;
+                Piece p = h.piece();
                 Map<String, Object> piece = new LinkedHashMap<>();
                 piece.put("title", p.title());
                 piece.put("imageUrl", p.imageUrl());
@@ -227,7 +363,9 @@ public class CatalogSearch {
         Map<String, Object> result = new LinkedHashMap<>();
         result.put("query", query);
         result.put("ready", !all.isEmpty());
-        result.put("totalPieces", total);
+        result.put("relaxed", relaxed);
+        result.put("audience", audience == null ? "ALL" : audience);
+        result.put("totalPieces", hits.size());
         result.put("totalBrands", byBrand.size());
         result.put("offset", from);
         result.put("brands", rows);

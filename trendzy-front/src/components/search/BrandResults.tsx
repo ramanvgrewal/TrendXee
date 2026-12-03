@@ -1,8 +1,11 @@
+import { useState } from "react";
 import { Link } from "@tanstack/react-router";
+import { useQuery } from "@tanstack/react-query";
 import { Img } from "@/components/Img";
 import { productKeyOf } from "@/lib/edit";
 import { formatPrice } from "@/lib/format";
-import type { Maker, MakerPiece } from "@/lib/search";
+import { oneBrandQuery, type Maker, type MakerPiece } from "@/lib/search";
+import type { AudienceFilter } from "@/lib/audience";
 
 /**
  * Search results, answered by brand, highest hype first. Nothing here leaves TrendXee: a brand opens its
@@ -48,10 +51,16 @@ function PieceLink({ brand, piece, compact, onNavigate }: { brand: string; piece
   );
 }
 
-export function BrandRow({ maker, compact = false, onNavigate }: { maker: Maker; compact?: boolean; onNavigate?: () => void }) {
+export function BrandRow({ maker, compact = false, onNavigate, query, audience }: {
+  maker: Maker; compact?: boolean; onNavigate?: () => void; query?: string; audience?: AudienceFilter;
+}) {
   const tab = leadingSubcategory(maker.pieces);
   const hype = hypeLabel(maker.score);
-  const more = maker.count - maker.pieces.length;
+  // "Show all": every matching piece from this brand, loaded here instead of leaving the results.
+  const [expanded, setExpanded] = useState(false);
+  const all = useQuery(oneBrandQuery(query ?? "", audience ?? "ALL", maker.brand, expanded && !!query));
+  const pieces = expanded && all.data ? all.data.pieces.filter((p) => p.shopUrl && p.imageUrl) : maker.pieces;
+  const more = maker.count - pieces.length;
   const brandLink = (className: string, children: React.ReactNode) => (
     <Link to="/brand/$name" params={{ name: maker.brand }} search={(previous) => ({ audience: previous.audience, ...(tab ? { tab } : {}) })}
       hash={tab ? "shop" : undefined} onClick={onNavigate} className={className}>
@@ -86,19 +95,22 @@ export function BrandRow({ maker, compact = false, onNavigate }: { maker: Maker;
         {brandLink("inline-flex min-h-11 items-center text-[14px] font-semibold underline decoration-ink/30 underline-offset-4 hover:text-[var(--signal)]",
           <>See {maker.brand} <span aria-hidden className="ml-1">→</span></>)}
       </div>
-      <div className="-mx-5 flex snap-x gap-3 overflow-x-auto px-5 pb-2 [scrollbar-width:none] sm:mx-0 sm:grid sm:grid-cols-4 sm:gap-5 sm:overflow-visible sm:px-0 lg:grid-cols-6 [&::-webkit-scrollbar]:hidden">
-        {maker.pieces.slice(0, 6).map((p, i) => (
-          <div key={p.shopUrl} className={`w-[38vw] shrink-0 snap-start sm:w-auto ${i >= 4 ? "sm:hidden lg:block" : ""}`}>
+      <div className={expanded
+        ? "grid grid-cols-2 gap-3 sm:grid-cols-4 sm:gap-5 lg:grid-cols-6"
+        : "-mx-5 flex snap-x gap-3 overflow-x-auto px-5 pb-2 [scrollbar-width:none] sm:mx-0 sm:grid sm:grid-cols-4 sm:gap-5 sm:overflow-visible sm:px-0 lg:grid-cols-6 [&::-webkit-scrollbar]:hidden"}>
+        {pieces.map((p) => (
+          <div key={p.shopUrl} className={expanded ? "min-w-0" : "w-[38vw] shrink-0 snap-start sm:w-auto"}>
             <PieceLink brand={maker.brand} piece={p} compact={false} onNavigate={onNavigate} />
           </div>
         ))}
-        {more > 0 && (
-          <div className="w-[38vw] shrink-0 snap-start sm:hidden">
-            {brandLink("flex aspect-[3/4] items-center justify-center border border-ink/25 p-3 text-center text-[14px] font-semibold hover:bg-cream",
-              <>+{more} more from {maker.brand}</>)}
-          </div>
-        )}
       </div>
+      {more > 0 && query && (
+        <button type="button" onClick={() => setExpanded(true)} disabled={expanded && all.isFetching}
+          className="mt-4 inline-flex min-h-11 items-center border border-ink/30 px-5 text-[14px] font-semibold hover:bg-ink hover:text-paper disabled:cursor-wait disabled:opacity-60">
+          {expanded && all.isFetching ? "Loading…" : `Show all ${maker.count} from ${maker.brand}`}
+        </button>
+      )}
+      {expanded && all.isError && <p className="mt-3 text-[14px] text-ink/65">Couldn't load the rest. {brandLink(`font-semibold ${"underline underline-offset-4"}`, <>See {maker.brand}</>)}</p>}
     </li>
   );
 }
