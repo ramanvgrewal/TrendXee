@@ -1,5 +1,6 @@
 import { pageSeo } from "@/lib/seo";
 import { useEffect } from "react";
+import { useQuery } from "@tanstack/react-query";
 import { createFileRoute, useRouter } from "@tanstack/react-router";
 import { TodaysFit } from "@/components/home/TodaysFit";
 import { EngineSection } from "@/components/home/EngineSection";
@@ -67,6 +68,16 @@ export const Route = createFileRoute("/")({
 function Home() {
   const { dateKey, loadedAt, season, heat, drops, brands, lanes, labels, totalPieces } = Route.useLoaderData();
   const router = useRouter();
+  // Right after an API deploy the drops feed can miss the server's wait and the cached page comes without
+  // it: fetch it again in the browser so "Just dropped" never disappears.
+  const lateDrops = useQuery({
+    queryKey: ["home-drops", dateKey],
+    queryFn: () => getDrops(14),
+    enabled: drops.items.length < 4,
+    retry: 2,
+    staleTime: 5 * 60_000,
+  });
+  const shownDrops = drops.items.length < 4 && lateDrops.data ? lateDrops.data : drops;
   useEffect(() => {
     let refreshing = false;
     const refresh = () => {
@@ -88,7 +99,7 @@ function Home() {
       <HeroRail backdrop={season.items} season={season.season} pieces={totalPieces} labels={labels} />
       <Lineup brands={heat.brands} total={labels} season={season.season} />
       <EditGallery items={season.items.slice(0, 12)} season={season.season} />
-      <JustDropped items={drops.items} days={drops.days} readAt={drops.readAt} now={loadedAt} />
+      <JustDropped items={shownDrops.items} days={shownDrops.days} readAt={shownDrops.readAt} now={loadedAt} />
       <HeatBoard brands={heat.brands} />
       <TodaysFit key={dateKey} season={season.items} dateKey={dateKey} />
       <EngineSection />
