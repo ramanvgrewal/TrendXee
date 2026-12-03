@@ -76,6 +76,8 @@ export type BrandPageData = {
   /** When the brand's own store was last read, and how many products it listed. */
   catalogueFetchedAt?: string;
   storeTotal?: number;
+  /** How many products the label's whole store marks for men, women and unisex (not only the ones listed). */
+  storeAudience?: { MEN?: number; WOMEN?: number; UNISEX?: number };
   /** Shopper star rating of the brand (1-5) and how many shoppers gave one. */
   ratingAverage?: number;
   ratingCount?: number;

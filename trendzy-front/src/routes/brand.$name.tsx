@@ -194,7 +194,7 @@ function BrandView({ data, name, laneId, tabName, pieceKey, audience }: { data: 
   const lane = inLane.length ? aesthetics.find((a) => a.id === laneId) : undefined;
   const base = lane ? inLane : all;
   // Men / Women. A piece that states neither goes with what the label names elsewhere (a men's label's are men's).
-  const fit = labelFit(all.flatMap((g) => g.products.map((p) => p.audience)));
+  const fit = labelFit(all.flatMap((g) => g.products.map((p) => p.audience)), data.storeAudience);
   const counts = { ALL: pieceCount(base), MEN: pieceCount(forAudience(base, "MEN", fit)), WOMEN: pieceCount(forAudience(base, "WOMEN", fit)) };
   const splits = counts.MEN < counts.ALL || counts.WOMEN < counts.ALL;
   // A fit this label has nothing for shows everything, and says so.

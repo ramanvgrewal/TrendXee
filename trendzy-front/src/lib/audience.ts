@@ -38,9 +38,13 @@ export function audienceLabel(value: unknown): string {
 /** Who a label's pieces that state no audience are for: those it names elsewhere, or both when it names both or neither. */
 export type LabelFit = { men: boolean; women: boolean };
 
-export function labelFit(audiences: Iterable<unknown>): LabelFit {
-  let men = false;
-  let women = false;
+/**
+ * `store` counts what the label's whole store marks, beyond the pieces listed here: Littlebox marks 8 of its
+ * products for women and none for men, so its unmarked pieces are women's.
+ */
+export function labelFit(audiences: Iterable<unknown>, store?: { MEN?: number; WOMEN?: number } | null): LabelFit {
+  let men = (store?.MEN ?? 0) > 0;
+  let women = (store?.WOMEN ?? 0) > 0;
   for (const value of audiences) {
     const audience = statedAudience(value);
     if (audience === "MEN") men = true;

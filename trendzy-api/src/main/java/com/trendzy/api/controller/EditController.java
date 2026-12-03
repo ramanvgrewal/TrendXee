@@ -258,6 +258,18 @@ public class EditController {
     }
 
     /** host + /products/handle, so card links and catalogue links match. */
+    /** How many products the label's stores mark for men, women and unisex, across every product they hold. */
+    static Map<String, Integer> storeAudience(List<Document> catalogues) {
+        Map<String, Integer> out = new LinkedHashMap<>();
+        for (String k : List.of("MEN", "WOMEN", "UNISEX")) out.put(k, 0);
+        for (Document c : catalogues) {
+            if (c.get("statedAudience") instanceof Document stated) {
+                for (String k : out.keySet()) if (stated.get(k) instanceof Number n) out.merge(k, n.intValue(), Integer::sum);
+            }
+        }
+        return out;
+    }
+
     static String productKey(String url) {
         try {
             var u = java.net.URI.create(url.trim());
@@ -433,6 +445,8 @@ public class EditController {
                                         .ifPresent(at -> result.put("catalogueFetchedAt", at));
                                 catalogues.stream().map(d -> d.get("storeTotal")).filter(Objects::nonNull).findFirst()
                                         .ifPresent(n -> result.put("storeTotal", n));
+                                // Who the label's whole store says its products are for, for pieces that say nothing.
+                                result.put("storeAudience", storeAudience(catalogues));
                                 result.put("seasonPick", pick);
                                 result.put("groups", groups);
                                 return result;

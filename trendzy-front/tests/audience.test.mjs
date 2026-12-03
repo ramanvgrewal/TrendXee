@@ -33,3 +33,15 @@ test('fits read naturally in a sentence', () => {
   assert.equal(audiencePossessive('WOMEN'), "women's");
   assert.equal(audiencePossessive('ALL'), '');
 });
+
+test("a label's whole store says who its unmarked pieces are for", () => {
+  // Littlebox: none of the listed pieces say, but its store marks 8 products for women and none for men.
+  const littlebox = labelFit([undefined, undefined], { MEN: 0, WOMEN: 8, UNISEX: 0 });
+  assert.deepEqual(littlebox, { men: false, women: true });
+  assert.equal(fitsAudience(undefined, 'MEN', littlebox), false);
+  assert.equal(fitsAudience(undefined, 'WOMEN', littlebox), true);
+  // A store that marks both, or neither, keeps unmarked pieces under both.
+  assert.deepEqual(labelFit([undefined], { MEN: 3, WOMEN: 5 }), { men: true, women: true });
+  assert.deepEqual(labelFit([undefined], { MEN: 0, WOMEN: 0 }), { men: true, women: true });
+  assert.deepEqual(labelFit([undefined], null), { men: true, women: true });
+});
