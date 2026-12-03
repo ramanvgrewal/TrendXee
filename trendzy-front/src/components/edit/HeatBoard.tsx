@@ -5,7 +5,7 @@ import { useFollowPreview } from "@/components/edit/FollowPreview";
 import { compactCount, type HeatBrand } from "@/lib/edit";
 
 /** Labels this size or smaller are the ones still rising; the big names already lead the lineup. */
-export const RISING_MAX_FOLLOWERS = 100_000;
+export const RISING_MAX_FOLLOWERS = 50_000;
 
 /**
  * The hype leaderboard: smaller independent labels ranked by hype score (a real
@@ -20,7 +20,7 @@ export function HeatBoard({ brands }: { brands: HeatBrand[] }) {
     <section id="heat" aria-labelledby="heat-heading" className="scroll-mt-20 px-5 py-[clamp(4.5rem,9vw,7.5rem)] sm:px-8">
       <div className="mx-auto max-w-[1360px]">
         <SectionTitle id="heat-heading" title="Whose hype is rising" hindi="किसका क्रेज़ बढ़ रहा है">
-          Smaller independent Indian labels, under 100K followers, ranked by how many creators posted about them on Instagram this week, the likes and comments those posts got, and whether that is rising.
+          Smaller independent Indian labels, under 50K followers, ranked by how many creators posted about them on Instagram this week, the likes and comments those posts got, and whether that is rising.
         </SectionTitle>
 
         <ol className="mt-12 border-t border-ink">
