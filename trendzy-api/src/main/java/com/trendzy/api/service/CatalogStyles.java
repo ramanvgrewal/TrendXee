@@ -81,7 +81,7 @@ public final class CatalogStyles {
                     style("rings", "Rings", "\\brings?\\b"),
                     style("pendants", "Pendants", "\\bpendants?\\b"),
                     style("bracelets", "Bracelets", "\\bbracelets?\\b"),
-                    style("watches", "Watches", "\\b(watches|watch|timepieces?)\\b"));
+                    style("watches", "Watches", "\\b(watches|watch|timepieces?)\\b(?![ -]?(?:beanies?|caps?|hats?))"));
             default -> List.of();
         };
     }

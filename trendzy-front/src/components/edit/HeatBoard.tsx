@@ -4,20 +4,23 @@ import { SectionTitle } from "@/components/edit/SectionTitle";
 import { useFollowPreview } from "@/components/edit/FollowPreview";
 import { compactCount, type HeatBrand } from "@/lib/edit";
 
+/** Labels this size or smaller are the ones still rising; the big names already lead the lineup. */
+export const RISING_MAX_FOLLOWERS = 100_000;
+
 /**
- * The hype leaderboard: independent labels ranked by hype score (a real
+ * The hype leaderboard: smaller independent labels ranked by hype score (a real
  * ranking, so it is numbered). Hovering a row shows the label's top piece.
  */
 export function HeatBoard({ brands }: { brands: HeatBrand[] }) {
   const { bind, layer } = useFollowPreview();
-  const rows = brands.slice(0, 12);
+  const rows = brands.filter((b) => b.followers != null && b.followers <= RISING_MAX_FOLLOWERS).slice(0, 12);
   if (rows.length < 5) return null;
   const top = rows[0]?.score ?? 100;
   return (
     <section id="heat" aria-labelledby="heat-heading" className="scroll-mt-20 px-5 py-[clamp(4.5rem,9vw,7.5rem)] sm:px-8">
       <div className="mx-auto max-w-[1360px]">
         <SectionTitle id="heat-heading" title="Whose hype is rising" hindi="किसका क्रेज़ बढ़ रहा है">
-          Independent Indian labels, ranked by how many creators posted about them on Instagram this week, the likes and comments those posts got, and whether that is rising.
+          Smaller independent Indian labels, under 100K followers, ranked by how many creators posted about them on Instagram this week, the likes and comments those posts got, and whether that is rising.
         </SectionTitle>
 
         <ol className="mt-12 border-t border-ink">
