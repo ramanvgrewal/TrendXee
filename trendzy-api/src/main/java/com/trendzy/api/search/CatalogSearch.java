@@ -38,8 +38,23 @@ public class CatalogSearch {
     private static final Duration RETRY_AFTER = Duration.ofMinutes(5);
     private static final Pattern KIDS = Pattern.compile("(?i)\\b(kids?|girls|boys|baby|infant|toddler)\\b");
 
-    record Piece(int brand, Set<String> words, Set<String> titleWords, String title, String imageUrl, String shopUrl,
-                 Object price, Object currency, String audience, Object category, Object subcategory) {}
+    /**
+     * One store piece. {@code words} holds its title's words first ({@code titleCount} of them), then the rest (store
+     * type, subcategory, brand name); every word is one shared copy. Kept compact: the API's heap is small and holds
+     * ~40,000 of these, twice while the index reloads (sets per piece ran it out of memory on 3 Dec 2026).
+     */
+    record Piece(int brand, String[] words, int titleCount, String title, String imageUrl, String shopUrl,
+                 Object price, Object currency, String audience, Object category, Object subcategory) {
+        boolean has(String word) {
+            for (String w : words) if (w.equals(word)) return true;
+            return false;
+        }
+
+        boolean inTitle(String word) {
+            for (int i = 0; i < titleCount; i++) if (words[i].equals(word)) return true;
+            return false;
+        }
+    }
 
     private final ReactiveMongoTemplate mongo;
     private volatile List<String> brands = List.of();
@@ -109,6 +124,7 @@ public class CatalogSearch {
         List<Double> scoreList = new ArrayList<>();
         List<Piece> list = new ArrayList<>();
         Map<String, Integer> vocabulary = new HashMap<>();
+        Map<String, String> shared = new HashMap<>();
         for (Document store : stores) {
             String key = Objects.toString(store.get("brandKey"), "").trim().toLowerCase(Locale.ROOT);
             // The name the brand page knows it by (its cards), else the store's own.
@@ -124,18 +140,28 @@ public class CatalogSearch {
                 if (!(o instanceof Document d) || Boolean.FALSE.equals(d.get("a"))) continue;
                 String title = d.getString("t"), image = d.getString("i"), url = d.getString("u");
                 if (title == null || image == null || url == null || KIDS.matcher(title).find()) continue;
-                Set<String> titleWords = words(title);
                 // Also found by its store type, TrendXee subcategory and brand name ("snitch shirt", "bonkers hoodie").
-                Set<String> words = new HashSet<>(titleWords);
-                words.addAll(words(Objects.toString(d.get("y"), "") + " " + Objects.toString(d.get("s"), "") + " " + name));
-                for (String w : words) vocabulary.merge(w, 1, Integer::sum);
+                List<String> all = orderedWords(title);
+                int titleCount = all.size();
+                for (String w : orderedWords(Objects.toString(d.get("y"), "") + " " + Objects.toString(d.get("s"), "") + " " + name)) {
+                    if (!all.contains(w)) all.add(w);
+                }
+                String[] pieceWords = new String[all.size()];
+                for (int i = 0; i < pieceWords.length; i++) {
+                    pieceWords[i] = shared.computeIfAbsent(all.get(i), w -> w);
+                    vocabulary.merge(pieceWords[i], 1, Integer::sum);
+                }
                 String audience = Objects.toString(d.get("g"), "").trim().toUpperCase(Locale.ROOT);
                 if (audience.isEmpty()) audience = storeFit;
-                list.add(new Piece(b, words, titleWords, title, image, url, d.get("p"), d.get("c"), audience, d.get("k"), d.get("s")));
+                Object subcategory = d.get("s") instanceof String sub ? shared.computeIfAbsent(sub, w -> w) : d.get("s");
+                Object category = d.get("k") instanceof String cat ? shared.computeIfAbsent(cat, w -> w) : d.get("k");
+                list.add(new Piece(b, pieceWords, titleCount, title, image, url, d.get("p"), d.get("c"), shared.computeIfAbsent(audience, w -> w),
+                        category, subcategory));
             }
         }
         scores = scoreList;
         brands = brandList;
+        ((ArrayList<Piece>) list).trimToSize();
         pieces = list;
         words = Map.copyOf(vocabulary);
         log.info("[CATALOG-SEARCH] Indexed {} pieces from {} stores", list.size(), brandList.size());
@@ -260,9 +286,9 @@ public class CatalogSearch {
     private static double answer(Piece p, List<Option> options) {
         double best = 0;
         for (Option o : options) {
-            if (!p.words().contains(o.word())) continue;
-            if (!o.context().isEmpty() && o.context().stream().noneMatch(p.words()::contains)) continue;
-            best = Math.max(best, p.titleWords().contains(o.word()) ? o.weight() : o.weight() * 0.8);
+            if (!p.has(o.word())) continue;
+            if (!o.context().isEmpty() && o.context().stream().noneMatch(p::has)) continue;
+            best = Math.max(best, p.inTitle(o.word()) ? o.weight() : o.weight() * 0.8);
         }
         return best;
     }
