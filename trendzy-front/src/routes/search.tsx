@@ -9,7 +9,7 @@ import { aesthetics } from "@/lib/mock-data";
 import { audienceLabel } from "@/lib/audience";
 import { laneLabel } from "@/lib/format";
 import { brandDirectoryQuery, byHype } from "@/lib/edit";
-import { brandSearchQuery, isSearchable, MAX_QUERY_LENGTH, normalizeSearchQuery } from "@/lib/search";
+import { brandSearchQuery, isSearchable, MAX_QUERY_LENGTH, normalizeSearchQuery, SearchWarmingUp } from "@/lib/search";
 import { pageSeo } from "@/lib/seo";
 
 export const Route = createFileRoute("/search")({
@@ -34,7 +34,7 @@ function SearchPage() {
   useEffect(() => setText(q), [q]);
 
   const searchable = isSearchable(q);
-  const { data, isError, isFetching, isPlaceholderData, refetch, hasNextPage, fetchNextPage, isFetchingNextPage } = useInfiniteQuery({
+  const { data, isError, isFetching, isPlaceholderData, refetch, hasNextPage, fetchNextPage, isFetchingNextPage, failureReason } = useInfiniteQuery({
     ...brandSearchQuery(q, audience),
     placeholderData: keepPreviousData,
   });
@@ -69,7 +69,7 @@ function SearchPage() {
         <div className="mt-8 flex flex-wrap items-center justify-between gap-4 border-b border-ink pb-4">
           <p className="meta" role="status" aria-live="polite">
             {loading
-              ? "Searching…"
+              ? failureReason instanceof SearchWarmingUp ? "Search is starting up after an update, results in a moment…" : "Searching…"
               : isError && !first
                 ? "Search is temporarily unavailable"
                 : `${(first?.totalBrands ?? 0).toLocaleString("en-IN")} ${first?.totalBrands === 1 ? "brand" : "brands"} · ${(first?.totalPieces ?? 0).toLocaleString("en-IN")} ${first?.totalPieces === 1 ? "piece" : "pieces"}, best matches first${fit !== "ALL" ? ` · ${audienceLabel(fit)} + unisex` : ""}`}

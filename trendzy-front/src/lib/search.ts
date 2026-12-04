@@ -58,7 +58,7 @@ async function fetchMakers(query: string, audience: AudienceFilter, offset: numb
 
 const retry = (failures: number, error: Error) =>
   error instanceof SearchWarmingUp || (error instanceof CatalogRequestError && error.status === 503)
-    ? failures < 8
+    ? failures < 30 // about 3 minutes: right after a deploy the API reloads ~40,000 pieces before it can answer
     : failures < 2 && !(error instanceof CatalogRequestError && error.status >= 400 && error.status < 500);
 
 const retryDelay = (failures: number, error: Error) =>
