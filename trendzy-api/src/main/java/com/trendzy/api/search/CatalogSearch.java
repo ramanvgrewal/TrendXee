@@ -312,6 +312,23 @@ public class CatalogSearch {
     private record Hit(Piece piece, double score) {}
 
     /**
+     * Up to 0.2 more for a piece whose title is about the search: its words in the searched order ("black baggy
+     * jeans" over "Baggy Black-Wash Jeans") and few other words ("Black Baggy Jeans" over a long product name).
+     */
+    static double closeness(Piece p, List<String> q) {
+        if (q.isEmpty() || p.titleCount() == 0) return 0;
+        int inTitle = 0, run = 0, longest = 0;
+        for (int i = 0; i < p.titleCount(); i++) {
+            String w = p.words()[i];
+            if (q.contains(w)) inTitle++;
+            run = run < q.size() && w.equals(q.get(run)) ? run + 1 : w.equals(q.get(0)) ? 1 : 0;
+            longest = Math.max(longest, run);
+        }
+        double phrase = q.size() > 1 && longest == q.size() ? 0.1 : 0;
+        return phrase + 0.1 * inTitle / p.titleCount();
+    }
+
+    /**
      * Brands with pieces matching every word of the query (by the word itself, an alias, or a near spelling), the
      * best-matching brands first and then by hype score, each with its matching pieces best first. When nothing
      * matches every word, pieces matching all but one show instead ("relaxed"). {@code brand} keeps one brand only;
@@ -345,8 +362,8 @@ public class CatalogSearch {
                     if (a == 0 && ++missed > 1) break;
                     score += a;
                 }
-                if (missed == 0) exact.add(new Hit(p, score / q.size()));
-                else if (missed == 1 && q.size() >= 2) near.add(new Hit(p, score / q.size()));
+                if (missed == 0) exact.add(new Hit(p, score / q.size() + closeness(p, q)));
+                else if (missed == 1 && q.size() >= 2) near.add(new Hit(p, score / q.size() + closeness(p, q)));
             }
         }
         boolean relaxed = exact.isEmpty() && !near.isEmpty();
@@ -356,18 +373,21 @@ public class CatalogSearch {
         Map<String, List<Hit>> byBrand = new LinkedHashMap<>();
         Map<String, String> display = new HashMap<>();
         Map<String, Double> score = new HashMap<>();
-        Map<String, Double> best = new HashMap<>();
         for (Hit h : hits) {
             String name = names.get(h.piece().brand());
             String key = name.toLowerCase(Locale.ROOT);
             display.putIfAbsent(key, name);
             score.merge(key, h.piece().brand() < hype.size() ? hype.get(h.piece().brand()) : 0.0, Math::max);
-            best.merge(key, h.score(), Math::max);
             byBrand.computeIfAbsent(key, k -> new ArrayList<>()).add(h);
         }
+        // The brands whose pieces are most like the search come first: the mean of each brand's three closest pieces
+        // (a brand with one close piece ranks below one with several). Hype only breaks ties.
+        Map<String, Double> relevance = new HashMap<>();
+        byBrand.forEach((key, list) -> relevance.put(key,
+                Math.round(list.stream().mapToDouble(Hit::score).boxed().sorted(Comparator.reverseOrder()).limit(3)
+                        .mapToDouble(Double::doubleValue).sum() / 3 * 100) / 100.0));
         List<String> ranked = new ArrayList<>(byBrand.keySet());
-        // Brands with a piece that has every searched word itself come first; then hype, then how many match.
-        ranked.sort(Comparator.comparingInt((String k) -> best.get(k) >= 0.999 ? 0 : 1)
+        ranked.sort(Comparator.comparingDouble((String k) -> -relevance.get(k))
                 .thenComparingDouble(k -> -score.getOrDefault(k, 0.0))
                 .thenComparingInt(k -> -byBrand.get(k).size())
                 .thenComparing(k -> k));
