@@ -193,7 +193,9 @@ function BrandError({ reset }: ErrorComponentProps) {
 function BrandPage() {
   const data = Route.useLoaderData();
   const { name } = Route.useParams();
-  const { lane, tab, piece } = Route.useSearch();
+  const { lane: rawLane, tab, piece } = Route.useSearch();
+  // The router also hands on raw URL values this route's validator dropped (?lane=5 arrives as a number).
+  const lane = typeof rawLane === "string" && LANE_IDS.has(rawLane) ? rawLane : undefined;
   const audience = useAudience();
   // Tabs and paging start fresh for each label, lane, requested tab and fit.
   return <BrandView key={`${data.brand}|${lane ?? ""}|${tab ?? ""}|${audience}`} data={data} name={name} laneId={lane} tabName={tab} pieceKey={piece} audience={audience} />;
