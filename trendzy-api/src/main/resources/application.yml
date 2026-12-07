@@ -1,6 +1,11 @@
 server:
   port: ${API_PORT:8080}
   forward-headers-strategy: framework
+  # JSON shrinks ~6x with gzip (the season feed: ~95 KB -> ~15 KB), for the website and for phones.
+  compression:
+    enabled: true
+    mime-types: application/json,application/xml,text/plain,text/html
+    min-response-size: 1024
 
 spring:
   config:

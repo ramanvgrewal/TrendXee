@@ -3,6 +3,7 @@ import { useEffect } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { createFileRoute, useRouter } from "@tanstack/react-router";
 import { TodaysFit } from "@/components/home/TodaysFit";
+import { OUTFITS_ENABLED } from "@/lib/features";
 import { EngineSection } from "@/components/home/EngineSection";
 import { HeroRail } from "@/components/edit/HeroRail";
 import { Lineup } from "@/components/edit/Lineup";
@@ -101,7 +102,7 @@ function Home() {
       <EditGallery items={season.items.slice(0, 12)} season={season.season} />
       <JustDropped items={shownDrops.items} days={shownDrops.days} readAt={shownDrops.readAt} now={loadedAt} />
       <HeatBoard brands={heat.brands} />
-      <TodaysFit key={dateKey} season={season.items} dateKey={dateKey} />
+      {OUTFITS_ENABLED && <TodaysFit key={dateKey} season={season.items} dateKey={dateKey} />}
       <EngineSection />
       <LaneIndex lanes={lanes} />
       <BrandIndex brands={brands} total={labels} />

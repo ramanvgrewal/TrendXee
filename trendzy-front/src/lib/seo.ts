@@ -45,7 +45,7 @@ export const siteSchema = {
   "@context": "https://schema.org",
   "@graph": [
     { "@type": "Organization", "@id": `${SITE_ORIGIN}/#organization`, name: "TrendXee", alternateName: ["Trendxee", "trendxee", "Trend Xee", "trendxee.com"], url: `${SITE_ORIGIN}/`,
-      description: "Discover Indian indie fashion brands and build outfits from the products on the board.",
+      description: "Discover Indian indie fashion brands, ranked every week by how much creators post about them.",
       logo: { "@type": "ImageObject", url: `${SITE_ORIGIN}/brand/trendxee-mark.png` },
       email: "hello@trendxee.com",
       sameAs: [INSTAGRAM_URL],

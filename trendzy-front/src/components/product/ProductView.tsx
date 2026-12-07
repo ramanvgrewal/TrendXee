@@ -48,6 +48,7 @@ import {
 } from "@/lib/product-view";
 import { brandReviewsQuery, ratingWords } from "@/lib/reviews";
 import { adminActions, trackProductClick, useSession } from "@/lib/useTrendActions";
+import { OUTFITS_ENABLED } from "@/lib/features";
 
 const textLink = "font-semibold underline decoration-ink/30 underline-offset-4 hover:text-[var(--signal)] hover:decoration-[var(--signal)]";
 
@@ -421,7 +422,7 @@ function TrendSession({ source, from, onClose }: { source: Trend; from: string; 
       footer={isAdmin ? <AdminTools trend={current} onChanged={changed} onDeleted={deleted} /> : undefined}
     >
       <TrendNotes trend={current} />
-      {!pairing && !isEssentialCategory(source.aestheticId) && (
+      {OUTFITS_ENABLED && !pairing && !isEssentialCategory(source.aestheticId) && (
         <PairUpWith
           source={source}
           audience={audience}
