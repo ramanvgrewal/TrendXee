@@ -1,3 +1,4 @@
+import { useWeeklyBrandPick, WeeklyPickLabel, WeeklyPickLink } from "@/components/WeeklyBrandPick";
 import { useState } from "react";
 import { Link, useLocation } from "@tanstack/react-router";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
@@ -273,6 +274,7 @@ function LanesSheet({ onNavigate }: { onNavigate: () => void }) {
 
 /** The brands with the highest hype, and the ways to every brand. Loads when first opened. */
 function BrandsMenu({ active }: { active: boolean }) {
+  const weekly = useWeeklyBrandPick();
   const [open, setOpen] = useState(false);
   const { data, isError } = useQuery({ ...brandDirectoryQuery, enabled: open });
   const top = data ? byHype(data.brands).slice(0, 10) : [];
@@ -293,6 +295,12 @@ function BrandsMenu({ active }: { active: boolean }) {
         sideOffset={10}
         className="w-[30rem] rounded-[20px] border-0 bg-raised p-3 shadow-lift data-[state=open]:duration-200"
       >
+        {weekly && <DropdownMenuItem asChild>
+          <Link to="/brand/$name" params={{ name: weekly.brand }} className="flex min-h-12 items-center justify-between px-3">
+            <span><span className="block text-xs font-semibold text-clay-ink">TrendXee pick of the week</span><span className="font-display text-xl">{weekly.brand}</span></span>
+            <span aria-hidden>→</span>
+          </Link>
+        </DropdownMenuItem>}
         <p className="px-3 pb-2 pt-1 text-[13px] font-semibold text-ink/60">Highest hype right now</p>
         {top.length > 0 ? (
           <div className="grid grid-cols-2 gap-1">
@@ -302,6 +310,7 @@ function BrandsMenu({ active }: { active: boolean }) {
                   <span className="w-5 shrink-0 text-[12px] font-semibold tabular-nums text-clay-ink">{i + 1}</span>
                   <span className="min-w-0">
                     <span className="block truncate font-display text-lg leading-tight">{b.brand}</span>
+                    <WeeklyPickLabel brand={b.brand} />
                     <span className="block text-[12px] text-ink/70">{piecesLabel(b.pieces)}</span>
                   </span>
                 </Link>
@@ -434,6 +443,7 @@ function MobileMenu({
             ))}
           </ul>
 
+          <WeeklyPickLink onNavigate={onNavigate} />
           <p className="mt-9 eyebrow text-clay-ink">Brands with the highest hype</p>
           <ol className="mt-2">
             {top.length > 0
@@ -446,7 +456,7 @@ function MobileMenu({
                       className="grid min-h-14 min-w-0 grid-cols-[1.5rem_minmax(0,1fr)_auto] items-baseline gap-3 border-b border-border py-3 active:text-clay"
                     >
                       <span className="text-[13px] font-semibold tabular-nums text-clay-ink">{idx + 1}</span>
-                      <span className="min-w-0 truncate font-display text-[1.7rem] font-bold leading-tight tracking-[-0.02em]">{b.brand}</span>
+                      <span className="min-w-0 truncate font-display text-[1.7rem] font-bold leading-tight tracking-[-0.02em]">{b.brand}<WeeklyPickLabel brand={b.brand} /></span>
                       <span className="text-[13px] tabular-nums text-ink/60">{piecesLabel(b.pieces)}</span>
                     </Link>
                   </m.li>

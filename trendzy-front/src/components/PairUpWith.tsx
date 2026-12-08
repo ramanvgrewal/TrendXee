@@ -1,3 +1,4 @@
+import { WeeklyPickLabel } from "@/components/WeeklyBrandPick";
 import { useEffect, useRef, useState, type Dispatch, type SetStateAction } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { LoaderCircle, RefreshCw } from "lucide-react";
@@ -159,7 +160,7 @@ export function PairUpWith({ source, audience, setAudience, choices, setChoices,
                     {busy && <span className="absolute inset-0 grid place-items-center bg-paper/60"><LoaderCircle className="size-5 motion-safe:animate-spin" /><span className="sr-only" role="status">Checking this pick…</span></span>}
                   </div>
                   <div className={`min-w-0 flex-1 ${compact ? "p-2" : "p-2.5"}`}>
-                    <p className="truncate text-[12px] font-semibold leading-4 text-ink/70">{product.brandName}</p>
+                    <p className="truncate text-[12px] font-semibold leading-4 text-ink/70">{product.brandName}<WeeklyPickLabel brand={product.brandName} /></p>
                     <h4 className={`mt-0.5 line-clamp-2 font-display leading-[1.2] transition-colors group-hover:text-[var(--signal)] ${compact ? "text-[13px]" : "text-[15px]"}`}>{product.title}</h4>
                     <p className="mt-1 text-[13px] font-semibold tabular-nums">{formatPrice(product.price, product.currency)}</p>
                   </div>

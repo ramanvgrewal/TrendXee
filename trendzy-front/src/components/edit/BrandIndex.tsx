@@ -1,3 +1,4 @@
+import { WeeklyPickLabel } from "@/components/WeeklyBrandPick";
 import { useState } from "react";
 import { Link } from "@tanstack/react-router";
 import { SectionTitle } from "@/components/edit/SectionTitle";
@@ -40,6 +41,7 @@ export function BrandIndex({ brands, total }: { brands: DirectoryBrand[]; total:
                   <span className="block font-display text-[clamp(2.2rem,6.4vw,5.6rem)] font-bold leading-[1] tracking-[-0.04em] [overflow-wrap:anywhere] transition-[color,transform] duration-300 group-hover/brand:translate-x-3 group-hover/brand:text-[var(--signal)]">
                     {b.brand}
                   </span>
+                  <WeeklyPickLabel brand={b.brand} />
                   <span className="mt-1 block text-[14px] text-ink/65 tabular-nums sm:hidden">{pieces(b.pieces)}</span>
                 </span>
                 <span className="shrink-0 text-[15px] text-ink/70 tabular-nums max-sm:hidden">{pieces(b.pieces)}</span>
@@ -59,7 +61,7 @@ export function BrandIndex({ brands, total }: { brands: DirectoryBrand[]; total:
                   className="group/row flex min-h-12 items-baseline gap-3 border-b border-ink/15 py-2.5"
                 >
                   <span className="w-7 shrink-0 text-[13px] font-semibold tabular-nums text-ink/45">{HEADLINERS + i + 1}</span>
-                  <span className="min-w-0 flex-1 truncate font-display text-[1.35rem] font-bold leading-tight tracking-[-0.02em] group-hover/row:text-[var(--signal)]">{b.brand}</span>
+                  <span className="min-w-0 flex-1 truncate font-display text-[1.35rem] font-bold leading-tight tracking-[-0.02em] group-hover/row:text-[var(--signal)]">{b.brand}<WeeklyPickLabel brand={b.brand} /></span>
                   <span className="shrink-0 text-[13px] text-ink/55 tabular-nums">{(b.pieces ?? 0).toLocaleString("en-IN")}</span>
                 </Link>
               </li>

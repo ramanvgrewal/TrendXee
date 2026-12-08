@@ -1,3 +1,4 @@
+import { WeeklyPickLabel } from "@/components/WeeklyBrandPick";
 import { useMemo, useState } from "react";
 import { Link, useRouter } from "@tanstack/react-router";
 import { Img } from "@/components/Img";
@@ -111,7 +112,7 @@ export function LaneBrands({ laneId, labels, failed, audience = "ALL", onAudienc
                   {...bind(b.images[0], b.brand)}
                   className="group/row flex min-h-14 items-center justify-between gap-4 border-b border-ink/15 py-3"
                 >
-                  <span className="truncate font-display text-[1.3rem] font-bold leading-tight group-hover/row:text-[var(--signal)]">{b.brand}</span>
+                  <span className="truncate font-display text-[1.3rem] font-bold leading-tight group-hover/row:text-[var(--signal)]">{b.brand}<WeeklyPickLabel brand={b.brand} /></span>
                   <span className="shrink-0 text-[14px] tabular-nums text-ink/65">{laneCount(laneId, b.count)}</span>
                 </Link>
               </li>
@@ -159,6 +160,7 @@ function LabelRow({ label: b, laneId, eager, styles }: { label: LaneLabel; laneI
           <span className="block truncate font-display text-[clamp(1.6rem,3vw,2.5rem)] font-bold leading-[1.05] tracking-[-0.03em] group-hover/row:text-[var(--signal)]">
             {b.brand}
           </span>
+          <WeeklyPickLabel brand={b.brand} />
           <span className="mt-2 flex flex-wrap items-baseline gap-x-4 gap-y-1 text-[15px]">
             <b className="font-semibold tabular-nums">{laneCount(laneId, b.count)}</b>
             {followers && <span className="text-ink/65">{followers} followers</span>}

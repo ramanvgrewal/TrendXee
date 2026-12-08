@@ -2,6 +2,7 @@ import { useState } from "react";
 import { Link } from "@tanstack/react-router";
 import { useQuery } from "@tanstack/react-query";
 import { Img } from "@/components/Img";
+import { WeeklyPickLabel } from "@/components/WeeklyBrandPick";
 import { productKeyOf } from "@/lib/edit";
 import { formatPrice } from "@/lib/format";
 import { oneBrandQuery, type Maker, type MakerPiece } from "@/lib/search";
@@ -72,7 +73,7 @@ export function BrandRow({ maker, compact = false, onNavigate, query, audience }
     return (
       <li className="px-3 py-2">
         <div className="flex items-baseline justify-between gap-3">
-          {brandLink("min-w-0 truncate font-display text-lg font-bold hover:text-[var(--signal)]", maker.brand)}
+          {brandLink("min-w-0 truncate font-display text-lg font-bold hover:text-[var(--signal)]", <>{maker.brand}<WeeklyPickLabel brand={maker.brand} /></>)}
           <span className="shrink-0 text-[13px] tabular-nums text-ink/60">
             {hype && <>{hype} · </>}{maker.count} {maker.count === 1 ? "match" : "matches"}
           </span>
@@ -88,7 +89,7 @@ export function BrandRow({ maker, compact = false, onNavigate, query, audience }
     <li className="border-b border-ink/15 py-7 first:pt-5">
       <div className="mb-4 flex flex-wrap items-end justify-between gap-x-4 gap-y-2">
         <div className="flex min-w-0 flex-wrap items-baseline gap-x-3 gap-y-1">
-          {brandLink("min-w-0 break-words font-display text-[clamp(1.6rem,3vw,2.2rem)] font-bold leading-tight tracking-[-0.02em] hover:text-[var(--signal)]", maker.brand)}
+          {brandLink("min-w-0 break-words font-display text-[clamp(1.6rem,3vw,2.2rem)] font-bold leading-tight tracking-[-0.02em] hover:text-[var(--signal)]", <>{maker.brand}<WeeklyPickLabel brand={maker.brand} /></>)}
           {hype && <span className="bg-[var(--signal)] px-2 py-1 text-[12px] font-semibold text-[var(--on-signal)]">{hype}</span>}
           <span className="text-[14px] tabular-nums text-ink/60">{maker.count} matching {maker.count === 1 ? "piece" : "pieces"}</span>
         </div>

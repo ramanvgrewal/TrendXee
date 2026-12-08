@@ -1,4 +1,5 @@
 import type { ReactNode } from "react";
+import { WeeklyPickLabel } from "@/components/WeeklyBrandPick";
 import { Img } from "@/components/Img";
 import { discountPercent, formatPrice, productImageFit } from "@/lib/format";
 import { inPlace } from "@/lib/product-view";
@@ -13,6 +14,7 @@ export function ProductTile({
   image,
   alt,
   brand,
+  showBrandPick = false,
   title,
   price,
   originalPrice,
@@ -29,6 +31,8 @@ export function ProductTile({
   image?: string;
   alt: string;
   brand: string;
+  /** Mixed-label grids identify the weekly brand. A brand's own shelf labels it once in the header. */
+  showBrandPick?: boolean;
   title: string;
   price?: number;
   originalPrice?: number;
@@ -64,7 +68,7 @@ export function ProductTile({
         )}
       </div>
       <p className={`flex justify-between gap-3 font-semibold ${small ? "mt-2 text-[12px]" : "mt-3 text-[13px]"}`}>
-        <span className="truncate">{brand}</span>
+        <span className="truncate">{brand}{showBrandPick && <WeeklyPickLabel brand={brand} />}</span>
         {note && <span className="shrink-0 text-ink/60">{note}</span>}
       </p>
       <h3 className={`mt-1 line-clamp-2 leading-snug group-hover/tile:underline group-hover/tile:decoration-ink/30 group-hover/tile:underline-offset-4 ${small ? "text-[13px]" : "text-[15px]"}`}>{title}</h3>

@@ -1,3 +1,4 @@
+import { WeeklyPickLabel } from "@/components/WeeklyBrandPick";
 import { Link } from "@tanstack/react-router";
 import { Img } from "@/components/Img";
 import { SectionTitle } from "@/components/edit/SectionTitle";
@@ -40,6 +41,7 @@ export function HeatBoard({ brands }: { brands: HeatBrand[] }) {
                 </span>
                 <span className="min-w-0">
                   <span className="line-clamp-2 font-display text-[clamp(1.35rem,2.6vw,2.2rem)] font-bold leading-tight tracking-[-0.02em] [overflow-wrap:anywhere] sm:line-clamp-1">{b.brand}</span>
+                  <WeeklyPickLabel brand={b.brand} />
                   {b.handle && <span className="block truncate text-[14px] text-ink/60">@{b.handle}</span>}
                 </span>
                 <span className="text-[15px] max-sm:hidden"><b className="font-semibold">{compactCount(b.followers) ?? "—"}</b> <span className="text-ink/60">followers</span></span>
