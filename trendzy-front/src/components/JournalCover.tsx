@@ -1,7 +1,14 @@
 import type { JournalArticle } from "@/content/journal";
+import { Img } from "@/components/Img";
 
 /** Decorative garment studies, rather than retailer imagery with changing stock. */
 export function JournalCover({ article, large = false }: { article: JournalArticle; large?: boolean }) {
+  const photo = article.episode?.products.find(product => product.editorsPick);
+  if (photo) return (
+    <div className="relative h-full min-h-40 overflow-hidden bg-cream">
+      <Img src={photo.image} alt={photo.title} width={large ? 960 : 640} eager={large} className="absolute inset-0 h-full w-full object-contain" />
+    </div>
+  );
   return (
     <div aria-hidden="true" className={`relative isolate flex h-full min-h-64 flex-col justify-between overflow-hidden rounded-[2px] bg-[#e5dbc7] p-6 text-[#302218] sm:p-8 ${large ? "lg:min-h-[440px]" : ""}`}>
       <div className="relative z-10 flex items-center justify-between font-mono text-[10px] font-bold uppercase tracking-[0.16em]">

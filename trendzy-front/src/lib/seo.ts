@@ -8,8 +8,9 @@ export function absoluteUrl(path: string) {
   return `${SITE_ORIGIN}${path}`;
 }
 
-export function pageSeo({ title, description, path, noindex = false, type = "website" }: {
+export function pageSeo({ title, description, path, noindex = false, type = "website", image }: {
   title: string; description: string; path?: string; noindex?: boolean; type?: string;
+  image?: { url: string; alt: string; type: string; width: number; height: number };
 }) {
   const url = path ? absoluteUrl(path) : undefined;
   return {
@@ -20,14 +21,14 @@ export function pageSeo({ title, description, path, noindex = false, type = "web
       { property: "og:type", content: type }, { property: "og:site_name", content: "TrendXee" },
       { property: "og:locale", content: "en_IN" },
       ...(url ? [{ property: "og:url", content: url }] : []),
-      { property: "og:image", content: SOCIAL_IMAGE },
-      { property: "og:image:type", content: "image/png" },
-      { property: "og:image:width", content: "1200" }, { property: "og:image:height", content: "630" },
-      { property: "og:image:alt", content: "TrendXee — Discover Indian indie fashion. Fits before they go viral." },
+      { property: "og:image", content: image?.url ?? SOCIAL_IMAGE },
+      { property: "og:image:type", content: image?.type ?? "image/png" },
+      { property: "og:image:width", content: String(image?.width ?? 1200) }, { property: "og:image:height", content: String(image?.height ?? 630) },
+      { property: "og:image:alt", content: image?.alt ?? "TrendXee — Discover Indian indie fashion. Fits before they go viral." },
       { name: "twitter:card", content: "summary_large_image" },
       { name: "twitter:title", content: title }, { name: "twitter:description", content: description },
-      { name: "twitter:image", content: SOCIAL_IMAGE },
-      { name: "twitter:image:alt", content: "TrendXee — Indian indie fashion discovery" },
+      { name: "twitter:image", content: image?.url ?? SOCIAL_IMAGE },
+      { name: "twitter:image:alt", content: image?.alt ?? "TrendXee — Indian indie fashion discovery" },
     ],
     links: url ? [{ rel: "canonical", href: url }] : [],
   };
