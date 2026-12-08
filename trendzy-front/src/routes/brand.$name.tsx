@@ -1,3 +1,4 @@
+import { useWeeklyPickForBrand } from "@/components/WeeklyBrandPick";
 import { useEffect, useRef, useState } from "react";
 import { useQueryClient } from "@tanstack/react-query";
 import { createFileRoute, Link, notFound, useNavigate, useRouter, type ErrorComponentProps } from "@tanstack/react-router";
@@ -202,6 +203,7 @@ function BrandPage() {
 }
 
 function BrandView({ data, name, laneId, tabName, pieceKey, audience }: { data: BrandPageData; name: string; laneId?: string; tabName?: string; pieceKey?: string; audience: AudienceFilter }) {
+  const weekly = useWeeklyPickForBrand(data.brand);
   const navigate = useNavigate({ from: Route.fullPath });
   const all = data.groups;
   const cats = laneId ? laneCategories(laneId) : [];
@@ -313,6 +315,14 @@ function BrandView({ data, name, laneId, tabName, pieceKey, audience }: { data: 
             {score ? <span className="bg-[var(--signal)] px-2.5 py-1.5 text-[13px] font-semibold text-[var(--on-signal)]">Hype score {score.toFixed(1)}</span> : null}
           </div>
           <h1 className="break-words font-display text-[clamp(4rem,9vw,8.5rem)] font-bold leading-[0.88] tracking-[-0.045em]">{data.brand}</h1>
+          {weekly && (
+            <div>
+              <p className="text-xs font-semibold text-clay-ink">TrendXee pick of the week</p>
+              <Link to="/journal/$slug" params={{ slug: weekly.slug }} className={`inline-flex min-h-11 items-center gap-2 font-display text-xl ${textLink}`}>
+                {weekly.story} <span aria-hidden>→</span>
+              </Link>
+            </div>
+          )}
           <div className="flex flex-col gap-4">
             {data.handle && (
               <p className="flex flex-wrap items-baseline gap-x-3 gap-y-1">

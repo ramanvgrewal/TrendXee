@@ -1,3 +1,4 @@
+import { WeeklyPickLabel } from "@/components/WeeklyBrandPick";
 import { Img } from "@/components/Img";
 import { SectionTitle } from "@/components/edit/SectionTitle";
 import { formatPrice } from "@/lib/format";
@@ -44,7 +45,7 @@ export function JustDropped({ items, days, readAt, now }: { items: Drop[]; days:
                     <Img src={d.imageUrl} alt="" className="h-full w-full object-cover transition-transform duration-500 group-hover/drop:scale-[1.06]" />
                   </div>
                   <div className="min-w-0">
-                    <p className="truncate font-display text-[clamp(1.1rem,1.6vw,1.35rem)] font-semibold leading-tight group-hover/drop:text-[var(--signal)]">{d.brand}</p>
+                    <p className="truncate font-display text-[clamp(1.1rem,1.6vw,1.35rem)] font-semibold leading-tight group-hover/drop:text-[var(--signal)]">{d.brand}<WeeklyPickLabel brand={d.brand} /></p>
                     <p className="mt-1 line-clamp-2 text-[15px] leading-snug text-[var(--night-muted)]">{d.title}</p>
                     {d.subcategory && <p className="mt-1 text-[13px] text-[var(--night-faint)]">{d.subcategory}</p>}
                   </div>

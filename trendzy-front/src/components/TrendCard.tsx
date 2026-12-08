@@ -40,6 +40,7 @@ export function TrendCard({
       image={trendImage(trend)}
       alt={`${title}${u?.brandName ? ` by ${u.brandName}` : ""}`}
       brand={brand}
+      showBrandPick
       title={title}
       price={u?.price}
       originalPrice={u?.originalPrice}

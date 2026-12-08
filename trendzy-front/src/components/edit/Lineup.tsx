@@ -1,3 +1,4 @@
+import { WeeklyPickLabel } from "@/components/WeeklyBrandPick";
 import { Fragment } from "react";
 import { Link } from "@tanstack/react-router";
 import { SectionTitle } from "@/components/edit/SectionTitle";
@@ -30,14 +31,15 @@ export function Lineup({ brands, total, season = "WINTER" }: { brands: HeatBrand
         <ul className="mx-auto mt-[clamp(2.5rem,6vw,4.5rem)] flex max-w-[1240px] flex-wrap items-baseline justify-center gap-x-[0.55em] gap-y-[0.15em] text-center font-display uppercase leading-[1.02]">
           {brands.map((b, i) => (
             <Fragment key={b.brand}>
-              <li className={tier(i)}>
+              <li className={`min-w-0 max-w-full ${tier(i)}`}>
                 <Link
                   to="/brand/$name"
                   params={{ name: b.brand }}
                   {...bind(b.imageUrl, b.brand)}
-                  className="rounded-[2px] transition-colors duration-200 hover:text-[var(--signal)] focus-visible:text-[var(--signal)]"
+                  className="rounded-[2px] [overflow-wrap:anywhere] transition-colors duration-200 hover:text-[var(--signal)] focus-visible:text-[var(--signal)]"
                 >
                   {b.brand}
+                  <WeeklyPickLabel brand={b.brand} />
                 </Link>
               </li>
               {i < brands.length - 1 && (

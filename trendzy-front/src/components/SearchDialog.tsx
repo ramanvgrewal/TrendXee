@@ -9,6 +9,7 @@ import { aesthetics } from "@/lib/mock-data";
 import { brandPreviewQuery, isSearchable, MAX_QUERY_LENGTH, normalizeSearchQuery } from "@/lib/search";
 import { brandDirectoryQuery, byHype } from "@/lib/edit";
 import { BrandRow } from "@/components/search/BrandResults";
+import { WeeklyPickLabel, WeeklyPickLink } from "@/components/WeeklyBrandPick";
 
 const IDEAS = ["baggy jeans", "waffle tee", "black oversized tee", "cargo pants", "hoodie"];
 const PREVIEW_BRANDS = 5;
@@ -87,6 +88,7 @@ function SearchPanel({ onClose }: { onClose: () => void }) {
       <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain px-3 pb-[calc(1.25rem+env(safe-area-inset-bottom))] pt-3" aria-busy={searching && waiting}>
         {!searching ? (
           <>
+            {!query && <WeeklyPickLink onNavigate={onClose} />}
             <Group title="Try">
               <div className="flex flex-wrap gap-2 px-3 pt-1">
                 {IDEAS.map((idea) => (
@@ -157,7 +159,7 @@ function Brands({ onClose }: { onClose: () => void }) {
       <div className="grid grid-cols-2">
         {top.map((b) => (
           <Link key={b.brand} to="/brand/$name" params={{ name: b.brand }} onClick={onClose} className={`${row} min-w-0 font-display text-lg`}>
-            <span className="truncate">{b.brand}</span>
+            <span className="min-w-0"><span className="block truncate">{b.brand}</span><WeeklyPickLabel brand={b.brand} /></span>
           </Link>
         ))}
       </div>

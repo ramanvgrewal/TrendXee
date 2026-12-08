@@ -1,3 +1,4 @@
+import { WeeklyPickLabel, WeeklyPickLink } from "@/components/WeeklyBrandPick";
 import { useEffect, useState, type FormEvent } from "react";
 import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
 import { keepPreviousData, useInfiniteQuery, useQuery } from "@tanstack/react-query";
@@ -86,6 +87,7 @@ function SearchPage() {
         {!searchable ? (
           <>
             <Message title="Type at least two letters." body="Try a brand, a style like baggy jeans, or a colour." />
+            {!q && <WeeklyPickLink />}
             <TopBrands />
           </>
         ) : isError && !first ? (
@@ -145,7 +147,7 @@ function TopBrands() {
     <section className="mt-4 max-w-3xl">
       <h2 className="text-[13px] font-semibold text-ink/60">Brands with the highest hype</h2>
       <div className="mt-3 flex flex-wrap gap-2">
-        {top.map((b) => <Link key={b.brand} to="/brand/$name" params={{ name: b.brand }} className={ctaClass("outline", "sm")}>{b.brand}</Link>)}
+        {top.map((b) => <Link key={b.brand} to="/brand/$name" params={{ name: b.brand }} className={ctaClass("outline", "sm")}>{b.brand}<WeeklyPickLabel brand={b.brand} /></Link>)}
       </div>
     </section>
   );
