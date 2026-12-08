@@ -7,7 +7,6 @@ import { indiaDateKey, untilNextIndiaDay } from "@/lib/daily-board";
 const pick = {
   brand: blackJacketEdit.episode.brand,
   slug: blackJacketEdit.slug,
-  story: blackJacketEdit.title,
   image: blackJacketEdit.episode.products.find(product => product.editorsPick)?.image,
   note: "Behind the metal-clasp jacket in Find the Fit EP04.",
 };

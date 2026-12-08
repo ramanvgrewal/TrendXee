@@ -1,4 +1,5 @@
-import { WeeklyPickLabel } from "@/components/WeeklyBrandPick";
+import { useWeeklyBrandPick, WeeklyPickLabel } from "@/components/WeeklyBrandPick";
+import { useEpisodePlacement } from "@/components/useEpisodePlacement";
 import { useMemo, useState } from "react";
 import { Link, useRouter } from "@tanstack/react-router";
 import { Img } from "@/components/Img";
@@ -48,6 +49,9 @@ export function LaneBrands({ laneId, labels, failed, audience = "ALL", onAudienc
     const sorted = markedFirst(order === "pieces" ? [...list].sort((a, b) => b.count - a.count || (b.score ?? 0) - (a.score ?? 0)) : list, fit);
     return { main: sorted.filter((b) => b.count >= FULL_RANGE), few: sorted.filter((b) => b.count < FULL_RANGE) };
   }, [fitted, query, order, fit]);
+  const weekly = useWeeklyBrandPick();
+  const showJackets = laneId === "outerwear" && !query.trim() && fitted.some((label) => label.brand === weekly?.brand);
+  const jackets = useEpisodePlacement(showJackets ? "outerwear_lane" : undefined);
 
   return (
     <section aria-labelledby="lane-labels-heading" className="mx-auto w-full max-w-[1440px] px-5 pt-5 sm:px-8 lg:pt-7">
@@ -82,6 +86,19 @@ export function LaneBrands({ laneId, labels, failed, audience = "ALL", onAudienc
           )}
           {fit !== "ALL" && <p className="w-full text-[13px] text-ink/60">{MARKING_NOTE}</p>}
         </div>
+      )}
+
+      {showJackets && weekly && (
+        <Link to="/brand/$name" params={{ name: weekly.brand }} search={{ lane: laneId, via: "outerwear_lane" }} hash="shop"
+          ref={jackets.ref} onClick={jackets.recordClick} onAuxClick={event => { if (event.button === 1) jackets.recordClick(); }}
+          className="group mb-5 flex min-h-14 items-center gap-3 border-y border-border bg-raised/60 px-3 py-2.5 hover:bg-raised">
+          <span className="size-12 shrink-0 overflow-hidden bg-cream"><Img src={weekly.image} alt="" width={160} className="h-full w-full object-cover" /></span>
+          <span className="min-w-0">
+            <span className="block text-xs font-semibold text-clay-ink">TrendXee pick of the week</span>
+            <span className="font-display text-lg font-semibold leading-tight group-hover:underline">Explore {weekly.brand} jackets</span>
+          </span>
+          <span aria-hidden className="ml-auto px-2 text-ink/65">→</span>
+        </Link>
       )}
 
       {main.length > 0 && (
