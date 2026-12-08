@@ -115,7 +115,7 @@ function SearchPanel({ onClose }: { onClose: () => void }) {
           <div className={`transition-opacity ${waiting ? "opacity-50" : ""}`}>
             <Group title="Brands, highest hype first">
               <ul>
-                {data.brands.map((maker) => <BrandRow key={maker.brand} maker={maker} compact onNavigate={onClose} />)}
+                {data.brands.map((maker) => <BrandRow key={maker.brand} maker={maker} compact query={waiting ? undefined : settled} audience={data.audience} onNavigate={onClose} />)}
               </ul>
             </Group>
             <Link to="/search" search={(previous) => ({ audience: previous.audience, q: settled })} onClick={onClose} className={`${row} mt-2 border-t border-border font-semibold text-clay-ink`}>

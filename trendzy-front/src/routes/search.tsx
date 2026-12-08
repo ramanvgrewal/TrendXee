@@ -119,7 +119,7 @@ function SearchPage() {
               <p className="mt-6 max-w-2xl text-[15px] text-ink/75">No piece has every word of “{q}”, so these are the closest: each matches all but one word.</p>
             )}
             <ul aria-label={`Brands with ${q}`}>
-              {brands.map((maker) => <BrandRow key={maker.brand} maker={maker} query={q} audience={fit} />)}
+              {brands.map((maker) => <BrandRow key={maker.brand} maker={maker} query={isPlaceholderData ? undefined : q} audience={fit} />)}
             </ul>
           </>
         )}

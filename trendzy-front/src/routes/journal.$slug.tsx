@@ -6,8 +6,13 @@ import { JournalCover } from "@/components/JournalCover";
 import { JournalPicks } from "@/components/JournalPicks";
 import { ctaClass } from "@/components/Cta";
 import { findJournalArticle, journalArticles, journalDate, readingMinutes } from "@/content/journal";
+import { episodePlacement } from "@/lib/episode-attribution";
 
 export const Route = createFileRoute("/journal/$slug")({
+  validateSearch: (search: Record<string, unknown>) => {
+    const via = episodePlacement(search.via);
+    return via === "brand_episode" ? { via } : {};
+  },
   loader: ({ params }) => {
     const article = findJournalArticle(params.slug);
     if (!article) throw notFound();
@@ -28,6 +33,7 @@ export const Route = createFileRoute("/journal/$slug")({
 
 function JournalArticlePage() {
   const { article } = Route.useLoaderData();
+  const { via } = Route.useSearch();
   const weekly = useWeeklyBrandPick();
   const [shareStatus, setShareStatus] = useState("");
   const url = `https://www.trendxee.com/journal/${article.slug}`;
@@ -64,7 +70,7 @@ function JournalArticlePage() {
           </div>
         </div>
       </header>
-      {article.episode ? <JournalPicks episode={article.episode} /> :
+      {article.episode ? <JournalPicks episode={article.episode} lane={article.lane} via={via === "brand_episode" ? via : undefined} /> :
         <div className="mx-auto h-72 max-w-4xl sm:h-96 lg:h-[440px]"><JournalCover article={article} large /></div>}
       <div className="mt-10 grid items-start gap-8 lg:mt-16 lg:grid-cols-[220px_minmax(0,1fr)] lg:gap-12">
         <aside className="lg:sticky lg:top-24">
