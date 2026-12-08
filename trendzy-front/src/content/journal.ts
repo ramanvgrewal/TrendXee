@@ -5,26 +5,91 @@ export type JournalSection = {
   tips?: string[];
 };
 
+export type JournalEpisode = {
+  issue: string;
+  brand: string;
+  credit: string;
+  campaign: string;
+  coverSize: { type: string; width: number; height: number };
+  products: {
+    number: number;
+    label: string;
+    title: string;
+    shopUrl: string;
+    image: string;
+    editorsPick?: boolean;
+  }[];
+};
+
 export type JournalArticle = {
   slug: string;
   title: string;
   seoTitle: string;
   excerpt: string;
-  category: "Field notes" | "Style guide" | "Behind the board";
+  category: "Field notes" | "Style guide" | "Behind the board" | "Find the Fit Pick";
   publishedAt: string;
   author: string;
-  cover: "discovery" | "denim" | "layers";
+  cover: "discovery" | "denim" | "layers" | "photo";
   coverLine: string;
   introduction: string;
   sections: JournalSection[];
   lane: string;
   laneLabel: string;
   relatedLanes?: string[];
+  episode?: JournalEpisode;
 };
 
-// Editorial content ships with the site. No storefront data or product records
-// are copied here, so an article never promises a stale price or availability.
+const vintageDrip = "https://www.vintagedrip.in/products/";
+const photos = "https://cdn.shopify.com/s/files/1/0885/0476/2642/files/";
+
+export const blackJacketEdit = {
+  slug: "find-the-fit-04-black-jacket",
+  title: "The black jacket edit",
+  seoTitle: "The black jacket edit | Find the Fit EP04 with Vintage Drip",
+  excerpt: "Three Vintage Drip takes on Rahul’s jacket vibe.",
+  category: "Find the Fit Pick",
+  publishedAt: "2026-12-08",
+  author: "Raman Grewal",
+  cover: "photo",
+  coverLine: "Black Fireman Clasp Jacket",
+  episode: {
+    issue: "EP04",
+    brand: "Vintage Drip",
+    credit: "@rahhsharma",
+    campaign: "find_the_fit_ep04",
+    coverSize: { type: "image/jpeg", width: 1254, height: 1254 },
+    products: [
+      { number: 1, label: "CLEAN ZIP", title: "Black Boxy Cropped Faux Leather Jacket",
+        shopUrl: vintageDrip + "black-boxy-cropped-faux-leather-jacket-unisex-streetwear-vintage-drip",
+        image: photos + "vintage_drip_leather_jacket.jpg?v=1773254126" },
+      { number: 2, label: "METAL CLASPS", title: "Black Fireman Clasp Jacket", editorsPick: true,
+        shopUrl: vintageDrip + "fireman-clasp-jacket-premium-faux-leather-boxy-fit",
+        image: photos + "WhatsAppImage2026-07-19at5.29.56PM_2.jpg?v=1784463138" },
+      { number: 3, label: "BURGUNDY BOMBER", title: "Burgundy Faux Leather Bomber Jacket",
+        shopUrl: vintageDrip + "burgundy-faux-leather-bomber-jacket-premium-unisex-streetwear-india",
+        image: photos + "rn-image_picker_lib_temp_1fc6a618-ee3f-4368-8b76-567229b7d9bf.png?v=1791133180" },
+    ],
+  },
+  introduction: "Keep the jeans and tee you already wear. Each of these jackets changes a different part of the outfit.",
+  sections: [
+    { id: "clean-zip", title: "Let the cropped hem set the proportions",
+      paragraphs: ["Try the clean zip with straight blue jeans and a white tee tucked just inside the waistband. Leave the jacket open so the pale strip of cotton breaks up the black. Zip it up and the short hem brings the waist of the jeans into view."] },
+    { id: "metal-clasps", title: "Give the clasps room",
+      paragraphs: ["The silver hardware is what draws me to the fireman jacket. I’d wear it over a charcoal crew neck with washed black denim. Fasten a clasp, skip the necklace and let that one glint of metal catch the light."] },
+    { id: "burgundy-bomber", title: "Bring burgundy into the same outfit",
+      paragraphs: ["Swap in the bomber over an ecru tee and keep the dark trousers. The pale neckline picks out the wine colour, especially in daylight. Let the ribbed hem sit at your waist so the jacket keeps its rounded shape."] },
+  ],
+  lane: "outerwear",
+  laneLabel: "Explore outerwear",
+} satisfies JournalArticle;
+
+// India dates, with an exclusive end. Only the homepage placement expires.
+export function showBlackJacketTeaser(dateKey: string) {
+  return dateKey >= blackJacketEdit.publishedAt && dateKey < "2026-12-15";
+}
+
 export const journalArticles: JournalArticle[] = [
+  blackJacketEdit,
   {
     slug: "why-we-built-trendxee",
     title: "Good clothes. Smaller labels. Less searching.",

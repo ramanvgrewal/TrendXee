@@ -2,6 +2,7 @@ import { pageSeo, notFoundSeo } from "@/lib/seo";
 import { useState } from "react";
 import { createFileRoute, Link, notFound } from "@tanstack/react-router";
 import { JournalCover } from "@/components/JournalCover";
+import { JournalPicks } from "@/components/JournalPicks";
 import { ctaClass } from "@/components/Cta";
 import { findJournalArticle, journalArticles, journalDate, readingMinutes } from "@/content/journal";
 
@@ -14,7 +15,11 @@ export const Route = createFileRoute("/journal/$slug")({
   head: ({ loaderData }) => {
     if (!loaderData) return notFoundSeo();
     const { article } = loaderData;
-    const seo = pageSeo({ title: `${article.seoTitle} — TrendXee Journal`, description: article.excerpt, path: `/journal/${article.slug}`, type: "article" });
+    const cover = article.episode?.products.find(p => p.editorsPick);
+    const seo = pageSeo({
+      title: `${article.seoTitle} — TrendXee Journal`, description: article.excerpt, path: `/journal/${article.slug}`, type: "article",
+      image: cover && article.episode ? { url: cover.image, alt: cover.title, ...article.episode.coverSize } : undefined,
+    });
     return { ...seo, meta: [...seo.meta, { name: "author", content: article.author }, { property: "article:published_time", content: `${article.publishedAt}T00:00:00+05:30` }] };
   },
   component: JournalArticlePage,
@@ -40,13 +45,14 @@ function JournalArticlePage() {
         description: article.excerpt, datePublished: `${article.publishedAt}T00:00:00+05:30`,
         author: { "@type": article.author === "Raman Grewal" ? "Person" : "Organization", name: article.author },
         publisher: { "@type": "Organization", name: "TrendXee", url: "https://www.trendxee.com" },
-        mainEntityOfPage: url, image: "https://www.trendxee.com/og-trendxee.png",
+        mainEntityOfPage: url, image: article.episode?.products.find(p => p.editorsPick)?.image ?? "https://www.trendxee.com/og-trendxee.png",
       }).replace(/</g, "\\u003c") }} />
       <Link to="/journal" className="inline-flex min-h-11 items-center text-sm font-semibold text-ink/70 hover:text-clay">← The Journal</Link>
-      <header className="mx-auto max-w-4xl pb-10 pt-5 sm:pb-14 sm:pt-10">
-        <p className="eyebrow text-clay-ink">{article.category}</p>
+      <header className={article.episode ? "mx-auto max-w-6xl pb-5 pt-3 sm:py-8" : "mx-auto max-w-4xl pb-10 pt-5 sm:pb-14 sm:pt-10"}>
+        <p className="eyebrow text-clay-ink">{article.category}{article.episode && ` / ${article.episode.issue}`}</p>
         <h1 className="mt-5 text-balance font-display text-[clamp(2.7rem,5.5vw,5.5rem)] leading-[1.02] tracking-[-.04em]">{article.title}</h1>
         <p className="mt-6 max-w-2xl text-lg leading-relaxed text-ink/70">{article.excerpt}</p>
+        {article.episode && <p className="mt-2 text-sm text-ink/70">Style inspiration · <a className="font-semibold underline underline-offset-4" href={`https://www.instagram.com/${article.episode.credit.slice(1)}/`}>{article.episode.credit}</a></p>}
         <div className="mt-7 flex flex-wrap items-center justify-between gap-x-6 gap-y-2 border-t border-border pt-5 text-xs text-ink/65">
           <p>{article.author} · <time dateTime={article.publishedAt}>{journalDate(article.publishedAt)}</time> · {readingMinutes(article)} min read</p>
           <div className="flex flex-wrap items-center gap-3">
@@ -55,7 +61,8 @@ function JournalArticlePage() {
           </div>
         </div>
       </header>
-      <div className="mx-auto h-72 max-w-4xl sm:h-96 lg:h-[440px]"><JournalCover article={article} large /></div>
+      {article.episode ? <JournalPicks episode={article.episode} /> :
+        <div className="mx-auto h-72 max-w-4xl sm:h-96 lg:h-[440px]"><JournalCover article={article} large /></div>}
       <div className="mt-10 grid items-start gap-8 lg:mt-16 lg:grid-cols-[220px_minmax(0,1fr)] lg:gap-12">
         <aside className="lg:sticky lg:top-24">
           <details className="rounded-[2px] border border-border p-5 lg:hidden">
