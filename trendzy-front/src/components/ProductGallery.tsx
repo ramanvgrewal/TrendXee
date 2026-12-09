@@ -105,11 +105,11 @@ export function ProductGallery({ images, title, category }: { images: string[]; 
             const i = rail.clientWidth ? Math.round(rail.scrollLeft / rail.clientWidth) : 0;
             if (i !== active && i >= 0 && i < count) setIndex(i);
           }}
-          className="flex aspect-[4/5] max-h-[78svh] w-full snap-x snap-mandatory overflow-x-auto overscroll-x-contain [scrollbar-width:none] lg:hidden [&::-webkit-scrollbar]:hidden"
+          className="flex aspect-[4/5] max-h-[78svh] w-full snap-x snap-mandatory overflow-x-auto overscroll-x-contain [scrollbar-width:none] [@media(orientation:landscape)_and_(max-height:500px)]:max-h-[55svh] lg:hidden [&::-webkit-scrollbar]:hidden"
         >
           {count ? images.map((src, i) => (
             <button key={src} type="button" onClick={() => { setIndex(i); setOpen(true); }} aria-label={`Photo ${i + 1} of ${count}. Open full screen`} className="h-full w-full shrink-0 snap-center">
-              <Img src={src} alt={i === 0 ? title : ""} eager={i === 0} draggable={false} className={`h-full w-full ${fit}`} />
+              <Img src={src} alt={i === 0 ? title : ""} eager={i === 0} draggable={false} className={`h-full w-full ${fit} [@media(orientation:landscape)_and_(max-height:500px)]:object-contain!`} />
             </button>
           )) : (
             <div className="grid h-full w-full place-items-center px-6 text-center text-sm text-ink/60">The store has no photo of this piece.</div>
