@@ -5,6 +5,7 @@ import { Link, useRouter, useRouterState, useSearch } from "@tanstack/react-rout
 import { toast } from "sonner";
 import { Check, X } from "lucide-react";
 import { BookmarkButton } from "@/components/BookmarkButton";
+import { CodNote } from "@/components/CodNote";
 import { ctaClass } from "@/components/Cta";
 import { ProductGallery } from "@/components/ProductGallery";
 import { PairUpWith, isEssentialCategory } from "@/components/PairUpWith";
@@ -25,6 +26,7 @@ import {
 } from "@/components/ui/alert-dialog";
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { audienceLabel, type AudienceFilter } from "@/lib/audience";
+import { archivedPiecesKey, getArchivedPieces, pieceArchiveTarget, type ArchiveTarget } from "@/lib/archiveApi";
 import { indiaDateKey } from "@/lib/daily-board";
 import { compactCount, laneCategories, productKeyOf, type BrandGroup, type BrandPageData } from "@/lib/edit";
 import { removeFeaturedPick, setFeaturedPick } from "@/lib/featured";
@@ -61,6 +63,7 @@ type Target = { kind: "trend"; id: string } | { kind: "piece"; key: string; by: 
 export function ProductViewHost() {
   const search = useSearch({ strict: false }) as ProductSearch;
   const from = useRouterState({ select: (state) => state.location.state?.productFrom });
+  const archive = useRouterState({ select: state => state.location.pathname === "/archive" });
   const close = useCloseProduct();
   const target: Target | null = search.trend
     ? { kind: "trend", id: search.trend }
@@ -75,14 +78,14 @@ export function ProductViewHost() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [id]);
   const shown = target ?? last;
-  const source = from ?? "shared_link";
+  const source = from ?? (archive ? "archive" : "shared_link");
 
   return (
     <ProductSheet open={!!target} onClose={close}>
       {shown?.kind === "trend" ? (
         <TrendTarget key={`t:${shown.id}`} id={shown.id} from={source} onClose={close} />
       ) : shown?.kind === "piece" ? (
-        <PieceTarget key={`p:${shown.by}|${shown.key}`} pieceKey={shown.key} by={shown.by} from={source} />
+        <PieceTarget key={`p:${shown.by}|${shown.key}`} pieceKey={shown.key} by={shown.by} from={source} archive={archive} />
       ) : null}
     </ProductSheet>
   );
@@ -185,11 +188,16 @@ function TrendTarget({ id, from, onClose }: { id: string; from: string; onClose:
   return <Opening />;
 }
 
-function PieceTarget({ pieceKey, by, from }: { pieceKey: string; by: string; from: string }) {
+function PieceTarget({ pieceKey, by, from, archive }: { pieceKey: string; by: string; from: string; archive: boolean }) {
   const queryClient = useQueryClient();
   const query = useQuery({
-    queryKey: pieceQueryKey(by, pieceKey),
+    queryKey: pieceQueryKey(by, pieceKey, archive),
     queryFn: async () => {
+      if (archive) {
+        const saved = await queryClient.fetchQuery({ queryKey: archivedPiecesKey, queryFn: getArchivedPieces, staleTime: 60_000 });
+        const snapshot = saved.find(piece => piece.productKey === pieceKey && piece.brand.toLowerCase() === by.toLowerCase());
+        if (snapshot) return snapshot;
+      }
       const page = await queryClient.fetchQuery(brandPageQuery(by));
       const piece = findPiece(page, pieceKey);
       if (!piece) throw new PieceGone(page.brand);
@@ -198,7 +206,7 @@ function PieceTarget({ pieceKey, by, from }: { pieceKey: string; by: string; fro
     staleTime: 5 * 60_000,
     retry: (failures, error) => !(error instanceof PieceGone) && failures < 1,
   });
-  if (query.data) return <PieceStory piece={query.data} from={from} />;
+  if (query.data) return <PieceStory piece={query.data} from={from} archive={archive} />;
   if (query.error instanceof PieceGone) {
     return <Unavailable title={`This piece has left ${query.error.brand}'s store.`} body="It sold out or was taken down after this link was shared. The rest of the label is still here." brand={query.error.brand} />;
   }
@@ -245,6 +253,7 @@ type StoryData = {
   originalPrice?: number;
   currency?: string;
   shopUrl?: string;
+  cod?: "product" | "brand";
   /** The id clicks are counted under: the trend, or brand:<label> for a catalogue piece. */
   trackId: string;
   shareUrl: string;
@@ -280,6 +289,7 @@ function trendStory(trend: Trend): StoryData {
     originalPrice: u?.originalPrice,
     currency: u?.currency,
     shopUrl: u?.shopUrl,
+    cod: (u?.codAvailable === true || (u?.codAvailable == null && trend.ratingSignals?.codAvailable === true)) ? "product" : undefined,
     trackId: trend.id,
     shareUrl: trendHref(trend),
     rating: { average: trend.userRatingAverage, count: trend.userRatingCount },
@@ -295,9 +305,9 @@ function trendStory(trend: Trend): StoryData {
   };
 }
 
-function PieceStory({ piece, from }: { piece: Piece; from: string }) {
+function PieceStory({ piece, from, archive }: { piece: Piece; from: string; archive: boolean }) {
   // The label's page arrives with the More from section (or was already loaded by the brand page).
-  const { data: page } = useQuery({ ...brandPageQuery(piece.brand), enabled: false });
+  const { data: page } = useQuery({ ...brandPageQuery(piece.brand), enabled: !archive });
   const p = piece.product;
   const category = String(piece.category ?? "").toUpperCase();
   const signals = page?.signals;
@@ -314,6 +324,7 @@ function PieceStory({ piece, from }: { piece: Piece; from: string }) {
     originalPrice: p.originalPrice,
     currency: p.currency,
     shopUrl: p.shopUrl,
+    cod: p.codAvailable === true ? "product" : p.codAvailable == null && page?.codAvailable === true ? "brand" : undefined,
     trackId: `brand:${piece.brand}`.slice(0, 100),
     shareUrl: pieceHref(piece),
     rating: { average: page?.ratingAverage, count: page?.ratingCount },
@@ -321,7 +332,7 @@ function PieceStory({ piece, from }: { piece: Piece; from: string }) {
       ? { handle: page.handle, followers: signals?.followers, postsPerWeek: signals?.postsPerWeek, engagementRate: signals?.engagementRate, score: page.score ?? signals?.trendScore, ...buzzFacts(signals) }
       : null,
   };
-  return <Story key={data.key} data={data} from={from} />;
+  return <Story key={data.key} data={data} from={from} saveTarget={p.shopUrl ? pieceArchiveTarget(piece) : undefined} />;
 }
 
 /** A ranked TrendXee pick: its story, and its outfit, where you can open each pairing in the same view. */
@@ -411,14 +422,7 @@ function TrendSession({ source, from, onClose }: { source: Trend; from: string; 
       data={data}
       from={pairing ? "pair_up" : from}
       back={pairing ? { label: "Back to the look", hint: source.products.underdog?.title || source.name, onBack: back } : undefined}
-      save={
-        <BookmarkButton
-          trendId={current.id}
-          trendName={data.title}
-          variant="full"
-          onUnarchived={() => void queryClient.invalidateQueries({ queryKey: ["archivedTrends"] })}
-        />
-      }
+      saveTarget={data.shopUrl ? { brand: data.brand, productKey: productKeyOf(data.shopUrl) } : { trendId: current.id }}
       footer={isAdmin ? <AdminTools trend={current} onChanged={changed} onDeleted={deleted} /> : undefined}
     >
       <TrendNotes trend={current} />
@@ -445,14 +449,14 @@ function TrendSession({ source, from, onClose }: { source: Trend; from: string; 
 function Story({
   data,
   from,
-  save,
+  saveTarget,
   back,
   children,
   footer,
 }: {
   data: StoryData;
   from: string;
-  save?: ReactNode;
+  saveTarget?: ArchiveTarget;
   back?: { label: string; hint?: string; onBack: () => void };
   children?: ReactNode;
   footer?: ReactNode;
@@ -462,7 +466,7 @@ function Story({
   const off = discountPercent(data.price, data.originalPrice);
   const was = off ? formatPrice(data.originalPrice, data.currency) : null;
   const host = storeHost(data.shopUrl) ?? data.brand;
-  const buy = (className: string) =>
+  const buy = (className: string, compact = false) =>
     data.shopUrl ? (
       <a
         href={retailerHref(data.shopUrl, from)}
@@ -471,7 +475,8 @@ function Story({
         onClick={() => trackProductClick(data.trackId, data.shopUrl!, from)}
         className={className}
       >
-        Buy at {data.brand}
+        <span className="min-w-0 [overflow-wrap:anywhere]" aria-hidden={compact || undefined}>Buy at {compact ? "store" : data.brand}</span>
+        {compact && <span className="sr-only">Buy at {data.brand}</span>}
         <svg viewBox="0 0 20 20" className="size-4 shrink-0" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" aria-hidden>
           <path d="M6 14L14 6M7.5 6H14v6.5" />
         </svg>
@@ -505,6 +510,7 @@ function Story({
                     {data.brand}
                   </Link>
                   <RatingLine brand={data.brand} average={data.rating?.average} count={data.rating?.count} />
+                  {data.cod && <div className="mt-1.5 lg:hidden"><CodNote brand={data.cod === "brand"} compact /></div>}
                 </>
               )}
             </div>
@@ -546,11 +552,13 @@ function Story({
               <p className="mt-5 text-[15px] text-ink/65">The price is on the label's store.</p>
             )}
 
+            {data.cod && <div className={back ? "mt-3" : "mt-3 hidden lg:block"}><CodNote brand={data.cod === "brand"} /></div>}
             <div className="mt-7 hidden items-stretch gap-3 lg:flex">
               {buy("inline-flex min-h-[56px] flex-1 items-center justify-center gap-2.5 bg-ink px-7 text-[16px] font-semibold text-paper transition-colors hover:bg-[var(--signal)] hover:text-[var(--on-signal)]")}
-              {save && <div className="flex [&>button]:h-auto [&>button]:min-h-[56px] [&>button]:px-6">{save}</div>}
+              {saveTarget && <div className="flex [&>button]:h-auto [&>button]:min-h-[56px]">
+                <BookmarkButton target={saveTarget} trendName={data.title} variant="full" />
+              </div>}
             </div>
-            {save && <div className="mt-6 lg:hidden">{save}</div>}
             {data.shopUrl && (
               <p className="mt-3 text-[13px] leading-relaxed text-ink/60">Opens {host} in a new tab. Sizes, stock and the final price are the label's.</p>
             )}
@@ -570,21 +578,22 @@ function Story({
         </div>
       </div>
 
-      {data.shopUrl && (
-        <div className="flex shrink-0 items-center gap-4 border-t border-ink bg-paper px-4 pb-[max(0.75rem,env(safe-area-inset-bottom))] pt-3 lg:hidden">
+      {(data.shopUrl || saveTarget) && (
+        <div className="flex shrink-0 items-center gap-2 border-t border-ink bg-paper pb-[max(0.75rem,env(safe-area-inset-bottom))] pl-[max(0.75rem,env(safe-area-inset-left))] pr-[max(0.75rem,env(safe-area-inset-right))] pt-3 sm:gap-4 sm:pl-[max(1.25rem,env(safe-area-inset-left))] sm:pr-[max(1.25rem,env(safe-area-inset-right))] lg:hidden">
           {price && (
             <p className="flex shrink-0 flex-col">
-              <span className="font-display text-[1.4rem] font-semibold leading-none tabular-nums">{price}</span>
+              <span className="font-display text-[1.2rem] font-semibold leading-none tabular-nums sm:text-[1.4rem]">{price}</span>
               {was && <span className="mt-1 text-[12px] text-ink/55 line-through tabular-nums">{was}</span>}
             </p>
           )}
-          {buy("inline-flex min-h-[52px] min-w-0 flex-1 items-center justify-center gap-2 bg-ink px-5 text-center text-[15px] font-semibold leading-tight text-paper")}
+          {buy("inline-flex min-h-[52px] min-w-0 flex-1 items-center justify-center gap-1.5 bg-ink px-2 text-center text-sm font-semibold leading-tight text-paper sm:px-5", true)}
+          {saveTarget && <BookmarkButton target={saveTarget} trendName={data.title} variant="compact" />}
         </div>
       )}
       <DialogPrimitive.Close
         data-product-close
         aria-label="Close"
-        className="absolute right-3 top-[max(0.75rem,env(safe-area-inset-top))] z-20 grid size-11 place-items-center border border-ink bg-paper text-ink lg:hidden"
+        className="absolute right-[max(0.75rem,env(safe-area-inset-right))] top-[max(0.75rem,env(safe-area-inset-top))] z-20 grid size-11 place-items-center border border-ink bg-paper text-ink lg:hidden"
       >
         <X className="size-5" aria-hidden />
       </DialogPrimitive.Close>

@@ -246,6 +246,7 @@ public class EditController {
         p.put("imageUrls", images);
         p.put("audience", statedBy(d));
         p.put("available", d.get("available"));
+        if (d.get("codAvailable") instanceof Boolean cod) p.put("codAvailable", cod);
         return p;
     }
 
@@ -316,6 +317,7 @@ public class EditController {
                     // The same piece is already on a card: the store's own answer on who it is for wins.
                     Map<String, Object> card = cards.get(key);
                     if (card != null && card.get("audience") == null && p.get("audience") != null) card.put("audience", p.get("audience"));
+                    if (card != null && p.get("codAvailable") instanceof Boolean cod) card.put("codAvailable", cod);
                     continue;
                 }
                 String sub = Objects.toString(d.get("subcategory"), "");
@@ -339,6 +341,12 @@ public class EditController {
         groups.addAll(added);
     }
 
+    @SuppressWarnings("unchecked")
+    static boolean offersCod(List<Map<String, Object>> groups) {
+        return groups.stream().flatMap(group -> ((List<Map<String, Object>>) group.get("products")).stream())
+                .anyMatch(product -> Boolean.TRUE.equals(product.get("codAvailable")));
+    }
+
     @Operation(summary = "A brand's catalogue", description = "Every visible card for the brand, each with its whole subcategory pool.")
     @GetMapping("/brand")
     @SuppressWarnings("unchecked")
@@ -359,7 +367,8 @@ public class EditController {
                 new Document("$sort", new Document("trendScore", -1).append("_id", 1)),
                 new Document("$project", new Document("category", 1).append("subcategory", 1).append("trendScore", 1)
                         .append("brandInstagramHandle", 1).append("brandHypeSignals", 1).append("productRefreshedAt", 1)
-                        .append("signalProducts.underdog", 1).append("underdogProductsPool", 1)));
+                        .append("signalProducts.underdog", 1).append("underdogProductsPool", 1)
+                        .append("ratingSignals.codAvailable", 1)));
         Pattern cold = Pattern.compile(coldSeason() ? WINTER : SUMMER);
         return mongo.getCollection("trends")
                 .flatMapMany(c -> Flux.from(c.aggregate(pipeline)))
@@ -392,6 +401,8 @@ public class EditController {
                         Document sp = d.get("signalProducts", Document.class);
                         Map<String, Object> pick = product(sp == null ? null : sp.get("underdog"));
                         if (pick == null) continue;
+                        var rating = d.get("ratingSignals", Document.class);
+                        if (rating != null && Boolean.TRUE.equals(rating.get("codAvailable"))) pick.putIfAbsent("codAvailable", true);
                         List<Map<String, Object>> pool = new ArrayList<>();
                         Set<String> urls = new HashSet<>();
                         pool.add(pick); urls.add((String) pick.get("shopUrl"));
@@ -447,6 +458,7 @@ public class EditController {
                                         .ifPresent(n -> result.put("storeTotal", n));
                                 // Who the label's whole store says its products are for, for pieces that say nothing.
                                 result.put("storeAudience", storeAudience(catalogues));
+                                if (offersCod(groups)) result.put("codAvailable", true);
                                 result.put("seasonPick", pick);
                                 result.put("groups", groups);
                                 return result;

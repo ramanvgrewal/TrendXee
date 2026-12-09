@@ -55,7 +55,8 @@ export const brandPageQuery = (brand: string) => ({
   staleTime: 5 * 60_000,
 });
 
-export const pieceQueryKey = (brand: string, key: string) => ["product-piece", brand.trim().toLowerCase(), key] as const;
+export const pieceQueryKey = (brand: string, key: string, archived = false) =>
+  [archived ? "archived-product-piece" : "product-piece", brand.trim().toLowerCase(), key] as const;
 
 /** A piece that is no longer in the label's store (sold out or removed since the link was shared). */
 export class PieceGone extends Error {
@@ -119,7 +120,7 @@ export function useProductView() {
     },
     openPiece(piece: Piece, from: string) {
       const key = productKeyOf(piece.product.shopUrl);
-      queryClient.setQueryData(pieceQueryKey(piece.brand, key), piece);
+      queryClient.setQueryData(pieceQueryKey(piece.brand, key, from === "archive"), piece);
       show({ piece: key, by: piece.brand }, from);
     },
   };

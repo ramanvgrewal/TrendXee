@@ -4,6 +4,7 @@ import { createFileRoute, Link, notFound, useNavigate, useRouter, type ErrorComp
 import { brandPageQuery, inPlace, pickTrendId, pieceHref, useProductView, type Piece } from "@/lib/product-view";
 import { pageSeo } from "@/lib/seo";
 import { Img } from "@/components/Img";
+import { CodNote } from "@/components/CodNote";
 import { StoreTile } from "@/components/edit/EditTiles";
 import { BrandReviews, HeroRating, useBrandRating } from "@/components/edit/BrandReviews";
 import { AudienceSwitch } from "@/components/AudienceSwitch";
@@ -290,6 +291,7 @@ function BrandView({ data, name, laneId, tabName, pieceKey, audience }: { data: 
             {totalPieces.toLocaleString("en-IN")} {splits && shopFor !== "ALL" ? `${audiencePossessive(shopFor)} ` : ""}{totalPieces === 1 ? "piece" : "pieces"} in {shelves.length} {shelves.length === 1 ? "style" : "styles"}
           </span>
         )}
+        {data.codAvailable === true && <div className="basis-full lg:hidden"><CodNote brand compact /></div>}
       </div>
 
       <section className="grid gap-10 py-10 lg:grid-cols-2 lg:gap-12">
@@ -313,6 +315,7 @@ function BrandView({ data, name, laneId, tabName, pieceKey, audience }: { data: 
             {score ? <span className="bg-[var(--signal)] px-2.5 py-1.5 text-[13px] font-semibold text-[var(--on-signal)]">Hype score {score.toFixed(1)}</span> : null}
           </div>
           <h1 className="break-words font-display text-[clamp(4rem,9vw,8.5rem)] font-bold leading-[0.88] tracking-[-0.045em]">{data.brand}</h1>
+          {data.codAvailable === true && <div className="hidden lg:block"><CodNote brand /></div>}
           <div className="flex flex-col gap-4">
             {data.handle && (
               <p className="flex flex-wrap items-baseline gap-x-3 gap-y-1">

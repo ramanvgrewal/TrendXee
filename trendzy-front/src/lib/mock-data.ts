@@ -31,6 +31,7 @@ export interface ProductMatch {
   imageUrls?: string[];
   shopUrl: string;
   audience?: ProductAudience;
+  codAvailable?: boolean;
 }
 
 export interface BrandProducts {

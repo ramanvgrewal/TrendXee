@@ -1,12 +1,11 @@
 import { pageSeo } from "@/lib/seo";
 import { useState } from "react";
 import { createFileRoute, Link } from "@tanstack/react-router";
-import { useQuery, useQueryClient } from "@tanstack/react-query";
+import { useQuery } from "@tanstack/react-query";
 import { TrendBoard } from "@/components/TrendBoard";
 import { AuthModal } from "@/components/AuthModal";
 import { Cta, CtaArrow, ctaClass } from "@/components/Cta";
-import { getArchivedTrends } from "@/lib/archiveApi";
-import type { Trend } from "@/lib/mock-data";
+import { archivedPiecesKey, archivedTrendsKey, getArchivedPieces, getArchivedTrends } from "@/lib/archiveApi";
 import { currentUserQuery } from "@/lib/user";
 
 export const Route = createFileRoute("/archive")({
@@ -14,28 +13,27 @@ export const Route = createFileRoute("/archive")({
   component: ArchivePage,
 });
 
-type Archived = { id: string; trendSnapshot: Trend };
-
 function ArchivePage() {
-  const queryClient = useQueryClient();
   const { data: user, isLoading: isUserLoading } = useQuery(currentUserQuery);
   const isAuthenticated = !!user;
   const [authOpen, setAuthOpen] = useState(false);
 
-  const {
-    data: items = [],
-    isLoading: isArchiveLoading,
-    isError: error,
-    refetch: fetchArchive,
-  } = useQuery<Archived[]>({
-    queryKey: ["archivedTrends"],
+  const trends = useQuery({
+    queryKey: archivedTrendsKey,
     queryFn: getArchivedTrends,
     enabled: isAuthenticated,
     staleTime: 60_000,
   });
-
-  const loading = isUserLoading || (isAuthenticated && isArchiveLoading);
-  const trends = items.map((i) => i.trendSnapshot);
+  const pieces = useQuery({
+    queryKey: archivedPiecesKey,
+    queryFn: getArchivedPieces,
+    enabled: isAuthenticated,
+    staleTime: 60_000,
+  });
+  const loading = isUserLoading || trends.isLoading || pieces.isLoading;
+  const error = trends.isError || pieces.isError;
+  const items = [...(trends.data ?? []), ...(pieces.data ?? [])].sort((a, b) => Date.parse(b.archivedAt) - Date.parse(a.archivedAt));
+  const retry = () => { if (trends.isError) void trends.refetch(); if (pieces.isError) void pieces.refetch(); };
 
   return (
     <div className="mx-auto w-full max-w-[1440px] px-5 pb-28 pt-12 sm:px-8 lg:pt-20">
@@ -48,9 +46,9 @@ function ArchivePage() {
             </span>
           </h1>
         </div>
-        {isAuthenticated && !loading && !error && trends.length > 0 && (
+        {isAuthenticated && !loading && !error && items.length > 0 && (
           <p className="meta">
-            {trends.length} saved {trends.length === 1 ? "piece" : "pieces"}
+            {items.length} saved {items.length === 1 ? "piece" : "pieces"}
           </p>
         )}
       </div>
@@ -71,17 +69,17 @@ function ArchivePage() {
               </Cta>
             }
           />
-        ) : error ? (
+        ) : error && items.length === 0 ? (
           <Notice
             title="Your archive didn't load."
             body="We couldn't reach your saved pieces just now. They're safe — try again in a moment."
             action={
-              <button type="button" onClick={() => fetchArchive()} className={ctaClass("primary")}>
+              <button type="button" onClick={retry} className={ctaClass("primary")}>
                 Try again
               </button>
             }
           />
-        ) : trends.length === 0 ? (
+        ) : items.length === 0 ? (
           <Notice
             title="Nothing saved yet."
             body="Start with a lane that's close to your wardrobe and save what catches your eye."
@@ -97,12 +95,10 @@ function ArchivePage() {
             <p className="mb-10 max-w-2xl text-[14px] leading-relaxed text-ink/70">
               Saved pieces stay here even after they leave TrendXee. Removing one that has left can't be undone.
             </p>
-            <TrendBoard
-              trends={trends}
-              from="archive"
-              archivedContext
-              onUnarchived={() => void queryClient.invalidateQueries({ queryKey: ["archivedTrends"] })}
-            />
+            {error && <p role="status" className="mb-4 text-sm text-ink/75">
+              Some saved pieces couldn’t load. <button type="button" onClick={retry} className="min-h-11 font-semibold underline underline-offset-4">Try again</button>
+            </p>}
+            <TrendBoard items={items} />
           </>
         )}
       </div>

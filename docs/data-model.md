@@ -13,12 +13,20 @@ Atlas manually. PostgreSQL account data belongs to the business API.
 | `outfit_recommendations` | Explicit local review workflow; saved complete outfit sets |
 | `outfit_events` | Catalog API; signed, expiring outfit interaction events |
 | `archived_trends` | Catalog API; user saves |
+| `archived_pieces` | Catalog API; saved catalogue product snapshots keyed by account and canonical store URL |
 | `brand_reviews`, `brand_stats` | Catalog API; community reviews and rating aggregates |
 | `brand_ratings` | Catalog API; one rating per user per brand (`userId|brand`), so a repeat rating replaces the earlier vote |
 | `featured_picks` | Catalog API; admin-chosen homepage lead, one document per India date (`_id` = `yyyy-MM-dd`) |
 | `product_clicks` | Business API; retailer-link analytics, stored in PostgreSQL (Neon), not MongoDB |
 
 Missing optional collections are created when a feature first writes data.
+
+The website reads saved catalogue snapshots from authenticated `GET /api/v2/archive/pieces`.
+To save, send `POST /api/v2/archive/pieces` with `brand` and `productKey`. The API finds
+the current piece in the named brand's catalogue and takes its own snapshot.
+Remove it with `DELETE /api/v2/archive/pieces?key=...`. Existing ranked snapshots
+are still read through `/api/v2/archive/trends`. To remove one exact ranked snapshot
+from the archive, use `DELETE /api/v2/archive/trends/saved/{id}`.
 
 ## Trend document
 
@@ -53,6 +61,8 @@ and original `imageUrl`/`imageUrls`. `originalPrice` is optional. Audience is
 `MEN`, `WOMEN` or `UNISEX`; `audienceSource` records the evidence. Unknown legacy
 audiences are read as Unisex. Optional `available`, `inStock`, `availability` and
 `stockCheckedAt` retain retailer inventory evidence. Unknown stock is not confirmed stock.
+`codAvailable` records retailer evidence when present. The brand page advertises
+cash on delivery for eligible orders if its catalogue has a positive COD record.
 
 Retailer attributes can be strings, lists or structured values. Keep those flexible
 fields and the legacy gender aliases until an explicit migration is reviewed.
