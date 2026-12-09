@@ -1,5 +1,7 @@
 # Journal publishing
 
+Historical launch notes. The Journal and its public routes have been retired.
+
 The initial blog lives at `/journal`, with article pages at `/journal/:slug`. It is styled with TrendXee's existing typography, clay palette and light/dark themes. Articles render on the server and work independently of the product API. The sitemap reads the same article list, so adding an article adds its URL automatically.
 
 ## Publish an article now

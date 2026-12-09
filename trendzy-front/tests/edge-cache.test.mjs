@@ -11,7 +11,7 @@ const html = (status = 200, headers = {}) => new Response('<!doctype html>', { s
 const get = (path, method = 'GET') => new Request(`https://www.trendxee.com${path}`, { method });
 
 test('pages that are the same for everyone are kept on the CDN', async () => {
-  for (const path of ['/', '/brand/SNITCH?audience=MEN', '/aesthetic/tees', '/journal/why-we-built-trendxee']) {
+  for (const path of ['/', '/brand/SNITCH?audience=MEN', '/aesthetic/tees', '/about']) {
     const response = withEdgeCache(get(path), html());
     assert.equal(response.headers.get('vercel-cdn-cache-control'), EDGE_CACHE);
     assert.equal(response.status, 200);

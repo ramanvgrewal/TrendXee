@@ -36,19 +36,6 @@ export const Route = createFileRoute("/trending-streetwear")({
   component: StreetwearPage,
 });
 
-const guides = [
-  {
-    slug: "how-to-style-baggy-jeans",
-    title: "How to style baggy jeans",
-    description: "Balance wider denim with tees, layers and shoes you already own.",
-  },
-  {
-    slug: "choosing-a-tee-for-layering",
-    title: "Choose a tee for layering",
-    description: "Check the neckline, sleeves, length and fabric before adding a jacket.",
-  },
-];
-
 function StreetwearPage() {
   const { covers } = Route.useLoaderData();
 
@@ -113,27 +100,10 @@ function StreetwearPage() {
         </ul>
       </section>
 
-      <section aria-labelledby="streetwear-guides-title" className="mt-20">
-        <p className="eyebrow text-clay-ink">From the Journal</p>
-        <h2 id="streetwear-guides-title" className="mt-3 font-display text-4xl leading-tight tracking-tight">
-          Put the pieces together.
-        </h2>
-        <div className="mt-7 grid gap-5 md:grid-cols-2">
-          {guides.map((guide) => (
-            <Link key={guide.slug} to="/journal/$slug" params={{ slug: guide.slug }} search={{ audience: undefined }}
-              className="group rounded-[2px] border border-border p-6 transition-colors hover:bg-raised sm:p-8">
-              <h3 className="font-display text-2xl leading-snug group-hover:text-clay-ink">
-                {guide.title} <span aria-hidden>↗</span>
-              </h3>
-              <p className="mt-4 text-base leading-relaxed text-ink/70">{guide.description}</p>
-            </Link>
-          ))}
-        </div>
-        <p className="mt-8 max-w-2xl text-sm leading-relaxed text-ink/70">
-          TrendXee is a fashion discovery platform. Product links take you to the retailer, which
-          handles pricing, availability, delivery and returns.
-        </p>
-      </section>
+      <p className="mt-8 max-w-2xl text-sm leading-relaxed text-ink/70">
+        TrendXee is a fashion discovery platform. Product links take you to the retailer, which
+        handles pricing, availability, delivery and returns.
+      </p>
     </div>
   );
 }

@@ -89,11 +89,6 @@ export function SiteFooter() {
               </Link>
             </li>
             <li>
-              <Link to="/journal" className={linkClass}>
-                Journal
-              </Link>
-            </li>
-            <li>
               <Link to="/archive" className={linkClass}>
                 Archive
               </Link>

@@ -46,7 +46,7 @@ and release checks.
 
 Use the root README commands, or run `powershell -File scripts/verify.ps1` on
 Windows. Frontend checks cover catalog normalization, filters, pagination, prices,
-the daily board, reviewed pairings, Journal and GA4 configuration. Java tests use
+the daily board, reviewed pairings and GA4 configuration. Java tests use
 mocks and fixtures; they do not write the owner's local database or Atlas.
 
 For visible changes, inspect desktop and mobile, keyboard navigation, empty/error
