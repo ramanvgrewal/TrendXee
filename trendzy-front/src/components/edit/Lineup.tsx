@@ -1,4 +1,3 @@
-import { WeeklyPickLabel } from "@/components/WeeklyBrandPick";
 import { Fragment } from "react";
 import { Link } from "@tanstack/react-router";
 import { SectionTitle } from "@/components/edit/SectionTitle";
@@ -39,7 +38,6 @@ export function Lineup({ brands, total, season = "WINTER" }: { brands: HeatBrand
                   className="rounded-[2px] [overflow-wrap:anywhere] transition-colors duration-200 hover:text-[var(--signal)] focus-visible:text-[var(--signal)]"
                 >
                   {b.brand}
-                  <WeeklyPickLabel brand={b.brand} />
                 </Link>
               </li>
               {i < brands.length - 1 && (

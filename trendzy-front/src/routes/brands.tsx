@@ -1,4 +1,3 @@
-import { WeeklyPickLabel } from "@/components/WeeklyBrandPick";
 import { useEffect, useMemo, useState } from "react";
 import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
 import { AudienceSwitch } from "@/components/AudienceSwitch";
@@ -139,7 +138,6 @@ function BrandsPage() {
                     </span>
                     <span className="min-w-0">
                       <span className="block truncate font-display text-[clamp(1.25rem,2vw,1.7rem)] font-bold leading-tight tracking-[-0.02em] group-hover/row:text-[var(--signal)]">{b.brand}</span>
-                      <WeeklyPickLabel brand={b.brand} />
                       <span className="flex min-w-0 items-center gap-3 text-[14px] text-ink/60">
                         {b.handle && <span className="truncate">@{b.handle}</span>}
                         <RatingChip average={b.ratingAverage} count={b.ratingCount} className="shrink-0" />

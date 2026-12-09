@@ -83,7 +83,7 @@ export const blackJacketEdit = {
   laneLabel: "Explore outerwear",
 } satisfies JournalArticle;
 
-// The homepage teaser and weekly brand placements share this India-date window.
+// India dates, with an exclusive end. Only the homepage placement expires.
 export function showBlackJacketTeaser(dateKey: string) {
   return dateKey >= blackJacketEdit.publishedAt && dateKey < "2026-12-15";
 }

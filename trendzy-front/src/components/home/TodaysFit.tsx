@@ -1,4 +1,3 @@
-import { WeeklyPickLabel } from "@/components/WeeklyBrandPick";
 import { useEffect, useRef, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { Img } from "@/components/Img";
@@ -133,7 +132,7 @@ export function TodaysFit({ season, dateKey }: { season: Trend[]; dateKey: strin
                       {label}
                     </span>
                   </div>
-                  <p className="mt-3 truncate text-[13px] font-semibold sm:mt-4">{product.brandName || "Indie label"}<WeeklyPickLabel brand={product.brandName} /></p>
+                  <p className="mt-3 truncate text-[13px] font-semibold sm:mt-4">{product.brandName || "Indie label"}</p>
                   <h3 className="mt-1 line-clamp-2 text-[15px] leading-snug group-hover/fit:underline group-hover/fit:decoration-ink/30 group-hover/fit:underline-offset-4">
                     {product.title || trend.name}
                   </h3>

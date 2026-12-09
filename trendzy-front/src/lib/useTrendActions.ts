@@ -9,7 +9,6 @@ import {
   updateTrendScore,
 } from "@/lib/archiveApi";
 import { businessApiFetch } from "@/lib/api";
-import { trackEpisodeRetailerClick } from "@/lib/episode-attribution";
 import { currentUserQuery } from "@/lib/user";
 import type { Trend } from "@/lib/mock-data";
 
@@ -63,7 +62,6 @@ export function useToggleArchive(trendId: string, onUnarchived?: () => void) {
 
 /** `source` names where the click happened (max 50 chars), e.g. "hero" or "todays-fit". */
 export function trackProductClick(trendId: string, url: string, source = "underdog") {
-  trackEpisodeRetailerClick(source);
   if (typeof window !== 'undefined') window.dispatchEvent(new CustomEvent('trendxee:outfit-action', { detail: { trendId, type: 'SHOP_CLICK' } }));
   businessApiFetch("/api/analytics/click", {
     method: "POST",

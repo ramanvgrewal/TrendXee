@@ -3,7 +3,6 @@ import { useEffect } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { createFileRoute, Link, useRouter } from "@tanstack/react-router";
 import { JournalCover } from "@/components/JournalCover";
-import { WeeklyPickLink } from "@/components/WeeklyBrandPick";
 import { blackJacketEdit, showBlackJacketTeaser } from "@/content/journal";
 import { TodaysFit } from "@/components/home/TodaysFit";
 import { OUTFITS_ENABLED } from "@/lib/features";
@@ -101,7 +100,6 @@ function Home() {
     <div className="relative">
       <ScrollProgress />
       <HeroRail backdrop={season.items} season={season.season} pieces={totalPieces} labels={labels} />
-      <WeeklyPickLink home />
       <Lineup brands={heat.brands} total={labels} season={season.season} />
       <EditGallery items={season.items.slice(0, 12)} season={season.season} />
       {showBlackJacketTeaser(dateKey) && (

@@ -6,7 +6,7 @@ import ts from 'typescript';
 
 const source = await readFile(new URL('../src/lib/google-analytics.ts', import.meta.url), 'utf8');
 const code = ts.transpileModule(source, { compilerOptions: { module: ts.ModuleKind.ESNext } }).outputText;
-const { GOOGLE_ANALYTICS_ID, googleAnalyticsBootstrap, trackGoogleEvent } = await import(`data:text/javascript;base64,${Buffer.from(code).toString('base64')}`);
+const { GOOGLE_ANALYTICS_ID, googleAnalyticsBootstrap } = await import(`data:text/javascript;base64,${Buffer.from(code).toString('base64')}`);
 function boot(hostname, preference) {
   const scope = { location: { hostname }, localStorage: { getItem: () => preference } };
   scope.window = scope;
@@ -33,20 +33,4 @@ test('development traffic and the existing analytics opt-out stay disabled', () 
   }
   assert.equal(boot('trendxee.com', 'off')[`ga-disable-${GOOGLE_ANALYTICS_ID}`], true);
   assert.equal(boot('trendxee.com', null)[`ga-disable-${GOOGLE_ANALYTICS_ID}`], false);
-});
-
-test('custom events use the existing GA4 tag only when analytics is enabled', () => {
-  const placement = { editorial_placement: 'outerwear_lane' };
-  try {
-    globalThis.window = boot('trendxee.com', null);
-    trackGoogleEvent('editorial_click', placement);
-    assert.deepEqual(Array.from(window.dataLayer[2]), ['event', 'editorial_click', placement]);
-    for (const [host, preference] of [['localhost', null], ['trendxee.com', 'off']]) {
-      globalThis.window = boot(host, preference);
-      trackGoogleEvent('editorial_click', placement);
-      assert.equal(window.dataLayer.length, 2);
-    }
-  } finally {
-    delete globalThis.window;
-  }
 });

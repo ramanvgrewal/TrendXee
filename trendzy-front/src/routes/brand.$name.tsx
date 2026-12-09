@@ -1,8 +1,3 @@
-import { useWeeklyPickForBrand } from "@/components/WeeklyBrandPick";
-import { useEpisodePlacement } from "@/components/useEpisodePlacement";
-import { blackJacketEdit } from "@/content/journal";
-import { episodeClickSource, episodePlacement, type EpisodePlacement } from "@/lib/episode-attribution";
-import { trackProductClick } from "@/lib/useTrendActions";
 import { useEffect, useRef, useState } from "react";
 import { useQueryClient } from "@tanstack/react-query";
 import { createFileRoute, Link, notFound, useNavigate, useRouter, type ErrorComponentProps } from "@tanstack/react-router";
@@ -27,13 +22,11 @@ const LANE_IDS = new Set(aesthetics.map((a) => a.id));
 export const Route = createFileRoute("/brand/$name")({
   // ?lane=outerwear: arrived from a lane, so show that lane's subcategories first (the page itself keeps one URL for search engines).
   // ?tab=Baggy Jeans: arrived from a search, so open on that subcategory.
-  validateSearch: (search: Record<string, unknown>): { lane?: string; tab?: string; via?: EpisodePlacement } => {
+  validateSearch: (search: Record<string, unknown>): { lane?: string; tab?: string } => {
     const tab = typeof search.tab === "string" && search.tab.trim() && search.tab.length <= 80 ? search.tab.trim() : undefined;
-    const via = episodePlacement(search.via);
     return {
       ...(typeof search.lane === "string" && LANE_IDS.has(search.lane) ? { lane: search.lane } : {}),
       ...(tab ? { tab } : {}),
-      ...(via ? { via } : {}),
     };
   },
   loader: async ({ params }) => {
@@ -200,20 +193,15 @@ function BrandError({ reset }: ErrorComponentProps) {
 function BrandPage() {
   const data = Route.useLoaderData();
   const { name } = Route.useParams();
-  const { lane: rawLane, tab, piece, via: rawVia } = Route.useSearch();
+  const { lane: rawLane, tab, piece } = Route.useSearch();
   // The router also hands on raw URL values this route's validator dropped (?lane=5 arrives as a number).
   const lane = typeof rawLane === "string" && LANE_IDS.has(rawLane) ? rawLane : undefined;
-  const via = episodePlacement(rawVia);
   const audience = useAudience();
   // Tabs and paging start fresh for each label, lane, requested tab and fit.
-  return <BrandView key={`${data.brand}|${lane ?? ""}|${tab ?? ""}|${audience}`} data={data} name={name} laneId={lane} tabName={tab} pieceKey={piece} audience={audience} via={via} />;
+  return <BrandView key={`${data.brand}|${lane ?? ""}|${tab ?? ""}|${audience}`} data={data} name={name} laneId={lane} tabName={tab} pieceKey={piece} audience={audience} />;
 }
 
-function BrandView({ data, name, laneId, tabName, pieceKey, audience, via }: { data: BrandPageData; name: string; laneId?: string; tabName?: string; pieceKey?: string; audience: AudienceFilter; via?: EpisodePlacement }) {
-  const weekly = useWeeklyPickForBrand(data.brand);
-  const hasEpisode = data.brand.toLowerCase() === blackJacketEdit.episode.brand.toLowerCase();
-  const episode = useEpisodePlacement(hasEpisode ? "brand_episode" : undefined);
-  const editorialSource = hasEpisode && via ? episodeClickSource(via) : undefined;
+function BrandView({ data, name, laneId, tabName, pieceKey, audience }: { data: BrandPageData; name: string; laneId?: string; tabName?: string; pieceKey?: string; audience: AudienceFilter }) {
   const navigate = useNavigate({ from: Route.fullPath });
   const all = data.groups;
   const cats = laneId ? laneCategories(laneId) : [];
@@ -280,12 +268,8 @@ function BrandView({ data, name, laneId, tabName, pieceKey, audience, via }: { d
     : null;
   const openHero = () => {
     if (!heroPiece) return;
-    const from = editorialSource ?? "brand_page_hero";
-    if (hero?.trendId) openTrend(hero.trendId, from);
-    else openPiece(heroPiece, from);
-  };
-  const recordStoreVisit = () => {
-    if (store && editorialSource) trackProductClick(`brand:${data.brand}`, store, editorialSource);
+    if (hero?.trendId) openTrend(hero.trendId, "brand_page_hero");
+    else openPiece(heroPiece, "brand_page_hero");
   };
 
   return (
@@ -329,7 +313,6 @@ function BrandView({ data, name, laneId, tabName, pieceKey, audience, via }: { d
             {score ? <span className="bg-[var(--signal)] px-2.5 py-1.5 text-[13px] font-semibold text-[var(--on-signal)]">Hype score {score.toFixed(1)}</span> : null}
           </div>
           <h1 className="break-words font-display text-[clamp(4rem,9vw,8.5rem)] font-bold leading-[0.88] tracking-[-0.045em]">{data.brand}</h1>
-          {weekly && <p className="text-sm font-semibold text-clay-ink">TrendXee pick of the week</p>}
           <div className="flex flex-col gap-4">
             {data.handle && (
               <p className="flex flex-wrap items-baseline gap-x-3 gap-y-1">
@@ -360,16 +343,7 @@ function BrandView({ data, name, laneId, tabName, pieceKey, audience, via }: { d
             <a href="#shop" className="inline-flex min-h-[52px] items-center bg-ink px-7 text-[15px] font-semibold text-paper hover:opacity-85">
               {lane ? `Shop ${laneNoun(lane.id)}` : "Shop every piece"}
             </a>
-            {store && <a href={retailerHref(store, editorialSource ?? "brand_page_store")} target="_blank" rel="noopener"
-              onClick={recordStoreVisit} onAuxClick={event => { if (event.button === 1) recordStoreVisit(); }}
-              className="inline-flex min-h-[52px] items-center border border-ink px-7 text-[15px] font-semibold hover:bg-ink hover:text-paper">Visit store ↗</a>}
-            {hasEpisode && (
-              <Link to="/journal/$slug" params={{ slug: blackJacketEdit.slug }} search={{ via: "brand_episode" }} hash="jackets"
-                ref={episode.ref} onClick={episode.recordClick} onAuxClick={event => { if (event.button === 1) episode.recordClick(); }}
-                className={`inline-flex min-h-11 items-center gap-2 text-sm font-semibold text-clay-ink ${textLink}`}>
-                See the three jackets from {blackJacketEdit.episode.issue} <span aria-hidden>→</span>
-              </Link>
-            )}
+            {store && <a href={retailerHref(store, "brand_page_store")} target="_blank" rel="noopener" className="inline-flex min-h-[52px] items-center border border-ink px-7 text-[15px] font-semibold hover:bg-ink hover:text-paper">Visit store ↗</a>}
           </div>
         </div>
       </section>
@@ -430,7 +404,7 @@ function BrandView({ data, name, laneId, tabName, pieceKey, audience, via }: { d
                 category={category}
                 subcategory={subcategory}
                 trendId={pickTrendId(data, p)}
-                from={editorialSource ?? (lane ? "brand_page_lane" : "brand_page")}
+                from={lane ? "brand_page_lane" : "brand_page"}
                 badge={seasonPick && seasonPick.shopUrl === p.shopUrl ? "Season pick" : isPick ? "Top pick" : undefined}
               />
             ))}

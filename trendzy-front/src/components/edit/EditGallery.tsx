@@ -1,4 +1,3 @@
-import { WeeklyPickLabel } from "@/components/WeeklyBrandPick";
 import { useEffect, useRef, useState } from "react";
 import { m, useScroll, useTransform } from "framer-motion";
 import { Img } from "@/components/Img";
@@ -38,7 +37,7 @@ function Card({ trend, rank, width, from }: { trend: Trend; rank: number; width:
       <div className="relative mt-[clamp(2.3rem,3.9vw,3.6rem)] aspect-[3/4] overflow-hidden bg-cream">
         <Img src={u.imageUrl} alt={`${u.title} by ${u.brandName}`} className={`h-full w-full ${productImageFit(trend.aestheticId)} transition-transform duration-700 group-hover/card:scale-[1.04]`} />
       </div>
-      <p className="mt-4 font-display text-[clamp(1.2rem,1.7vw,1.5rem)] font-semibold leading-tight group-hover/card:text-[var(--signal)]">{u.brandName}<WeeklyPickLabel brand={u.brandName} /></p>
+      <p className="mt-4 font-display text-[clamp(1.2rem,1.7vw,1.5rem)] font-semibold leading-tight group-hover/card:text-[var(--signal)]">{u.brandName}</p>
       <p className="mt-1 line-clamp-2 text-[15px] leading-snug text-ink/75">{u.title}</p>
       {price && (
         <p className="mt-2 flex items-baseline gap-2.5 text-[16px] font-semibold tabular-nums">
