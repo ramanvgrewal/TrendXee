@@ -2,8 +2,6 @@ import { useState } from "react";
 import { Link } from "@tanstack/react-router";
 import { useQuery } from "@tanstack/react-query";
 import { Img } from "@/components/Img";
-import { useWeeklyPickForBrand, WeeklyPickLabel } from "@/components/WeeklyBrandPick";
-import { useEpisodePlacement } from "@/components/useEpisodePlacement";
 import { productKeyOf } from "@/lib/edit";
 import { formatPrice } from "@/lib/format";
 import { oneBrandQuery, type Maker, type MakerPiece } from "@/lib/search";
@@ -57,21 +55,6 @@ export function BrandRow({ maker, compact = false, onNavigate, query, audience }
   maker: Maker; compact?: boolean; onNavigate?: () => void; query?: string; audience?: AudienceFilter;
 }) {
   const tab = leadingSubcategory(maker.pieces);
-  const weekly = useWeeklyPickForBrand(maker.brand);
-  const jacketMatches = weekly && query && /\b(?:jackets?|leather)\b/i.test(query)
-    ? maker.pieces.filter(piece => piece.category?.toUpperCase() === "OUTERWEAR" && /\bjackets?\b/i.test(`${piece.title} ${piece.subcategory ?? ""}`))
-    : [];
-  const jackets = useEpisodePlacement(jacketMatches.length ? "jacket_search" : undefined);
-  const matchingJacketsLink = jacketMatches.length > 0 && (
-    <Link to="/brand/$name" params={{ name: maker.brand }}
-      search={(previous) => ({ audience: audience === "ALL" ? undefined : audience ?? previous.audience, lane: "outerwear", tab: leadingSubcategory(jacketMatches), via: "jacket_search" })}
-      hash="shop" ref={jackets.ref}
-      onClick={() => { jackets.recordClick(); onNavigate?.(); }}
-      onAuxClick={event => { if (event.button === 1) jackets.recordClick(); }}
-      className="inline-flex min-h-11 items-center gap-2 text-sm font-semibold text-clay-ink underline underline-offset-4">
-      See matching jackets <span aria-hidden>→</span>
-    </Link>
-  );
   const hype = hypeLabel(maker.score);
   // "Show all": every matching piece from this brand, loaded here instead of leaving the results.
   const [expanded, setExpanded] = useState(false);
@@ -89,12 +72,11 @@ export function BrandRow({ maker, compact = false, onNavigate, query, audience }
     return (
       <li className="px-3 py-2">
         <div className="flex items-baseline justify-between gap-3">
-          {brandLink("min-w-0 truncate font-display text-lg font-bold hover:text-[var(--signal)]", <>{maker.brand}<WeeklyPickLabel brand={maker.brand} /></>)}
+          {brandLink("min-w-0 truncate font-display text-lg font-bold hover:text-[var(--signal)]", maker.brand)}
           <span className="shrink-0 text-[13px] tabular-nums text-ink/60">
             {hype && <>{hype} · </>}{maker.count} {maker.count === 1 ? "match" : "matches"}
           </span>
         </div>
-        {matchingJacketsLink}
         <div className="mt-2 grid grid-cols-4 gap-2">
           {maker.pieces.slice(0, 4).map((p) => <PieceLink key={p.shopUrl} brand={maker.brand} piece={p} compact onNavigate={onNavigate} />)}
         </div>
@@ -106,11 +88,11 @@ export function BrandRow({ maker, compact = false, onNavigate, query, audience }
     <li className="border-b border-ink/15 py-7 first:pt-5">
       <div className="mb-4 flex flex-wrap items-end justify-between gap-x-4 gap-y-2">
         <div className="flex min-w-0 flex-wrap items-baseline gap-x-3 gap-y-1">
-          {brandLink("min-w-0 break-words font-display text-[clamp(1.6rem,3vw,2.2rem)] font-bold leading-tight tracking-[-0.02em] hover:text-[var(--signal)]", <>{maker.brand}<WeeklyPickLabel brand={maker.brand} /></>)}
+          {brandLink("min-w-0 break-words font-display text-[clamp(1.6rem,3vw,2.2rem)] font-bold leading-tight tracking-[-0.02em] hover:text-[var(--signal)]", maker.brand)}
           {hype && <span className="bg-[var(--signal)] px-2 py-1 text-[12px] font-semibold text-[var(--on-signal)]">{hype}</span>}
           <span className="text-[14px] tabular-nums text-ink/60">{maker.count} matching {maker.count === 1 ? "piece" : "pieces"}</span>
         </div>
-        {matchingJacketsLink || brandLink("inline-flex min-h-11 items-center text-[14px] font-semibold underline decoration-ink/30 underline-offset-4 hover:text-[var(--signal)]",
+        {brandLink("inline-flex min-h-11 items-center text-[14px] font-semibold underline decoration-ink/30 underline-offset-4 hover:text-[var(--signal)]",
           <>See {maker.brand} <span aria-hidden className="ml-1">→</span></>)}
       </div>
       <div className={expanded

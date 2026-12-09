@@ -1,6 +1,4 @@
 import { useTabTitle } from "@/lib/useTabTitle";
-import { WeeklyPickProvider } from "@/components/WeeklyBrandPick";
-import { indiaDateKey } from "@/lib/daily-board";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import {
   Outlet,
@@ -83,7 +81,6 @@ function ErrorComponent({ error, reset }: { error: unknown; reset: () => void })
 }
 
 export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()({
-  loader: () => ({ indiaDay: indiaDateKey() }),
   // ?trend= and ?piece=&by= open the product view over any page (see ProductViewHost).
   validateSearch: (search: Record<string, unknown>): { audience?: AudienceFilter } & ProductSearch => {
     const audience = normalizeAudienceFilter(search.audience);
@@ -97,7 +94,7 @@ export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()(
       // Always dark: the phone browser bar and form controls match the page.
       { name: "theme-color", content: "#0c0b0a" },
       { name: "color-scheme", content: "dark" },
-      ...pageSeo({ title: "TrendXee â€” Indian indie fashion discovery", description: "Independent Indian fashion labels in one place: every piece from their own stores, ranked every week by how much creators post about them." }).meta,
+      ...pageSeo({ title: "TrendXee — Indian indie fashion discovery", description: "Independent Indian fashion labels in one place: every piece from their own stores, ranked every week by how much creators post about them." }).meta,
       ...(matches.some(match => match.status === "notFound" || match._notFound) ? notFoundSeo().meta : []),
     ],
     links: [
@@ -155,7 +152,6 @@ function RootShell({ children }: { children: ReactNode }) {
 import { Toaster } from "@/components/ui/sonner";
 
 function RootComponent() {
-  const { indiaDay } = Route.useLoaderData();
   const { queryClient } = Route.useRouteContext();
   const router = useRouter();
   useTabTitle();
@@ -176,28 +172,26 @@ function RootComponent() {
   }, [router]);
 
   return (
-    <WeeklyPickProvider initialDay={indiaDay}>
-      <QueryClientProvider client={queryClient}>
-        {/* Mounted once at the root so the cursor and pointer state persist across routes. */}
-        <MotionProvider>
-          <SmoothScroll />
-          <div className="flex min-h-screen flex-col">
-            <SiteHeader />
-            <main id="main-content" className="flex-1">
-              <Breadcrumbs />
-              <Outlet />
-            </main>
-            <SiteFooter />
-          </div>
-          <Toaster />
-          {/* Every product on the site opens here, over the page it was found on. */}
-          <Suspense fallback={null}>
-            <ProductViewHost />
-          </Suspense>
-          {/* Soft edge light over the whole board (static, pointer-transparent). */}
-          <div aria-hidden className="page-vignette" />
-        </MotionProvider>
-      </QueryClientProvider>
-    </WeeklyPickProvider>
+    <QueryClientProvider client={queryClient}>
+      {/* Mounted once at the root so the cursor and pointer state persist across routes. */}
+      <MotionProvider>
+        <SmoothScroll />
+        <div className="flex min-h-screen flex-col">
+          <SiteHeader />
+          <main id="main-content" className="flex-1">
+            <Breadcrumbs />
+            <Outlet />
+          </main>
+          <SiteFooter />
+        </div>
+        <Toaster />
+        {/* Every product on the site opens here, over the page it was found on. */}
+        <Suspense fallback={null}>
+          <ProductViewHost />
+        </Suspense>
+        {/* Soft edge light over the whole board (static, pointer-transparent). */}
+        <div aria-hidden className="page-vignette" />
+      </MotionProvider>
+    </QueryClientProvider>
   );
 }

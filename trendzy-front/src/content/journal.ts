@@ -42,7 +42,7 @@ export type JournalArticle = {
 const vintageDrip = "https://www.vintagedrip.in/products/";
 const photos = "https://cdn.shopify.com/s/files/1/0885/0476/2642/files/";
 
-export const blackJacketEdit = {
+const blackJacketEdit = {
   slug: "find-the-fit-04-black-jacket",
   title: "The black jacket edit",
   seoTitle: "The black jacket edit | Find the Fit EP04 with Vintage Drip",
@@ -82,11 +82,6 @@ export const blackJacketEdit = {
   lane: "outerwear",
   laneLabel: "Explore outerwear",
 } satisfies JournalArticle;
-
-// The homepage teaser and weekly brand placements share this India-date window.
-export function showBlackJacketTeaser(dateKey: string) {
-  return dateKey >= blackJacketEdit.publishedAt && dateKey < "2026-12-15";
-}
 
 export const journalArticles: JournalArticle[] = [
   blackJacketEdit,

@@ -1,4 +1,3 @@
-import { WeeklyPickLabel } from "@/components/WeeklyBrandPick";
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import * as DialogPrimitive from "@radix-ui/react-dialog";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
@@ -504,7 +503,6 @@ function Story({
                     className="block truncate font-display text-[1.3rem] font-bold leading-tight tracking-[-0.01em] hover:text-[var(--signal)]"
                   >
                     {data.brand}
-                    <WeeklyPickLabel brand={data.brand} />
                   </Link>
                   <RatingLine brand={data.brand} average={data.rating?.average} count={data.rating?.count} />
                 </>

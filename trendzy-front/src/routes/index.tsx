@@ -1,10 +1,7 @@
 import { pageSeo } from "@/lib/seo";
 import { useEffect } from "react";
 import { useQuery } from "@tanstack/react-query";
-import { createFileRoute, Link, useRouter } from "@tanstack/react-router";
-import { JournalCover } from "@/components/JournalCover";
-import { WeeklyPickLink } from "@/components/WeeklyBrandPick";
-import { blackJacketEdit, showBlackJacketTeaser } from "@/content/journal";
+import { createFileRoute, useRouter } from "@tanstack/react-router";
 import { TodaysFit } from "@/components/home/TodaysFit";
 import { OUTFITS_ENABLED } from "@/lib/features";
 import { EngineSection } from "@/components/home/EngineSection";
@@ -101,23 +98,8 @@ function Home() {
     <div className="relative">
       <ScrollProgress />
       <HeroRail backdrop={season.items} season={season.season} pieces={totalPieces} labels={labels} />
-      <WeeklyPickLink home />
       <Lineup brands={heat.brands} total={labels} season={season.season} />
       <EditGallery items={season.items.slice(0, 12)} season={season.season} />
-      {showBlackJacketTeaser(dateKey) && (
-        <section aria-labelledby="episode-title" className="mx-auto max-w-[1360px] px-5 py-8 sm:px-8">
-          <Link to="/journal/$slug" params={{ slug: blackJacketEdit.slug }} state={{ productFrom: "homepage" }}
-            className="group grid overflow-hidden border-y border-border bg-raised sm:grid-cols-[minmax(220px,1fr)_2fr]">
-            <div className="h-48 sm:h-64"><JournalCover article={blackJacketEdit} /></div>
-            <div className="self-center p-5 sm:px-10">
-              <p className="eyebrow text-clay-ink">{blackJacketEdit.category} / {blackJacketEdit.episode.issue}</p>
-              <h2 id="episode-title" className="mt-3 font-display text-4xl leading-tight tracking-tight group-hover:text-clay sm:text-5xl">{blackJacketEdit.title}</h2>
-              <p className="mt-2 text-ink/70">{blackJacketEdit.excerpt}</p>
-              <span className="mt-5 inline-flex items-center gap-2 text-sm font-bold">See the three jackets <span aria-hidden>→</span></span>
-            </div>
-          </Link>
-        </section>
-      )}
       <JustDropped items={shownDrops.items} days={shownDrops.days} readAt={shownDrops.readAt} now={loadedAt} />
       <HeatBoard brands={heat.brands} />
       {OUTFITS_ENABLED && <TodaysFit key={dateKey} season={season.items} dateKey={dateKey} />}
