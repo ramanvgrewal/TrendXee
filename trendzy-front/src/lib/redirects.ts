@@ -1,7 +1,7 @@
 import { SITE_ORIGIN } from "./seo";
 
 const aliases: Record<string, string> = {
-  "/blog": "/journal", "/aesthetic/shoes": "/aesthetic/sneakers",
+  "/aesthetic/shoes": "/aesthetic/sneakers",
   "/aesthetic/footwear": "/aesthetic/sneakers",
   "/aesthetic/accessories": "/aesthetic/caps",
   "/aesthetic/polos-and-regular": "/aesthetic/tees",
@@ -45,7 +45,7 @@ export function permanentRedirect(input: string, method = "GET"): string | undef
   const url = new URL(input);
   const originalPath = url.pathname;
   const path = originalPath.length > 1 ? originalPath.replace(/\/+$/, "") : originalPath;
-  url.pathname = aliases[path] ?? (path.startsWith("/blog/") ? path.replace(/^\/blog\//, "/journal/") : path);
+  url.pathname = aliases[path] ?? path;
   if (path === "/aesthetic/polos" || path === "/aesthetic/polos-and-regular") {
     if (["oversized", "performance"].includes(url.searchParams.get("style") ?? "")) {
       url.searchParams.set("style", "polos");

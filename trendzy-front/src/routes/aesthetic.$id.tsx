@@ -11,7 +11,6 @@ import type { Aesthetic } from "@/lib/mock-data";
 import { aesthetics } from "@/lib/mock-data";
 import { getLaneBrands, laneCount, laneNoun, namesTheLane, type LaneLabels } from "@/lib/edit";
 import { laneLabel } from "@/lib/format";
-import { LaneReading } from "@/components/LaneReading";
 
 type LaneData = { aesthetic: Aesthetic; failed: boolean; labels?: LaneLabels };
 
@@ -70,7 +69,6 @@ function LanePage() {
       </header>
       <LaneSwitcher activeId={aesthetic.id} />
       <LaneBrands key={aesthetic.id} laneId={aesthetic.id} labels={labels} failed={failed} audience={audience} onAudience={chooseAudience} />
-      <LaneReading laneId={aesthetic.id} />
     </div>
   );
 }

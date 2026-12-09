@@ -26,14 +26,13 @@ import { brandDirectoryQuery, byHype, laneSummaryQuery, type LaneSummary } from 
 import { aesthetics } from "@/lib/mock-data";
 import { laneLabel } from "@/lib/format";
 
-type NavKey = "lanes" | "brands" | "about" | "archive" | "journal" | null;
+type NavKey = "lanes" | "brands" | "about" | "archive" | null;
 
 function activeKey(pathname: string): NavKey {
   if (pathname === "/lanes" || pathname.startsWith("/aesthetic/")) return "lanes";
   if (pathname === "/brands" || pathname.startsWith("/brand/")) return "brands";
   if (pathname === "/about") return "about";
   if (pathname === "/archive") return "archive";
-  if (pathname.startsWith("/journal")) return "journal";
   return null;
 }
 
@@ -83,7 +82,6 @@ export function SiteHeader() {
             <LanesMenu active={active === "lanes"} />
             <BrandsMenu active={active === "brands"} />
             <NavLink to="/" hash="heat" label="Hype" />
-            <NavLink to="/journal" label="Journal" active={active === "journal"} />
           </nav>
           <div className="flex items-center lg:hidden">
             <SearchButton onClick={() => setSearchOpen(true)} />
@@ -171,7 +169,7 @@ export function SiteHeader() {
   );
 }
 
-function NavLink({ to, hash, label, active = false }: { to: "/" | "/about" | "/archive" | "/journal" | "/contact" | "/brands"; hash?: string; label: string; active?: boolean }) {
+function NavLink({ to, hash, label, active = false }: { to: "/" | "/about" | "/archive" | "/contact" | "/brands"; hash?: string; label: string; active?: boolean }) {
   return (
     <Link
       to={to}
@@ -460,7 +458,6 @@ function MobileMenu({
               { to: "/" as const, hash: "heat", label: "Whose hype is rising" },
               { to: "/" as const, hash: "engine", label: "How the engine works" },
               { to: "/about" as const, label: "About TrendXee" },
-              { to: "/journal" as const, label: "The Journal" },
               { to: "/archive" as const, label: "Your archive" },
               { to: "/contact" as const, label: "Send feedback" },
             ].map((l) => (

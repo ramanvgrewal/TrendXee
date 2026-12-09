@@ -61,7 +61,6 @@ cookies and keys must be configured separately; see [development](docs/developme
 - Product stories include original galleries, zoom, saves and retailer links.
 - Pair up with serves saved, reviewed complete outfits. A missing or stale review
   returns no picks. Swaps preserve every other garment; no Groq call runs here.
-- Journal articles are file-backed in `trendzy-front/src/content/`.
 - GA4 is configured in the root layout, with development traffic and the existing
   analytics opt-out respected.
 

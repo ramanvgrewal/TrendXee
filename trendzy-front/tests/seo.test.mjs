@@ -49,7 +49,9 @@ test('structured data uses factual organization details and the same visible bre
 });
 test('permanent redirects preserve query parameters and do not turn arbitrary 404s into home pages',()=>{
   assert.equal(permanentRedirect('http://trendxee.com/aesthetic/shoes/?page=2'),'https://www.trendxee.com/aesthetic/sneakers?page=2');
-  assert.equal(permanentRedirect('http://localhost:3100/blog/test?utm_source=launch'),'http://localhost:3100/journal/test?utm_source=launch');
+  for (const path of ['/blog', '/blog/test?utm_source=launch', '/journal', '/journal/find-the-fit-04-black-jacket']) {
+    assert.equal(permanentRedirect(`https://www.trendxee.com${path}`), undefined);
+  }
   assert.equal(permanentRedirect('http://localhost:3100/about/'),'http://localhost:3100/about');
   assert.equal(permanentRedirect('https://www.trendxee.com/unknown-page'),undefined);
   assert.equal(permanentRedirect('http://trendxee.com/api/contact','POST'),undefined);
