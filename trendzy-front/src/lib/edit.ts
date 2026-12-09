@@ -70,6 +70,7 @@ export type BrandSignals = {
 
 export type BrandPageData = {
   brand: string;
+  codAvailable?: boolean;
   handle?: string;
   signals?: BrandSignals;
   score?: number;

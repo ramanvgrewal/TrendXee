@@ -1,4 +1,39 @@
-import { apiFetch, normalizeTrend } from "@/lib/api";
+import { apiFetch, normalizeProduct, normalizeTrend } from "@/lib/api";
+import { productKeyOf } from "@/lib/edit";
+import type { Trend } from "@/lib/mock-data";
+import type { Piece } from "@/lib/product-view";
+
+export type ArchiveTarget = { trendId: string; archiveId?: string } | { brand: string; productKey: string };
+export type ArchivedPiece = Piece & { id: string; productKey: string; archivedAt: string };
+export type ArchivedTrend = { id: string; trendSnapshot: Trend; archivedAt: string };
+
+export const archivedPiecesKey = ["archivedPieces"] as const;
+export const archivedTrendsKey = ["archivedTrends"] as const;
+
+export function pieceArchiveTarget(piece: Piece): ArchiveTarget {
+  return { brand: piece.brand, productKey: productKeyOf(piece.product.shopUrl) };
+}
+
+export async function getArchivedPieces(): Promise<ArchivedPiece[]> {
+  const res = await apiFetch("/api/v2/archive/pieces");
+  if (!res.ok) throw new Error("Failed to load saved catalogue pieces");
+  const rows: ArchivedPiece[] = await res.json();
+  return rows.flatMap(row => {
+    const product = normalizeProduct(row.product);
+    return product ? [{ ...row, product }] : [];
+  });
+}
+
+export async function archivePiece(target: Extract<ArchiveTarget, { productKey: string }>): Promise<ArchivedPiece> {
+  const res = await apiFetch("/api/v2/archive/pieces", { method: "POST", body: JSON.stringify(target) });
+  if (!res.ok) throw new Error("Failed to save catalogue piece");
+  return res.json();
+}
+
+export async function unarchivePiece(key: string) {
+  const res = await apiFetch(`/api/v2/archive/pieces?${new URLSearchParams({ key })}`, { method: "DELETE" });
+  if (!res.ok) throw new Error("Failed to remove catalogue piece");
+}
 
 export const archiveTrend = async (trendId: string) => {
   const res = await apiFetch(`/api/v2/archive/trends/${trendId}`, {
@@ -10,8 +45,9 @@ export const archiveTrend = async (trendId: string) => {
   return res.json();
 };
 
-export const unarchiveTrend = async (trendId: string) => {
-  const res = await apiFetch(`/api/v2/archive/trends/${trendId}`, {
+export const unarchiveTrend = async (trendId: string, archiveId?: string) => {
+  const path = archiveId ? `saved/${encodeURIComponent(archiveId)}` : encodeURIComponent(trendId);
+  const res = await apiFetch(`/api/v2/archive/trends/${path}`, {
     method: 'DELETE',
   });
   if (!res.ok) {
@@ -19,15 +55,15 @@ export const unarchiveTrend = async (trendId: string) => {
   }
 };
 
-export const getArchivedTrends = async () => {
+export const getArchivedTrends = async (): Promise<ArchivedTrend[]> => {
   const res = await apiFetch(`/api/v2/archive/trends`, {
     method: 'GET',
   });
   if (!res.ok) {
     throw new Error('Failed to fetch archived trends');
   }
-  const archivedTrends = await res.json();
-  return archivedTrends.map((item: any) => ({
+  const archivedTrends: ArchivedTrend[] = await res.json();
+  return archivedTrends.map(item => ({
     ...item,
     trendSnapshot: normalizeTrend(item.trendSnapshot),
   }));

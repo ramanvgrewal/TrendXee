@@ -12,6 +12,23 @@ import static org.junit.jupiter.api.Assertions.*;
 
 class StoreTypesTest {
 
+    @Test void codRequiresPositiveEvidenceAndSurvivesTheCatalogueMerge() {
+        var picked = group("Jackets", "known");
+        var groups = new ArrayList<>(List.of(picked));
+        var product = new Document("shopUrl", "https://www.store.in/products/known?variant=2")
+                .append("title", "Jacket").append("imageUrl", "https://store.in/jacket.jpg")
+                .append("subcategory", "Jackets");
+        var catalogue = new Document("products", List.of(product));
+        EditController.mergeCatalogue(groups, List.of(catalogue));
+        assertFalse(EditController.offersCod(groups));
+        product.put("codAvailable", false);
+        EditController.mergeCatalogue(groups, List.of(catalogue));
+        assertFalse(EditController.offersCod(groups));
+        product.put("codAvailable", true);
+        EditController.mergeCatalogue(groups, List.of(catalogue));
+        assertTrue(EditController.offersCod(groups));
+    }
+
     @Test void keepsTheStoresOwnNames() {
         assertEquals("Shirts", StoreTypes.clean("Shirts"));
         assertEquals("Cargo Pants", StoreTypes.clean("Cargo Pants"));

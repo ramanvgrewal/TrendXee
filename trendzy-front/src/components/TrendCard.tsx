@@ -20,12 +20,14 @@ export function TrendCard({
   trend,
   onOpen,
   archivedContext = false,
+  archiveId,
   onUnarchived,
   priority = false,
 }: {
   trend: Trend;
   onOpen: (trend: Trend) => void;
   archivedContext?: boolean;
+  archiveId?: string;
   onUnarchived?: () => void;
   priority?: boolean;
 }) {
@@ -47,7 +49,7 @@ export function TrendCard({
       category={trend.aestheticId}
       note={u?.audience ? audienceLabel(u.audience) : undefined}
       eager={priority}
-      action={<BookmarkButton trendId={trend.id} trendName={title} knownArchived={archivedContext} onUnarchived={onUnarchived} />}
+      action={<BookmarkButton target={{ trendId: trend.id, archiveId }} trendName={title} knownArchived={archivedContext} onUnarchived={onUnarchived} />}
     />
   );
 }

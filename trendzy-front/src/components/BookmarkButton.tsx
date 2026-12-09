@@ -15,37 +15,34 @@ import { ctaClass } from "@/components/Cta";
 import { Magnetic } from "@/motion/Magnetic";
 import { spring } from "@/motion/tokens";
 import { useArchiveStatus, useSession, useToggleArchive } from "@/lib/useTrendActions";
+import type { ArchiveTarget } from "@/lib/archiveApi";
 
 /**
- * Pin / unpin a trend to the user's archive. Signed out → opens sign-in
- * instead of failing. Unpinning asks first, because a trend that has left the
+ * Pin / unpin a product to the user's archive. Signed out → opens sign-in
+ * instead of failing. Unpinning asks first, because a product that has left the
  * live feed is gone for good once it leaves the archive.
  */
 export function BookmarkButton({
-  trendId,
+  target,
   trendName,
   knownArchived = false,
   onUnarchived,
   variant = "chip",
 }: {
-  trendId: string;
+  target: ArchiveTarget;
   trendName: string;
   knownArchived?: boolean;
   onUnarchived?: () => void;
-  variant?: "chip" | "full";
+  variant?: "chip" | "full" | "compact";
 }) {
   const { isSignedIn } = useSession();
-  const statusArchived = useArchiveStatus(trendId, knownArchived);
-  const [localArchived, setLocalArchived] = useState<boolean | null>(null);
-  const archived = localArchived ?? statusArchived;
-  const toggle = useToggleArchive(trendId, onUnarchived);
+  const { saved: archived, loading, target: savedTarget } = useArchiveStatus(target, knownArchived);
+  const toggle = useToggleArchive(savedTarget, onUnarchived);
   const [authOpen, setAuthOpen] = useState(false);
   const [confirmOpen, setConfirmOpen] = useState(false);
 
-  const run = () =>
-    toggle.mutate(archived, {
-      onSuccess: (now) => setLocalArchived(now),
-    });
+  const run = () => toggle.mutate(archived);
+  const label = archived ? `Remove ${trendName} from your archive` : `Save ${trendName} to your archive`;
 
   const onClick = (e: React.MouseEvent) => {
     e.stopPropagation();
@@ -77,12 +74,12 @@ export function BookmarkButton({
           <m.button
             type="button"
             onClick={onClick}
-            disabled={toggle.isPending}
+            disabled={toggle.isPending || loading}
             whileTap={{ scale: 0.88 }}
             transition={spring.tactile}
             aria-pressed={archived}
             data-cursor="button"
-            aria-label={archived ? `Remove ${trendName} from your archive` : `Save ${trendName} to your archive`}
+            aria-label={label}
             className={`grid size-11 place-items-center rounded-none shadow-card backdrop-blur-sm transition-colors ${
               archived ? "bg-clay text-paper" : "bg-raised/90 text-ink/75 hover:bg-raised hover:text-clay"
             }`}
@@ -94,12 +91,13 @@ export function BookmarkButton({
         <m.button
           type="button"
           onClick={onClick}
-          disabled={toggle.isPending}
+          disabled={toggle.isPending || loading}
           whileTap={{ scale: 0.97 }}
           transition={spring.tactile}
           aria-pressed={archived}
+          aria-label={label}
           data-cursor="button"
-          className={`${ctaClass(archived ? "accent" : "outline")} gap-2`}
+          className={`${ctaClass(archived ? "accent" : "outline")} ${variant === "compact" ? "h-13! gap-1.5! px-2.5!" : "gap-2"}`}
         >
           {icon}
           <AnimatePresence mode="wait" initial={false}>
@@ -110,7 +108,7 @@ export function BookmarkButton({
               exit={{ opacity: 0, y: -6 }}
               transition={{ duration: 0.18 }}
             >
-              {archived ? "In your archive" : "Save to archive"}
+              {variant === "compact" ? archived ? "Saved" : "Save" : archived ? "In your archive" : "Save to archive"}
             </m.span>
           </AnimatePresence>
         </m.button>

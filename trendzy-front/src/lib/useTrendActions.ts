@@ -2,13 +2,22 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
 import {
   archiveTrend,
+  archivePiece,
+  archivedPiecesKey,
+  archivedTrendsKey,
   deleteTrendPermanently,
+  getArchivedPieces,
+  getArchivedTrends,
   getArchiveStatus,
   unarchiveTrend,
+  unarchivePiece,
   updateTrendPrice,
   updateTrendScore,
+  type ArchiveTarget,
+  type ArchivedPiece,
 } from "@/lib/archiveApi";
 import { businessApiFetch } from "@/lib/api";
+import { productKeyOf } from "@/lib/edit";
 import { currentUserQuery } from "@/lib/user";
 import type { Trend } from "@/lib/mock-data";
 
@@ -21,35 +30,67 @@ export function useSession() {
   };
 }
 
-/**
- * Whether a trend is in the signed-in user's archive. One cached request per
- * trend (shared by the card and its open story), and none at all when
- * signed out — the old card fired a status request for every card on the page.
- */
-export function useArchiveStatus(trendId: string, knownArchived = false) {
+/** Catalogue cards share the archive lists, so a shelf never sends a request per product. */
+export function useArchiveStatus(target: ArchiveTarget, knownArchived = false) {
   const { isSignedIn } = useSession();
-  const query = useQuery({
+  const trendId = "trendId" in target ? target.trendId : undefined;
+  const pieces = useQuery({
+    queryKey: archivedPiecesKey,
+    queryFn: getArchivedPieces,
+    enabled: isSignedIn && "productKey" in target && !knownArchived,
+    staleTime: 60_000,
+  });
+  // A ranked pick may already be saved in the older archive under a trend ID.
+  const legacy = useQuery({
+    queryKey: archivedTrendsKey,
+    queryFn: getArchivedTrends,
+    enabled: isSignedIn && "productKey" in target && !knownArchived,
+    staleTime: 60_000,
+  });
+  const trend = useQuery({
     queryKey: ["archiveStatus", trendId],
-    queryFn: () => getArchiveStatus(trendId) as Promise<boolean>,
-    enabled: isSignedIn && !knownArchived,
+    queryFn: () => getArchiveStatus(trendId!),
+    enabled: isSignedIn && !!trendId && !knownArchived,
     staleTime: 5 * 60_000,
   });
-  return knownArchived || query.data === true;
+  if (!("productKey" in target)) return { saved: knownArchived || trend.data === true, loading: trend.isLoading, target };
+  const savedPiece = pieces.data?.some(piece => piece.productKey === target.productKey);
+  const savedTrend = !savedPiece && !knownArchived && legacy.data?.find(entry =>
+    productKeyOf(entry.trendSnapshot.products.underdog?.shopUrl) === target.productKey);
+  return {
+    saved: knownArchived || !!savedPiece || !!savedTrend,
+    loading: pieces.isLoading || legacy.isLoading,
+    target: savedTrend ? { trendId: savedTrend.trendSnapshot.id, archiveId: savedTrend.id } : target,
+  };
 }
 
-export function useToggleArchive(trendId: string, onUnarchived?: () => void) {
+export function useToggleArchive(target: ArchiveTarget, onUnarchived?: () => void) {
   const queryClient = useQueryClient();
   return useMutation({
     mutationFn: async (archived: boolean) => {
-      if (archived) await unarchiveTrend(trendId);
-      else await archiveTrend(trendId);
-      return !archived;
+      if ("productKey" in target) {
+        if (archived) await unarchivePiece(target.productKey);
+        else return { saved: true, piece: await archivePiece(target) };
+      } else if (archived) await unarchiveTrend(target.trendId, target.archiveId);
+      else await archiveTrend(target.trendId);
+      return { saved: !archived };
     },
-    onSuccess: (nowArchived) => {
-      queryClient.setQueryData(["archiveStatus", trendId], nowArchived);
-      if (nowArchived) {
+    onSuccess: ({ saved, piece }) => {
+      if ("productKey" in target) {
+        queryClient.setQueryData<ArchivedPiece[]>(archivedPiecesKey, current => {
+          const rest = (current ?? []).filter(entry => entry.productKey !== target.productKey);
+          return piece ? [piece, ...rest] : rest;
+        });
+        void queryClient.invalidateQueries({ queryKey: archivedPiecesKey });
+      } else {
+        queryClient.setQueryData(["archiveStatus", target.trendId], saved);
+        void queryClient.invalidateQueries({ queryKey: archivedTrendsKey });
+        if (saved && typeof window !== "undefined") {
+          window.dispatchEvent(new CustomEvent("trendxee:outfit-action", { detail: { trendId: target.trendId, type: "SAVE" } }));
+        }
+      }
+      if (saved) {
         toast.success("Saved to your archive");
-        if (typeof window !== 'undefined') window.dispatchEvent(new CustomEvent('trendxee:outfit-action', { detail: { trendId, type: 'SAVE' } }));
       }
       else {
         toast("Removed from your archive");
