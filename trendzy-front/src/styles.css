@@ -805,32 +805,6 @@ html {
   animation: tx-shimmer 1.8s ease-in-out infinite;
 }
 
-/* ── Theme switch ──────────────────────────────────────────────────────────
- * The new theme is revealed as a soft circle opening from the toggle, so it
- * feels like the material itself changing. Named view-transition elements
- * are folded into the root snapshot during the switch so nothing pops.
- */
-@keyframes tx-theme-reveal {
-  from {
-    clip-path: circle(0 at var(--vt-x, 50%) var(--vt-y, 0%));
-  }
-  to {
-    clip-path: circle(var(--vt-r, 150vmax) at var(--vt-x, 50%) var(--vt-y, 0%));
-  }
-}
-
-html.theme-vt * {
-  view-transition-name: none !important;
-}
-
-html.theme-vt::view-transition-old(root) {
-  animation: none;
-}
-
-html.theme-vt::view-transition-new(root) {
-  animation: tx-theme-reveal 0.62s cubic-bezier(0.4, 0, 0.2, 1) both;
-}
-
 /* Invisible, larger tap target for small inline links (≥44px tall), no layout change. */
 @utility hit {
   position: relative;

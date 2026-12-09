@@ -2,7 +2,6 @@ import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from "
 import { Snowflake } from "lucide-react";
 import { usePointer } from "@/motion/pointer";
 import { usePrefersReducedMotion } from "@/motion/hooks";
-import { useTheme } from "@/components/ThemeToggle";
 import { isSnowSeason, readSnowPreference, writeSnowPreference } from "@/lib/snow-season";
 
 /* ── Shared on/off state ──────────────────────────────────────────────────── */
@@ -153,7 +152,6 @@ function makeFlake(width: number, height: number, anywhere: boolean): Flake {
 function SnowCanvas() {
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const { x: px, y: py, present, enabled: pointerEnabled } = usePointer();
-  const { theme } = useTheme();
 
   useEffect(() => {
     const canvas = canvasRef.current;
@@ -161,10 +159,9 @@ function SnowCanvas() {
     const ctx = canvas?.getContext("2d");
     if (!canvas || !host || !ctx) return;
 
-    const dark = theme === "dark";
-    // The light header is paper, so white would vanish: use a cool winter blue there.
-    const color = dark ? "255,255,255" : "110,140,182";
-    const glow = dark ? "rgba(200,225,255,0.7)" : "rgba(90,120,160,0.35)";
+    // The site is always dark: white flakes with a cool glow.
+    const color = "255,255,255";
+    const glow = "rgba(200,225,255,0.7)";
     const dot = makeDotSprite(color);
     const crystal = makeCrystalSprite(color, glow);
 
@@ -279,7 +276,7 @@ function SnowCanvas() {
       observer.disconnect();
       document.removeEventListener("visibilitychange", onVisibility);
     };
-  }, [theme, pointerEnabled, px, py, present]);
+  }, [pointerEnabled, px, py, present]);
 
   return <canvas ref={canvasRef} aria-hidden className="snowfall pointer-events-none absolute inset-0 z-0 h-full w-full" />;
 }

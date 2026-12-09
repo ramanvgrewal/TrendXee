@@ -13,7 +13,6 @@ import {
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
 import { Sheet, SheetContent, SheetTitle, SheetTrigger } from "@/components/ui/sheet";
-import { ThemeIcon, ThemeToggle, useTheme } from "@/components/ThemeToggle";
 import { SearchButton, SearchDialog } from "@/components/SearchDialog";
 import { Snowfall, SnowToggle } from "@/motion/Snowfall";
 import { AuthModal } from "@/components/AuthModal";
@@ -116,7 +115,6 @@ export function SiteHeader() {
             <SearchButton onClick={() => setSearchOpen(true)} />
           </div>
           <SnowToggle />
-          <ThemeToggle />
           <div className="hidden lg:block">
             {user ? (
               <ProfileMenu user={user} onContact={() => setContactOpen(true)} onLogout={handleLogout} />
@@ -351,7 +349,6 @@ function Avatar({ user, size = "size-7" }: { user: CurrentUser; size?: string })
 }
 
 function ProfileMenu({ user, onContact, onLogout }: { user: CurrentUser; onContact: () => void; onLogout: () => void }) {
-  const { theme, toggle } = useTheme();
   const first = user.name ? user.name.split(" ")[0] : "Profile";
   return (
     <DropdownMenu modal={false}>
@@ -379,15 +376,6 @@ function ProfileMenu({ user, onContact, onLogout }: { user: CurrentUser; onConta
         </DropdownMenuItem>
         <DropdownMenuItem className="rounded-lg px-2 py-2 focus:bg-ink/[0.05]" onSelect={onContact}>
           <Mail /> Contact us
-        </DropdownMenuItem>
-        <DropdownMenuItem
-          className="rounded-lg px-2 py-2 focus:bg-ink/[0.05]"
-          onSelect={(e) => {
-            e.preventDefault();
-            toggle();
-          }}
-        >
-          <ThemeIcon theme={theme} /> {theme === "dark" ? "Day board" : "Night board"}
         </DropdownMenuItem>
         <DropdownMenuSeparator className="bg-border" />
         <DropdownMenuItem className="rounded-lg px-2 py-2 text-destructive focus:bg-destructive/10 focus:text-destructive" onSelect={onLogout}>

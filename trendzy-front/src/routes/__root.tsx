@@ -94,6 +94,9 @@ export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()(
     meta: [
       { charSet: "utf-8" },
       { name: "viewport", content: "width=device-width, initial-scale=1, viewport-fit=cover" },
+      // Always dark: the phone browser bar and form controls match the page.
+      { name: "theme-color", content: "#0c0b0a" },
+      { name: "color-scheme", content: "dark" },
       ...pageSeo({ title: "TrendXee â€” Indian indie fashion discovery", description: "Independent Indian fashion labels in one place: every piece from their own stores, ranked every week by how much creators post about them." }).meta,
       ...(matches.some(match => match.status === "notFound" || match._notFound) ? notFoundSeo().meta : []),
     ],
@@ -122,16 +125,16 @@ export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()(
 
 function RootShell({ children }: { children: ReactNode }) {
   return (
-    <html lang="en" suppressHydrationWarning>
+    <html lang="en" className="dark" suppressHydrationWarning>
       <head>
         <HeadContent />
         {/* One Google tag for full page loads and enhanced SPA measurement. */}
         <script async src={`https://www.googletagmanager.com/gtag/js?id=${GOOGLE_ANALYTICS_ID}`} />
         <script dangerouslySetInnerHTML={{ __html: googleAnalyticsBootstrap }} />
-        {/* Set the saved theme before first paint so the board never flashes. */}
+        {/* The site is always dark (the server already sends class="dark"); this only sets the palette and drops the old saved theme. */}
         <script
           dangerouslySetInnerHTML={{
-            __html: `(function(){try{var t=localStorage.getItem('trendxee-theme');if(!t){t=window.matchMedia('(prefers-color-scheme: dark)').matches?'dark':'light';}if(t==='dark'){document.documentElement.classList.add('dark');}document.documentElement.setAttribute('data-palette','ink');}catch(e){}})();`,
+            __html: `(function(){var d=document.documentElement;d.classList.add('dark');d.setAttribute('data-palette','ink');try{localStorage.removeItem('trendxee-theme');}catch(e){}})();`,
           }}
         />
         <script
