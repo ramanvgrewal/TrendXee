@@ -6,10 +6,10 @@ import java.util.List;
 import static org.junit.jupiter.api.Assertions.*;
 
 class ProductAudienceTest {
-    @Test void legacyUnclassifiedProductsBecomeShared() {
-        for (String value : Arrays.asList(null, "", " ", "UNKNOWN", "unknown", "unclassified", "UNISEX")) {
+    @Test void legacyUnclassifiedProductsStayUnknown() {
+        for (String value : Arrays.asList(null, "", " ", "UNKNOWN", "unknown", "unclassified")) {
             var product = Trend.ProductDetail.builder().audience(value).build();
-            assertEquals("UNISEX", product.getAudience());
+            assertEquals("UNKNOWN", product.getAudience());
         }
     }
 
@@ -21,8 +21,8 @@ class ProductAudienceTest {
             assertEquals("manual:product-override", product.getAudienceSource());
         }
         var legacy = Trend.ProductDetail.builder().audience("UNKNOWN").audienceSource("retailer:unclassified").build();
-        assertEquals("UNISEX", legacy.getAudience());
+        assertEquals("UNKNOWN", legacy.getAudience());
         assertEquals("retailer:unclassified", legacy.getAudienceSource());
-        assertEquals("default:unknown-as-unisex", Trend.ProductDetail.builder().build().getAudienceSource());
+        assertEquals("UNKNOWN", Trend.ProductDetail.builder().audience("UNISEX").audienceSource("default:unknown-as-unisex").build().getAudience());
     }
 }

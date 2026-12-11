@@ -19,7 +19,7 @@ class TrendControllerTest {
     private final TrendController controller = new TrendController(repository, mongoTemplate);
 
     @Test void choicesStayStableForTheWholeLaneWhileResultsAndTotalUseCombinedFilters() {
-        when(mongoTemplate.find(any(org.springframework.data.mongodb.core.query.Query.class), eq(Trend.class)))
+        when(mongoTemplate.aggregate(any(org.springframework.data.mongodb.core.aggregation.Aggregation.class), eq(Trend.class), eq(Trend.class)))
                 .thenReturn(Flux.just(Trend.builder().id("baggy").build()));
         when(mongoTemplate.count(any(org.springframework.data.mongodb.core.query.Query.class), eq(Trend.class))).thenReturn(Mono.just(13L));
         var result = controller.getFilteredTrends("JEANS", "Baggy Jeans", 1, 12, "WOMEN", 1000.0, 2000.0, true).block();
@@ -39,7 +39,7 @@ class TrendControllerTest {
         verifyNoInteractions(mongoTemplate, repository);
     }
 
-    @Test void legacyUnknownAndMissingProductsAreReturnedAsUnisex() {
+    @Test void legacyUnknownAndMissingProductsStayUnknownInAll() {
         Trend unknown = Trend.builder().id("unknown").signalProducts(Trend.SignalProducts.builder()
                 .underdog(Trend.ProductDetail.builder().audience("UNKNOWN").build()).build()).build();
         Trend missing = Trend.builder().id("missing").signalProducts(Trend.SignalProducts.builder()
@@ -48,12 +48,12 @@ class TrendControllerTest {
                 .thenReturn(Flux.just(unknown, missing));
         when(mongoTemplate.count(any(org.springframework.data.mongodb.core.query.Query.class), eq(Trend.class))).thenReturn(Mono.just(2L));
         var client = org.springframework.test.web.reactive.server.WebTestClient.bindToController(controller).build();
-        for (String audience : List.of("MEN", "WOMEN")) {
+        for (String audience : List.of("ALL")) {
             client.get().uri("/api/v2/trends?category=JEANS&audience=" + audience).exchange()
                     .expectStatus().isOk().expectBody()
-                    .jsonPath("$.content[0].signalProducts.underdog.audience").isEqualTo("UNISEX")
-                    .jsonPath("$.content[1].signalProducts.underdog.audience").isEqualTo("UNISEX")
-                    .jsonPath("$.content[1].signalProducts.underdog.audienceSource").isEqualTo("default:unknown-as-unisex");
+                    .jsonPath("$.content[0].signalProducts.underdog.audience").isEqualTo("UNKNOWN")
+                    .jsonPath("$.content[1].signalProducts.underdog.audience").isEqualTo("UNKNOWN")
+                    .jsonPath("$.content[1].signalProducts.underdog.audienceSource").doesNotExist();
         }
     }
 

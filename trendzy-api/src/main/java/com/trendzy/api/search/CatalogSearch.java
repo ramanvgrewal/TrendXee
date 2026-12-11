@@ -87,7 +87,7 @@ public class CatalogSearch {
                 .append("y", "$$this.productType").append("s", "$$this.subcategory").append("i", "$$this.imageUrl")
                 .append("u", "$$this.shopUrl").append("p", "$$this.price").append("c", "$$this.currency").append("a", "$$this.available")
                 .append("g", "$$this.audience").append("k", "$$this.category")));
-        List<Document> pipeline = List.of(new Document("$project", new Document("brand", 1).append("brandKey", 1).append("statedAudience", 1).append("items", slim)));
+        List<Document> pipeline = List.of(new Document("$project", new Document("brand", 1).append("brandKey", 1).append("items", slim)));
         Document visible = Document.parse("{" + TrendRepository.VISIBLE + "}");
         visible.put("signalProducts.underdog.brandName", new Document("$type", "string"));
         List<Document> names = List.of(
@@ -131,8 +131,7 @@ public class CatalogSearch {
             if (!cardScores.isEmpty() && !cardNames.containsKey(key)) continue;
             String name = cardNames.getOrDefault(key, Objects.toString(store.get("brand"), key));
             if (name.isBlank() || !(store.get("items") instanceof List<?> items)) continue;
-            // Pieces that say nothing follow what the whole store says (Littlebox marks women's pieces and never men's).
-            String storeFit = storeFit(store.get("statedAudience"));
+
             int b = brandList.size();
             brandList.add(name);
             scoreList.add(cardScores.getOrDefault(key, 0.0));
@@ -152,7 +151,7 @@ public class CatalogSearch {
                     vocabulary.merge(pieceWords[i], 1, Integer::sum);
                 }
                 String audience = Objects.toString(d.get("g"), "").trim().toUpperCase(Locale.ROOT);
-                if (audience.isEmpty()) audience = storeFit;
+                if (audience.isEmpty()) audience = "UNKNOWN";
                 Object subcategory = d.get("s") instanceof String sub ? shared.computeIfAbsent(sub, w -> w) : d.get("s");
                 Object category = d.get("k") instanceof String cat ? shared.computeIfAbsent(cat, w -> w) : d.get("k");
                 list.add(new Piece(b, pieceWords, titleCount, title, image, url, d.get("p"), d.get("c"), shared.computeIfAbsent(audience, w -> w),
@@ -165,14 +164,6 @@ public class CatalogSearch {
         pieces = list;
         words = Map.copyOf(vocabulary);
         log.info("[CATALOG-SEARCH] Indexed {} pieces from {} stores", list.size(), brandList.size());
-    }
-
-    /** MEN or WOMEN when a store marks pieces for only that side, else "" (both, or neither). */
-    static String storeFit(Object stated) {
-        if (!(stated instanceof Document d)) return "";
-        int men = d.get("MEN") instanceof Number n ? n.intValue() : 0;
-        int women = d.get("WOMEN") instanceof Number n ? n.intValue() : 0;
-        return men > 0 && women == 0 ? "MEN" : women > 0 && men == 0 ? "WOMEN" : "";
     }
 
     /** Several words that name one thing, written as one word on both sides of a search. */
@@ -293,11 +284,14 @@ public class CatalogSearch {
         return best;
     }
 
-    /** A piece shows for an audience when it is cut for it or for everyone (untagged pieces count as unisex). */
     static boolean fits(String pieceAudience, String audience) {
-        if (audience == null || audience.isEmpty() || "ALL".equals(audience)) return true;
-        if ("UNISEX".equals(audience)) return !"MEN".equals(pieceAudience) && !"WOMEN".equals(pieceAudience);
-        return !("MEN".equals(audience) ? "WOMEN" : "MEN").equals(pieceAudience);
+        return audience == null || audience.isEmpty() || "ALL".equals(audience)
+                || audience.equals(pieceAudience) || "UNISEX".equals(pieceAudience);
+    }
+
+    static String requestedFit(List<String> words, String selected) {
+        if (selected != null && !"ALL".equals(selected)) return selected;
+        return words.stream().map(FIT_WORDS::get).filter(Objects::nonNull).findFirst().orElse("ALL");
     }
 
     /** The first {@code limit} brands for every audience, highest hype first. */
@@ -336,13 +330,9 @@ public class CatalogSearch {
      */
     public Map<String, Object> search(String query, String audience, int offset, int limit, int perBrand, String brand) {
         List<String> q = new ArrayList<>(orderedWords(query));
-        // "for", "with"... say nothing about a piece; "men", "women" choose the fit instead of a word to find.
-        if (q.stream().anyMatch(w -> !FILLER.contains(w) && !FIT_WORDS.containsKey(w))) {
-            for (String w : List.copyOf(q)) {
-                if (FIT_WORDS.containsKey(w) && (audience == null || "ALL".equals(audience))) audience = FIT_WORDS.get(w);
-                if (FILLER.contains(w) || FIT_WORDS.containsKey(w)) q.remove(w);
-            }
-        }
+        final String fit = requestedFit(q, audience);
+        boolean fitOnly = q.stream().anyMatch(FIT_WORDS::containsKey);
+        q.removeIf(w -> FIT_WORDS.containsKey(w) || FILLER.contains(w));
         List<Piece> all = pieces;
         List<String> names = brands;
         List<Double> hype = scores;
@@ -351,10 +341,11 @@ public class CatalogSearch {
         String onlyBrand = brand == null || brand.isBlank() ? null : brand.trim().toLowerCase(Locale.ROOT);
 
         List<Hit> exact = new ArrayList<>(), near = new ArrayList<>();
-        if (!q.isEmpty()) {
+        if (fitOnly || !q.isEmpty()) {
             for (Piece p : all) {
-                if (!fits(p.audience(), audience)) continue;
+                if (!fits(p.audience(), fit)) continue;
                 if (onlyBrand != null && !names.get(p.brand()).toLowerCase(Locale.ROOT).equals(onlyBrand)) continue;
+                if (q.isEmpty()) { exact.add(new Hit(p, 1.0)); continue; }
                 double score = 0;
                 int missed = 0;
                 for (List<Option> options : wanted) {
@@ -387,7 +378,8 @@ public class CatalogSearch {
                 Math.round(list.stream().mapToDouble(Hit::score).boxed().sorted(Comparator.reverseOrder()).limit(3)
                         .mapToDouble(Double::doubleValue).sum() / 3 * 100) / 100.0));
         List<String> ranked = new ArrayList<>(byBrand.keySet());
-        ranked.sort(Comparator.comparingDouble((String k) -> -relevance.get(k))
+        ranked.sort(Comparator.comparing((String k) -> byBrand.get(k).stream().noneMatch(h -> fit.equals(h.piece().audience())))
+                .thenComparingDouble(k -> -relevance.get(k))
                 .thenComparingDouble(k -> -score.getOrDefault(k, 0.0))
                 .thenComparingInt(k -> -byBrand.get(k).size())
                 .thenComparing(k -> k));
@@ -395,7 +387,7 @@ public class CatalogSearch {
         int from = Math.min(Math.max(0, offset), ranked.size());
         for (String key : ranked.subList(from, Math.min(from + limit, ranked.size()))) {
             List<Hit> matched = new ArrayList<>(byBrand.get(key));
-            matched.sort(Comparator.comparingDouble((Hit h) -> -h.score()));
+            matched.sort(Comparator.comparing((Hit h) -> !fit.equals(h.piece().audience())).thenComparingDouble(h -> -h.score()));
             Map<String, Object> row = new LinkedHashMap<>();
             row.put("brand", display.get(key));
             row.put("score", score.get(key));
@@ -406,6 +398,7 @@ public class CatalogSearch {
                 Piece p = h.piece();
                 Map<String, Object> piece = new LinkedHashMap<>();
                 piece.put("title", p.title());
+                piece.put("audience", p.audience());
                 piece.put("imageUrl", p.imageUrl());
                 piece.put("shopUrl", p.shopUrl());
                 piece.put("price", p.price());
@@ -421,7 +414,7 @@ public class CatalogSearch {
         result.put("query", query);
         result.put("ready", !all.isEmpty());
         result.put("relaxed", relaxed);
-        result.put("audience", audience == null ? "ALL" : audience);
+        result.put("audience", fit);
         result.put("totalPieces", hits.size());
         result.put("totalBrands", byBrand.size());
         result.put("offset", from);

@@ -56,6 +56,6 @@ class VisualOutfitServiceTest {
             .imageUrl("https://cdn.test/a.jpg").description("Cotton").tags(List.of("white","relaxed"))
             .imageUrls(List.of("https://cdn.test/a.jpg")).audience("UNKNOWN").build();
         // Verified against the Python fixture; a URL variant is not a new garment.
-        assertEquals("f44d4b9156cecd2d674ee60bcd9c563224813d229620489805e10040a254c642",OutfitFingerprint.of(p));
+        assertEquals("86911e14fe06b0518c6a0b9204b2c6c8ddf5fd2cef5707b10ac923bca1416162",OutfitFingerprint.of(p));
     }
 }

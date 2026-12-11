@@ -57,7 +57,8 @@ final class SearchIndex {
 
     SearchResult search(String query, String audience, int page, int size) {
         List<String> words = SearchText.tokens(query);
-        List<Item> visible = items.stream().filter(item -> audienceMatches(item, audience)).toList();
+        String fit = CatalogSearch.requestedFit(words, audience);
+        List<Item> visible = items.stream().filter(item -> audienceMatches(item, fit)).toList();
         String queryKey = SearchText.compact(query);
         List<Term> terms = strictTerms(words);
         List<Hit> hits = hits(visible, terms, queryKey);
@@ -66,9 +67,9 @@ final class SearchIndex {
             hits = hits(visible, terms, queryKey);
         }
         long offset = (long) page * size;
-        List<Trend> content = hits.stream().skip(offset).limit(size).map(hit -> hit.item().trend()).toList();
+        List<Trend> content = hits.stream().sorted(java.util.Comparator.comparing((Hit hit) -> !fit.equals(hit.item().audience()))).skip(offset).limit(size).map(hit -> hit.item().trend()).toList();
         return new SearchResult(query, brands(visible, terms, queryKey), styles(visible, terms), content,
-                hits.size(), offset + size < hits.size(), page, size, audience);
+                hits.size(), offset + size < hits.size(), page, size, fit);
     }
 
     private static Item item(Trend trend) {
@@ -84,8 +85,8 @@ final class SearchIndex {
         title.addAll(SearchText.tokens(brand));
         Set<String> lane = new HashSet<>(SearchText.tokens(style));
         lane.addAll(SearchText.tokens(ApprovedTaxonomy.laneLabel(category)));
-        if (!audience.equals("MEN")) lane.add("women");
-        if (!audience.equals("WOMEN")) lane.add("men");
+        if (audience.equals("WOMEN") || audience.equals("UNISEX")) lane.add("women");
+        if (audience.equals("MEN") || audience.equals("UNISEX")) lane.add("men");
         if (audience.equals("UNISEX")) lane.add("unisex");
         Set<String> tags = new HashSet<>();
         if (product != null && product.getTags() != null) {

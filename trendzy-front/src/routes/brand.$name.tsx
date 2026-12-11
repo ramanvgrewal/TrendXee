@@ -9,7 +9,7 @@ import { StoreTile } from "@/components/edit/EditTiles";
 import { BrandReviews, HeroRating, useBrandRating } from "@/components/edit/BrandReviews";
 import { AudienceSwitch } from "@/components/AudienceSwitch";
 import { useAudience } from "@/components/AudienceFilter";
-import { audiencePossessive, fitsAudience, labelFit, type AudienceFilter, type LabelFit } from "@/lib/audience";
+import { audiencePossessive, matchesAudience, type AudienceFilter } from "@/lib/audience";
 import { CatalogRequestError } from "@/lib/api";
 import { formatPrice, laneLabel } from "@/lib/format";
 import { retailerHref } from "@/lib/outbound";
@@ -144,10 +144,11 @@ function ProfileFacts({ signals: s }: { signals: BrandSignals }) {
 }
 
 /** The groups' pieces for Men or Women. A group whose TrendXee pick drops out is no longer led by a pick here. */
-function forAudience(groups: BrandGroup[], audience: AudienceFilter, fit: LabelFit): BrandGroup[] {
+function forAudience(groups: BrandGroup[], audience: AudienceFilter): BrandGroup[] {
   if (audience === "ALL") return groups;
   return groups.flatMap((g) => {
-    const products = g.products.filter((p) => fitsAudience(p.audience, audience, fit));
+    const products = g.products.filter((p) => matchesAudience(p.audience, audience))
+      .sort((a, b) => Number(b.audience === audience) - Number(a.audience === audience));
     if (!products.length) return [];
     return [{ ...g, pick: products[0], products, trendId: products[0] === g.products[0] ? g.trendId : null }];
   });
@@ -210,20 +211,24 @@ function BrandView({ data, name, laneId, tabName, pieceKey, audience }: { data: 
   // A lane link for a label with nothing in that lane falls back to everything.
   const lane = inLane.length ? aesthetics.find((a) => a.id === laneId) : undefined;
   const base = lane ? inLane : all;
-  // Men / Women. A piece that states neither goes with what the label names elsewhere (a men's label's are men's).
-  const fit = labelFit(all.flatMap((g) => g.products.map((p) => p.audience)), data.storeAudience);
-  const counts = { ALL: pieceCount(base), MEN: pieceCount(forAudience(base, "MEN", fit)), WOMEN: pieceCount(forAudience(base, "WOMEN", fit)) };
+  const counts = { ALL: pieceCount(base), MEN: pieceCount(forAudience(base, "MEN")), WOMEN: pieceCount(forAudience(base, "WOMEN")) };
   const splits = counts.MEN < counts.ALL || counts.WOMEN < counts.ALL;
-  // A fit this label has nothing for shows everything, and says so.
-  const shopFor: AudienceFilter = audience !== "ALL" && !counts[audience] ? "ALL" : audience;
+  const shopFor: AudienceFilter = audience;
   const chooseAudience = (next: AudienceFilter) =>
     void navigate({ search: (previous) => ({ ...previous, audience: next === "ALL" ? undefined : next }), replace: true, resetScroll: false });
-  const groups = forAudience(base, shopFor, fit);
+  const groups = forAudience(base, shopFor);
   // One tab per TrendXee style ("Baggy Jeans", "Overshirts & Flannels"), biggest first; from a lane, only that lane's.
   const shelves = storeShelves(groups);
-  const totalAll = lane ? pieceCount(forAudience(all, shopFor, fit)) : 0;
+  if (shopFor !== "ALL") {
+    for (const shelf of shelves) {
+      shelf.items.sort((a, b) => Number(b.product.audience === shopFor) - Number(a.product.audience === shopFor));
+    }
+  }
+  const exactGroups = shopFor === "ALL" ? [] : groups.filter((g) => g.pick.audience === shopFor);
+  const leadingGroups = exactGroups.length ? exactGroups : groups;
+  const totalAll = lane ? pieceCount(forAudience(all, shopFor)) : 0;
   // The season pick leads only when it is among the pieces shown (this lane, this fit).
-  const seasonPick = data.seasonPick && groups.some((g) => g.products.some((p) => p.shopUrl === data.seasonPick!.shopUrl)) ? data.seasonPick : null;
+  const seasonPick = data.seasonPick && groups.some((g) => g.products.some((p) => p.shopUrl === data.seasonPick!.shopUrl && (!exactGroups.length || p.audience === shopFor))) ? data.seasonPick : null;
   const seasonKey = seasonPick?.shopUrl;
   // The season pick's style opens first when it is a real shelf; a style of one or two pieces is a thin first look.
   const seasonTab = seasonKey ? shelves.findIndex((shelf) => shelf.items.length >= 4 && shelf.items.some((i) => i.product.shopUrl === seasonKey)) : -1;
@@ -246,7 +251,7 @@ function BrandView({ data, name, laneId, tabName, pieceKey, audience }: { data: 
     row.scrollLeft = Math.max(0, left - 20);
   }, []);
   // The hero is a TrendXee pick when there is one, else the store's newest piece.
-  const lead = groups.find((g) => g.trendId) ?? groups[0];
+  const lead = leadingGroups.find((g) => g.trendId) ?? leadingGroups[0];
   const hero = seasonPick ?? (lead && { ...lead.pick, trendId: lead.trendId, subcategory: lead.subcategory });
   const heroLabel = seasonPick ? `Pick of the season, ${seasonLabel(data.season).toLowerCase()}` : lead?.trendId ? "Top pick" : "Newest in the store";
   const totalPieces = shelves.reduce((sum, shelf) => sum + shelf.items.length, 0);
@@ -351,6 +356,12 @@ function BrandView({ data, name, laneId, tabName, pieceKey, audience }: { data: 
         </div>
       </section>
 
+      {!current && shopFor !== "ALL" && (
+        <section id="shop" className="border-t border-ink py-6">
+          <AudienceSwitch value={shopFor} counts={counts} onChange={chooseAudience} className="mb-4" />
+          <p>No {audiencePossessive(shopFor)} or unisex pieces here. Choose All to see every piece.</p>
+        </section>
+      )}
       {current && (
         <section id="shop" aria-labelledby="shop-heading" className="scroll-mt-20 border-t border-ink pt-6">
           <div className="mb-6 flex flex-wrap items-end justify-between gap-4">
@@ -362,9 +373,6 @@ function BrandView({ data, name, laneId, tabName, pieceKey, audience }: { data: 
             </span>
           </div>
           {splits && <AudienceSwitch value={shopFor} counts={counts} onChange={chooseAudience} className="mb-4" />}
-          {shopFor !== audience && (
-            <p className="mb-4 text-[14px] text-ink/65">{data.brand} has no {audiencePossessive(audience)} pieces{lane ? ` in ${laneLabel(lane.name).toLowerCase()}` : ""} on TrendXee, so here is everything.</p>
-          )}
           {(shelves.length > 1 || beyondLane) && (
             <div ref={tabRow} className="-mx-5 mb-10 flex gap-2.5 overflow-x-auto px-5 [scrollbar-width:none] sm:mx-0 sm:flex-wrap sm:px-0 [&::-webkit-scrollbar]:hidden">
               {shelves.length > 1 && <div role="tablist" aria-label={`${data.brand} styles`} className="flex shrink-0 gap-2.5 sm:shrink sm:flex-wrap">

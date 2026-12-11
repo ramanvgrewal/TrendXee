@@ -78,7 +78,12 @@ class PairingServiceTest {
     }
     @Test void unknownAndSharedSourcesUseSharedOrRequestedAudience() {
         var visual = missingReview();
-        for (String gender : new String[]{null, "UNKNOWN", "UNISEX"}) {
+        for (String gender : new String[]{null, "UNKNOWN"}) {
+            var source = item("source", "Linen Shirt", "SHIRTS", gender);
+            assertTrue(query(source, "MEN").slots().isEmpty());
+            verifyNoInteractions(visual);
+        }
+        for (String gender : new String[]{"UNISEX"}) {
             var source = item("source", "Linen Shirt", "SHIRTS", gender);
             assertEquals("UNISEX", query(source, "ALL").audience());
             verify(visual).recommend(eq(source), eq("UNISEX"), eq(Set.of("UNISEX")), isNull(), isNull(), eq(List.of()), isNull());

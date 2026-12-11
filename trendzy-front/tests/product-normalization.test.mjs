@@ -63,19 +63,19 @@ test('API category whitespace cannot hide a brand from a lane', () => {
   assert.equal(trend.products.underdog.imageUrl, 'https://store/front.jpg');
 });
 
-test('unknown and missing product audiences default to unisex and appear in both fits', () => {
+test('unknown and missing product audiences only appear in All', () => {
   for (const audience of ['MEN', 'WOMEN', 'UNISEX', 'UNKNOWN', '', 'not-a-fit', null, undefined]) {
     assert.equal(matchesAudience(audience, 'ALL'), true);
-    assert.equal(matchesAudience(audience, 'MEN'), audience !== 'WOMEN');
-    assert.equal(matchesAudience(audience, 'WOMEN'), audience !== 'MEN');
-    if (audience !== 'MEN' && audience !== 'WOMEN') assert.equal(audienceLabel(audience), 'Unisex');
+    assert.equal(matchesAudience(audience, 'MEN'), ['MEN','UNISEX'].includes(audience));
+    assert.equal(matchesAudience(audience, 'WOMEN'), ['WOMEN','UNISEX'].includes(audience));
+    if (audience !== 'MEN' && audience !== 'WOMEN') assert.equal(audienceLabel(audience), audience === 'UNISEX' ? 'Unisex' : 'Unknown');
   }
   assert.equal(normalizeAudienceFilter('women'), 'WOMEN');
   assert.equal(normalizeAudienceFilter('UNISEX'), 'ALL');
   assert.equal(normalizeAudienceFilter('not-a-fit'), 'ALL');
   assert.equal(normalizeProductAudience(' women '), 'WOMEN');
-  assert.equal(normalizeProductAudience(''), 'UNISEX');
-  // A product that doesn't state its audience matches both fits but is not labelled "Unisex".
+  assert.equal(normalizeProductAudience(''), 'UNKNOWN');
+  // A product that doesn't state its audience stays in All but is not labelled "Unisex".
   assert.equal(normalizeProduct({ title: 'Oversized tee' }).audience, undefined);
   assert.equal(normalizeProduct({ title: 'Oversized tee', audience: ' unisex ' }).audience, 'UNISEX');
 });

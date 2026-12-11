@@ -269,7 +269,7 @@ export type DirectoryBrand = {
 export type LabelNames = "MEN" | "WOMEN" | "BOTH" | null;
 
 /** Shown under a Men / Women filter on label lists. */
-export const MARKING_NOTE = "Labels whose stores don't mark pieces as men's or women's show under both, after the rest.";
+export const MARKING_NOTE = "Labels with only unisex matches appear after labels with gender-specific matches.";
 
 /** Labels that mark pieces for this audience first; those whose stores mark nothing (shown under both) after. */
 export function markedFirst<T extends { names?: LabelNames }>(labels: T[], audience: "ALL" | "MEN" | "WOMEN"): T[] {

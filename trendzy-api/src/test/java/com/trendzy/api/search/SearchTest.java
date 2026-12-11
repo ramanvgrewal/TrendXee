@@ -41,6 +41,17 @@ class SearchTest {
         return index.search(query, audience, 0, 50).content().stream().map(Trend::getId).toList();
     }
 
+    @Test void genderTermsFilterBeforePagingAndOutrankSharedItems() {
+        var catalog = new SearchIndex(List.of(
+                trend("shared", "X", "Black Tee", "TEES", "Graphic Tees", "UNISEX", 100),
+                trend("specific", "Y", "Black Tee", "TEES", "Graphic Tees", "WOMEN", 1),
+                trend("unknown", "Z", "Women's Black Tee", "TEES", "Graphic Tees", "UNKNOWN", 99)));
+        var first = catalog.search("women's tees", "ALL", 0, 1);
+        assertEquals(2, first.totalElements());
+        assertEquals("specific", first.content().get(0).getId());
+        assertEquals("shared", catalog.search("tees", "WOMEN", 1, 1).content().get(0).getId());
+    }
+
     @Test void tshirtSpellingsAreTheSame() {
         for (String query : List.of("tshirt", "t-shirt", "T Shirts", "tee", "tees", "tshi", "t-sh")) {
             assertEquals(List.of("tee", "tee2"), ids(query), query);

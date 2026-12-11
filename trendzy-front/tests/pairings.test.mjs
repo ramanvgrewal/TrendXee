@@ -12,12 +12,13 @@ const raw = (id,audience='UNISEX') => ({identity:`https://store/products/${id}`,
 const reviewed = () => ({sourceIdentity:'https://store/products/source',audience:'MEN',engine:'vision-v2',outfitId:'reviewed-look',slots:[
   {role:'BOTTOM',label:'Bottoms',items:[raw('unknown','UNKNOWN')]}, {role:'SHOES',label:'Shoes',items:[raw('shoe')]},
 ]});
-test('reviewed complete outfits keep pieces whose audience is unknown, without labelling them',()=>{
+test('unknown items invalidate an otherwise reviewed look',()=>{
   const result=normalizePairings(reviewed());
-  assert.equal(result.engine,'vision-v2');
-  assert.equal(result.slots.length,2);
-  // It still pairs as unisex; it just isn't shown as "Unisex".
-  assert.equal(result.slots[0].items[0].trend.products.underdog.audience,undefined);
+  assert.equal(result.engine,'curation-pending');
+  assert.equal(result.slots.length,0);
+  const good=reviewed();
+  good.slots[0].items=[raw('men','MEN')];
+  assert.equal(normalizePairings(good).engine,'vision-v2');
 });
 test('old API metadata responses never display or emit reviewed feedback',()=>{
   for (const engine of ['metadata-v1',undefined,'unrecognized']) {

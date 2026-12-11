@@ -61,9 +61,9 @@ class CatalogSearchTest {
         List<Map<String, Object>> second = (List<Map<String, Object>>) search.search("black jeans", "ALL", 1, 1, 4).get("brands");
         assertEquals(List.of("Offduty"), second.stream().map(b -> b.get("brand")).toList());
         assertEquals(2, search.search("black jeans", "ALL", 1, 1, 4).get("totalBrands"));
-        // Men's fit leaves out women-only pieces; untagged pieces count for everyone.
+        // Men's fit leaves out women-only pieces; untagged pieces stay in All.
         List<Map<String, Object>> men = (List<Map<String, Object>>) search.search("black jeans", "MEN", 0, 10, 4).get("brands");
-        assertEquals(List.of("SNITCH"), men.stream().map(b -> b.get("brand")).toList());
+        assertEquals(List.of(), men.stream().map(b -> b.get("brand")).toList());
     }
 
     @SuppressWarnings("unchecked")
@@ -124,15 +124,15 @@ class CatalogSearchTest {
         assertEquals(Boolean.FALSE, search.search("maroon hoodie", 10, 20).get("relaxed"));
     }
 
-    @Test void unmarkedPiecesFollowWhatTheirWholeStoreSays() {
+    @Test void unmarkedPiecesStayInAll() {
         CatalogSearch search = new CatalogSearch(null);
         search.index(List.of(
                 new Document("brandKey", "littlebox india").append("brand", "Littlebox India")
                         .append("statedAudience", new Document("MEN", 0).append("WOMEN", 52)).append("items", List.of(item("Cargo Pants", "Cargo"))),
                 new Document("brandKey", "snitch").append("brand", "SNITCH").append("items", List.of(item("Black Cargo Pants", "Cargo")))),
                 Map.of("littlebox india", "Littlebox India", "snitch", "SNITCH"));
-        assertEquals(List.of("Black Cargo Pants"), titles(search.search("cargo pants for men", "ALL", 0, 10, 20, null)));
-        assertEquals(2, titles(search.search("cargo pants", "WOMEN", 0, 10, 20, null)).size());
+        assertEquals(List.of(), titles(search.search("cargo pants for men", "ALL", 0, 10, 20, null)));
+        assertEquals(0, titles(search.search("cargo pants", "WOMEN", 0, 10, 20, null)).size());
     }
 
     @SuppressWarnings("unchecked")
@@ -148,5 +148,38 @@ class CatalogSearchTest {
         List<Map<String, Object>> brands = (List<Map<String, Object>>) search.search("black baggy jeans", "ALL", 0, 10, 4).get("brands");
         // The exact title beats the long one even at much lower hype; equal matches go by hype.
         assertEquals(List.of("Twin", "Exact", "Loud"), brands.stream().map(b -> b.get("brand")).toList());
+    }
+
+    @Test
+    @org.junit.jupiter.api.condition.EnabledIfSystemProperty(named = "localAudience", matches = "true")
+    @SuppressWarnings("unchecked")
+    void localStoreSearchChecksEveryBrandAndProduct() {
+        try (var client = com.mongodb.reactivestreams.client.MongoClients.create(
+                "mongodb://localhost:27017/trendzy?directConnection=true")) {
+            var search = new CatalogSearch(new org.springframework.data.mongodb.core.ReactiveMongoTemplate(client, "trendzy"));
+            search.load().block();
+            for (String fit : List.of("MEN", "WOMEN")) {
+                var result = search.search(fit.toLowerCase(java.util.Locale.ROOT) + "'s jackets", "ALL", 0, 1000, 1000);
+                assertEquals(fit, result.get("audience"));
+                boolean sharedOnly = false;
+                int count = 0;
+                for (var brand : (List<Map<String, Object>>) result.get("brands")) {
+                    boolean shared = false, specific = false;
+                    for (var p : (List<Map<String, Object>>) brand.get("pieces")) {
+                        if ("UNISEX".equals(p.get("audience"))) shared = true;
+                        else {
+                            assertEquals(fit, p.get("audience"));
+                            assertFalse(shared || sharedOnly);
+                            specific = true;
+                        }
+                        count++;
+                    }
+                    if (!specific) sharedOnly = true;
+                }
+                assertTrue(count > 0);
+                assertEquals(result.get("totalPieces"), count);
+                System.out.printf("LOCAL %s jackets search checked %d pieces%n", fit, count);
+            }
+        }
     }
 }

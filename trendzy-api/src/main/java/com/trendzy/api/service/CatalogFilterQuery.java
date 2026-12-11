@@ -2,6 +2,7 @@ package com.trendzy.api.service;
 
 import com.trendzy.api.repository.TrendRepository;
 import org.bson.Document;
+import org.springframework.data.mongodb.core.aggregation.Aggregation;
 import org.springframework.data.domain.Sort;
 import org.springframework.data.mongodb.core.query.BasicQuery;
 import org.springframework.data.mongodb.core.query.Query;
@@ -110,8 +111,22 @@ public final class CatalogFilterQuery {
                 .contains(normalized) ? "SNEAKERS" : normalized;
     }
 
+    public static Aggregation rankedPage(Query criteria, String audience, int page, int size) {
+        Document rank = new Document("$cond", List.of(
+                new Document("$eq", List.of(Document.parse(TrendRepository.EFFECTIVE_AUDIENCE), audience)), 0, 1));
+        return Aggregation.newAggregation(
+                context -> new Document("$match", criteria.getQueryObject()),
+                context -> new Document("$addFields", new Document("_fitOrder", rank)),
+                Aggregation.sort(Sort.by("_fitOrder").and(ranking())),
+                Aggregation.skip((long) page * size), Aggregation.limit(size));
+    }
+
+    private static Sort ranking() {
+        return Sort.by(Sort.Direction.DESC, "trendScore", "jeansFitPriority", "lastUpdatedAt")
+                .and(Sort.by(Sort.Direction.ASC, "_id"));
+    }
+
     public static Query page(Query criteria, int page, int size) {
-        return Query.of(criteria).with(Sort.by(Sort.Direction.DESC, "trendScore", "jeansFitPriority", "lastUpdatedAt")
-                .and(Sort.by(Sort.Direction.ASC, "_id"))).skip((long) page * size).limit(size);
+        return Query.of(criteria).with(ranking()).skip((long) page * size).limit(size);
     }
 }

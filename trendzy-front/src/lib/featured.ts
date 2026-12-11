@@ -1,7 +1,7 @@
 import { apiFetch, normalizeTrend } from "@/lib/api";
 import { aesthetics, type Trend } from "@/lib/mock-data";
 import { belongsToLane, toRotationItem, type RotationItem } from "@/lib/lanes";
-import type { AudienceFilter } from "@/lib/audience";
+import { matchesAudience, type AudienceFilter } from "@/lib/audience";
 
 export type FeaturedPick = { date: string; trendId: string; note?: string };
 
@@ -15,7 +15,7 @@ export async function getFeaturedToday(audience: AudienceFilter, signal?: AbortS
     if (!trend.id || !trend.products.underdog?.imageUrl || !trend.products.underdog?.shopUrl) return null;
     const productAudience = trend.products.underdog.audience;
     // A Men-only pick should not lead the Women board, and the reverse.
-    if (audience !== "ALL" && productAudience && productAudience !== "UNISEX" && productAudience !== audience) return null;
+    if (!matchesAudience(productAudience, audience)) return null;
     const lane = aesthetics.find((a) => belongsToLane(trend, a.id))?.id ?? trend.aestheticId;
     return toRotationItem(trend, lane);
   } catch {

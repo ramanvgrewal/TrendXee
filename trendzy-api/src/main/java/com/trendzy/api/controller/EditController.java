@@ -255,7 +255,7 @@ public class EditController {
      * (audienceSource "default:..."); those state nothing here, so they are neither labelled Unisex nor shown as both.
      */
     static Object statedBy(Document d) {
-        return Objects.toString(d.get("audienceSource"), "").startsWith("default:") ? null : d.get("audience");
+        return Objects.toString(d.get("audienceSource"), "").startsWith("default:") ? null : stated(d.get("audience"));
     }
 
     /** host + /products/handle, so card links and catalogue links match. */
@@ -489,14 +489,8 @@ public class EditController {
                 .append("cond", new Document("$eq", List.of(says, audience)))));
     }
 
-    /**
-     * A label's pieces for Men and for Women: those that say so, unisex ones, and those that state nothing when
-     * the label names that audience (or names both, or neither). Pieces only in card pools state nothing here.
-     */
     static int[] menAndWomen(int pieces, int men, int women, int unisex) {
-        int unstated = Math.max(0, pieces - men - women - unisex);
-        boolean either = (men > 0) == (women > 0);
-        return new int[] {men + unisex + (either || men > 0 ? unstated : 0), women + unisex + (either || women > 0 ? unstated : 0)};
+        return new int[] {men + unisex, women + unisex};
     }
 
     /**
@@ -1000,17 +994,17 @@ public class EditController {
         List<Map<String, Object>> pieces = new ArrayList<>(lead);
         pieces.addAll(rest);
         row.put("images", photos(pieces));
-        // Men and Women. A piece that states neither goes with what the label names elsewhere: a label
-        // whose pieces only ever say "men" is a men's label; one that names both, or neither, could be either.
         boolean namesMen = pieces.stream().anyMatch(p -> "MEN".equals(stated(p.get("audience"))));
         boolean namesWomen = pieces.stream().anyMatch(p -> "WOMEN".equals(stated(p.get("audience"))));
-        List<Map<String, Object>> men = pieces.stream().filter(p -> fits(p, "MEN", namesMen || !namesWomen)).toList();
-        List<Map<String, Object>> women = pieces.stream().filter(p -> fits(p, "WOMEN", namesWomen || !namesMen)).toList();
+        List<Map<String, Object>> men = pieces.stream().filter(p -> fits(p, "MEN"))
+                .sorted(java.util.Comparator.comparing(p -> !"MEN".equals(stated(p.get("audience"))))).toList();
+        List<Map<String, Object>> women = pieces.stream().filter(p -> fits(p, "WOMEN"))
+                .sorted(java.util.Comparator.comparing(p -> !"WOMEN".equals(stated(p.get("audience"))))).toList();
         row.put("men", men.size());
         row.put("women", women.size());
         row.put("names", names(namesMen, namesWomen));
-        if (men.size() < count) row.put("menImages", photos(men));
-        if (women.size() < count) row.put("womenImages", photos(women));
+        row.put("menImages", photos(men));
+        row.put("womenImages", photos(women));
         return row;
     }
 
@@ -1025,10 +1019,10 @@ public class EditController {
         return a.equals("MEN") || a.equals("WOMEN") || a.equals("UNISEX") ? a : null;
     }
 
-    /** Whether a piece shows for MEN (or WOMEN): it says so or is unisex; one that says nothing follows its label. */
-    static boolean fits(Map<String, Object> piece, String audience, boolean unstatedFits) {
+    /** Whether a piece shows for MEN (or WOMEN): require product-specific or shared evidence. */
+    static boolean fits(Map<String, Object> piece, String audience) {
         String a = stated(piece.get("audience"));
-        return a == null ? unstatedFits : a.equals(audience) || a.equals("UNISEX");
+        return audience.equals(a) || "UNISEX".equals(a);
     }
 
     /** The first four different photos. */

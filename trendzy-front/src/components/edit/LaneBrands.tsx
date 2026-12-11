@@ -34,7 +34,7 @@ export function LaneBrands({ laneId, labels, failed, audience = "ALL", onAudienc
   const counts = all.length && all.every((b) => b.men != null && b.women != null)
     ? { ALL: all.length, MEN: all.filter((b) => b.men! > 0).length, WOMEN: all.filter((b) => b.women! > 0).length }
     : undefined;
-  const fit: AudienceFilter = counts && audience !== "ALL" && counts[audience] > 0 ? audience : "ALL";
+  const fit: AudienceFilter = audience;
   const fitted = useMemo(() => fit === "ALL" ? all : all.flatMap((b) => {
     const n = (fit === "MEN" ? b.men : b.women) ?? 0;
     return n > 0 ? [{ ...b, count: n, images: (fit === "MEN" ? b.menImages : b.womenImages) ?? b.images }] : [];

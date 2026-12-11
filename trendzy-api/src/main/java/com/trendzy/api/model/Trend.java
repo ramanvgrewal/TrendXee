@@ -111,19 +111,12 @@ public class Trend {
         private String brandName;
         private java.util.Map<String, String> taxonomyAttributes;
         private String title;
-        /** Discovery audience: MEN, WOMEN or UNISEX; legacy unknown values are shared. */
         private String audience;
         private String audienceSource;
 
         public String getAudience() {
-            return ProductAudience.normalize(audience);
-        }
-
-        public String getAudienceSource() {
-            if (audienceSource != null && !audienceSource.isBlank()) return audienceSource;
-            return audience == null || !java.util.Set.of("MEN", "WOMEN", "UNISEX")
-                    .contains(audience.trim().toUpperCase(java.util.Locale.ROOT))
-                    ? "default:unknown-as-unisex" : audienceSource;
+            return audienceSource != null && audienceSource.startsWith("default:")
+                    ? "UNKNOWN" : ProductAudience.normalize(audience);
         }
 
         private String gender;

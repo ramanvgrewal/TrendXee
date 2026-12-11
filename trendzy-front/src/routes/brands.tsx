@@ -47,7 +47,7 @@ function BrandsPage() {
   const counts = brands.length && brands.every((b) => b.men != null && b.women != null)
     ? { ALL: brands.length, MEN: brands.filter((b) => b.men! > 0).length, WOMEN: brands.filter((b) => b.women! > 0).length }
     : undefined;
-  const fit: AudienceFilter = counts && audience !== "ALL" && counts[audience] > 0 ? audience : "ALL";
+  const fit: AudienceFilter = audience;
   const chooseAudience = (next: AudienceFilter) =>
     void navigate({ search: (previous) => ({ ...previous, audience: next === "ALL" ? undefined : next }), replace: true, resetScroll: false });
 

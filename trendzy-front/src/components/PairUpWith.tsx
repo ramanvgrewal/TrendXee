@@ -38,8 +38,8 @@ export function PairUpWith({ source, audience, setAudience, choices, setChoices,
   const sourceUrl = source.products.underdog?.shopUrl;
   const sourceAudience = normalizeProductAudience(source.products.underdog?.audience);
   const canChooseAudience = sourceAudience === "UNISEX";
-  const effectiveAudience = canChooseAudience ? audience : sourceAudience as "MEN" | "WOMEN";
-  const reviewedOutfit = outfit?.engine === 'vision-v2' && (effectiveAudience === 'ALL' || outfit.audience === effectiveAudience) ? outfit : null;
+  const effectiveAudience = sourceAudience === "MEN" || sourceAudience === "WOMEN" ? sourceAudience : audience;
+  const reviewedOutfit = sourceAudience !== "UNKNOWN" && outfit?.engine === 'vision-v2' && (effectiveAudience === 'ALL' || outfit.audience === effectiveAudience) ? outfit : null;
 
   useEffect(() => {
     const section = sectionRef.current;
@@ -53,7 +53,7 @@ export function PairUpWith({ source, audience, setAudience, choices, setChoices,
   const query = useQuery({
     queryKey: ["reviewed-outfit-pairings", source.id, sourceUrl, effectiveAudience],
     queryFn: ({ signal }) => getPairings(source, effectiveAudience, signal),
-    enabled: visible && !!sourceUrl && !reviewedOutfit,
+    enabled: sourceAudience !== "UNKNOWN" && visible && !!sourceUrl && !reviewedOutfit,
     staleTime: 60_000,
     refetchOnWindowFocus: false,
     refetchOnMount: "always",
@@ -71,7 +71,7 @@ export function PairUpWith({ source, audience, setAudience, choices, setChoices,
       const current = await getPairingTrend(item, request.signal);
       const fit = normalizeProductAudience(current.products.underdog?.audience);
       const effective = data?.audience;
-      if ((effective === "UNISEX" && fit !== "UNISEX") || (effective === "MEN" && fit === "WOMEN") || (effective === "WOMEN" && fit === "MEN")) throw new PairingRequestError(409);
+      if (fit === "UNKNOWN" || (effective === "UNISEX" && fit !== "UNISEX") || (effective === "MEN" && fit === "WOMEN") || (effective === "WOMEN" && fit === "MEN")) throw new PairingRequestError(409);
       if (!request.signal.aborted) { const result = data; if (result) { setOutfit(result); trackOutfit(result, 'CLICK', current.id); } onOpen(current, item.identity, result); }
     } catch (error) {
       if (request.signal.aborted) return;

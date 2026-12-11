@@ -68,9 +68,9 @@ public class VisualOutfitService {
                     chosen = swaps(previous, swapRole, valid, source.getId(), excluded).stream().findFirst().orElse(null);
                     if (chosen == null) return Mono.error(new ResponseStatusException(HttpStatus.NOT_FOUND, "No more compatible swaps for this look"));
                 } else {
-                    chosen = valid.stream().filter(l -> document.getString("initialLookId").equals(l.getString("id"))).findFirst().orElse(null);
-                    if (chosen == null) chosen = valid.stream().max(Comparator.comparingDouble(VisualOutfitService::score)).orElse(null);
-                }
+                    chosen = valid.stream().max(Comparator.comparingDouble(VisualOutfitService::score)
+                        .thenComparing(l -> document.getString("initialLookId").equals(l.getString("id")))).orElse(null);
+            }
                 if (chosen == null) return Mono.empty();
                 return Mono.just(response(document, chosen, valid, current, source, audience));
             });

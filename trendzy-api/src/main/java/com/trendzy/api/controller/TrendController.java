@@ -66,8 +66,11 @@ public class TrendController {
         var choices = Mono.just(includeFilters
                 ? com.trendzy.api.model.ApprovedTaxonomy.labels(CatalogFilterQuery.normalizeCategory(category))
                 : List.<String>of());
-        return Mono.zip(
-                mongoTemplate.find(CatalogFilterQuery.page(criteria, page, size), Trend.class).collectList(),
+        String fit = audience == null ? "ALL" : audience.trim().toUpperCase(java.util.Locale.ROOT);
+        var products = fit.equals("MEN") || fit.equals("WOMEN")
+                ? mongoTemplate.aggregate(CatalogFilterQuery.rankedPage(criteria, fit, page, size), Trend.class, Trend.class)
+                : mongoTemplate.find(CatalogFilterQuery.page(criteria, page, size), Trend.class);
+        return Mono.zip(products.collectList(),
                 mongoTemplate.count(criteria, Trend.class), choices)
             .map(data -> {
                 Map<String, Object> result = new java.util.HashMap<>();
@@ -78,7 +81,7 @@ public class TrendController {
                 result.put("size", size);
                 result.put("category", CatalogFilterQuery.normalizeCategory(category));
                 if (subcategory != null && !subcategory.isBlank()) result.put("subcategory", subcategory.trim());
-                result.put("audience", audience == null ? "ALL" : audience.trim().toUpperCase(java.util.Locale.ROOT));
+                result.put("audience", fit);
                 if (includeFilters) {
                     result.put("subcategories", data.getT3());
                     result.put("styles", data.getT3().stream()

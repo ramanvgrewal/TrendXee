@@ -106,6 +106,7 @@ public class PairingService {
 
     private static Set<String> matchingAudiences(String sourceAudience, String requested) {
         String source = ProductAudience.normalize(sourceAudience);
+        if (source.equals("UNKNOWN")) return Set.of();
         // A product correction must override a stale browsing preference. A
         // women's source always produces a women's look, including shared items.
         if (!source.equals("UNISEX")) return Set.of(source, "UNISEX");
