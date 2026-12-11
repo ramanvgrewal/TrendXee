@@ -3,9 +3,10 @@ import { m, useScroll, useTransform } from "framer-motion";
 import { Img } from "@/components/Img";
 import { SectionTitle } from "@/components/edit/SectionTitle";
 import { formatPrice, productImageFit } from "@/lib/format";
+import type { BestPiece } from "@/lib/best";
 import type { Season } from "@/lib/edit";
-import { inPlace, trendHref, useProductView } from "@/lib/product-view";
-import type { Trend } from "@/lib/mock-data";
+import { inPlace, pieceHref, trendHref, useProductView, type Piece } from "@/lib/product-view";
+import type { ProductMatch, Trend } from "@/lib/mock-data";
 
 /** Wide screens with a mouse and motion allowed get the pinned, scroll-driven rail. */
 function usePinned() {
@@ -20,24 +21,25 @@ function usePinned() {
   return pinned;
 }
 
-function Card({ trend, rank, width, from }: { trend: Trend; rank: number; width: string; from: string }) {
-  const u = trend.products.underdog!;
+type CardItem = { key: string; product: ProductMatch; brand: string; fit?: string; href: string; open: () => void };
+
+function Card({ item, rank, width }: { item: CardItem; rank: number; width: string }) {
+  const u = item.product;
   const price = formatPrice(u.price, u.currency);
   const was = u.originalPrice && u.price && u.originalPrice > u.price ? formatPrice(u.originalPrice, u.currency) : null;
-  const { openTrend } = useProductView();
   return (
     <a
-      href={trendHref(trend)}
-      onClick={(event) => inPlace(event, () => openTrend(trend, from))}
+      href={item.href}
+      onClick={(event) => inPlace(event, item.open)}
       className={`group/card relative flex shrink-0 snap-start flex-col ${width}`}
     >
       <span aria-hidden className="pointer-events-none absolute left-0 top-0 z-10 font-display text-[clamp(3.6rem,6vw,5.6rem)] font-extrabold leading-none tracking-[-0.06em] text-ink [-webkit-text-stroke:7px_var(--paper)] [paint-order:stroke_fill]">
         {rank}
       </span>
       <div className="relative mt-[clamp(2.3rem,3.9vw,3.6rem)] aspect-[3/4] overflow-hidden bg-cream">
-        <Img src={u.imageUrl} alt={`${u.title} by ${u.brandName}`} className={`h-full w-full ${productImageFit(trend.aestheticId)} transition-transform duration-700 group-hover/card:scale-[1.04]`} />
+        <Img src={u.imageUrl} alt={`${u.title} by ${item.brand}`} className={`h-full w-full ${productImageFit(item.fit)} transition-transform duration-700 group-hover/card:scale-[1.04]`} />
       </div>
-      <p className="mt-4 font-display text-[clamp(1.2rem,1.7vw,1.5rem)] font-semibold leading-tight group-hover/card:text-[var(--signal)]">{u.brandName}</p>
+      <p className="mt-4 font-display text-[clamp(1.2rem,1.7vw,1.5rem)] font-semibold leading-tight group-hover/card:text-[var(--signal)]">{item.brand}</p>
       <p className="mt-1 line-clamp-2 text-[15px] leading-snug text-ink/75">{u.title}</p>
       {price && (
         <p className="mt-2 flex items-baseline gap-2.5 text-[16px] font-semibold tabular-nums">
@@ -50,10 +52,21 @@ function Card({ trend, rank, width, from }: { trend: Trend; rank: number; width:
 }
 
 /**
- * The season's edit, ranked by trend score. On wide screens the section pins
- * and scrolling down moves the rail sideways; elsewhere it is a swipeable row.
+ * "Best of winter" (or summer): the season's best-looking pieces, one per label, ranked by piece score.
+ * Until piece scores are published it falls back to the earlier edit (one card per label by hype score).
+ * On wide screens the section pins and scrolling down moves the rail sideways; elsewhere it is a swipeable row.
  */
-export function EditGallery({ items, season }: { items: Trend[]; season: Season }) {
+export function EditGallery({ items, best = [], season }: { items: Trend[]; best?: BestPiece[]; season: Season }) {
+  const { openPiece, openTrend } = useProductView();
+  const winter = season === "WINTER";
+  const useBest = best.length >= 4;
+  const from = useBest ? (winter ? "best_of_winter" : "best_of_summer") : winter ? "winter_edit" : "summer_edit";
+  const shown: CardItem[] = useBest
+    ? best.map((p) => {
+        const piece: Piece = { product: p, brand: p.brand, category: p.category, subcategory: p.subcategory };
+        return { key: p.shopUrl, product: p, brand: p.brand, fit: p.category, href: pieceHref(piece), open: () => openPiece(piece, from) };
+      })
+    : items.map((t) => ({ key: t.id, product: t.products.underdog!, brand: t.products.underdog!.brandName, fit: t.aestheticId, href: trendHref(t), open: () => openTrend(t, from) }));
   const pinned = usePinned();
   const section = useRef<HTMLElement>(null);
   const track = useRef<HTMLDivElement>(null);
@@ -70,19 +83,21 @@ export function EditGallery({ items, season }: { items: Trend[]; season: Season 
     ro.observe(track.current);
     window.addEventListener("resize", measure);
     return () => { ro.disconnect(); window.removeEventListener("resize", measure); };
-  }, [pinned, items.length]);
+  }, [pinned, shown.length]);
 
-  if (items.length < 4) return null;
-  const title = season === "WINTER" ? "The winter edit" : "The summer edit";
-  const hindi = season === "WINTER" ? "सर्दी का एडिट" : "गर्मी का एडिट";
+  if (shown.length < 4) return null;
+  const title = useBest ? (winter ? "Best of winter" : "Best of summer") : winter ? "The winter edit" : "The summer edit";
+  const hindi = useBest ? (winter ? "सर्दी के बेहतरीन" : "गर्मी के बेहतरीन") : winter ? "सर्दी का एडिट" : "गर्मी का एडिट";
   const header = (
     <div className="flex flex-wrap items-end justify-between gap-6 px-5 sm:px-8">
       <SectionTitle id="edit-heading" title={title} hindi={hindi}>
-        One piece per label for the season, in order of the label's hype score, updated every week.
+        {useBest
+          ? "The season's strongest pieces from Indian labels, one per label, ranked by how the piece looks, not by how big the label is. Updated every week."
+          : "One piece per label for the season, in order of the label's hype score, updated every week."}
       </SectionTitle>
     </div>
   );
-  const cards = items.map((t, i) => <Card key={t.id} trend={t} rank={i + 1} from={season === "WINTER" ? "winter_edit" : "summer_edit"} width={pinned ? "w-[clamp(15rem,min(22vw,32vh),24rem)]" : "w-[72vw] sm:w-[42vw] md:w-[30vw]"} />);
+  const cards = shown.map((item, i) => <Card key={item.key} item={item} rank={i + 1} width={pinned ? "w-[clamp(15rem,min(22vw,32vh),24rem)]" : "w-[72vw] sm:w-[42vw] md:w-[30vw]"} />);
 
   if (!pinned) {
     return (

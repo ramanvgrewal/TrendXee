@@ -78,7 +78,7 @@ export function SiteHeader() {
         {/* Left: sections on desktop, search on phones */}
         <div className="flex min-w-0 items-center">
           <nav aria-label="Main" className="hidden items-center gap-1 lg:flex">
-            <NavLink to="/" hash="edit" label="Winter edit" />
+            <NavLink to="/" hash="edit" label="Best of winter" />
             <LanesMenu active={active === "lanes"} />
             <BrandsMenu active={active === "brands"} />
             <NavLink to="/" hash="heat" label="Hype" />
@@ -454,7 +454,7 @@ function MobileMenu({
 
           <ul className="mt-8 space-y-1">
             {[
-              { to: "/" as const, hash: "edit", label: "The winter edit" },
+              { to: "/" as const, hash: "edit", label: "Best of winter" },
               { to: "/" as const, hash: "heat", label: "Whose hype is rising" },
               { to: "/" as const, hash: "engine", label: "How the engine works" },
               { to: "/about" as const, label: "About TrendXee" },

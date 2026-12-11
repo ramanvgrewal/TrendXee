@@ -64,7 +64,7 @@ export function SiteFooter() {
             </li>
             <li>
               <Link to="/" hash="edit" className={linkClass}>
-                The winter edit
+                Best of winter
               </Link>
             </li>
             <li>

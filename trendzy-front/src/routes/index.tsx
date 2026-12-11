@@ -9,6 +9,7 @@ import { EngineSection } from "@/components/home/EngineSection";
 import { HeroRail } from "@/components/edit/HeroRail";
 import { Lineup } from "@/components/edit/Lineup";
 import { EditGallery } from "@/components/edit/EditGallery";
+import { getBestOfSeason } from "@/lib/best";
 import { JustDropped } from "@/components/edit/JustDropped";
 import { HeatBoard } from "@/components/edit/HeatBoard";
 import { BrandIndex } from "@/components/edit/BrandIndex";
@@ -31,12 +32,13 @@ const HOME_STALE_TIME = 60_000;
 export const Route = createFileRoute("/")({
   // Only the edit feeds, which the API keeps ready: today's fit finds its outfit later, in the browser.
   loader: async () => {
-    const [season, heat, drops, directory, laneSummary] = await Promise.allSettled([
+    const [season, heat, drops, directory, laneSummary, best] = await Promise.allSettled([
       getSeasonEdit(18),
       getHeatIndex(80),
       getDrops(14),
       getBrandDirectory(),
       getLaneSummary(),
+      getBestOfSeason(18),
     ]);
     // Each lane with its labels and pieces, biggest first, as one line of type.
     const summary = settled(laneSummary, []);
@@ -54,6 +56,7 @@ export const Route = createFileRoute("/")({
       dateKey: indiaDateKey(),
       loadedAt: Date.now(),
       season: settled(season, { season: "WINTER" as const, items: [] }),
+      best: settled(best, { season: "WINTER" as const, items: [] }).items,
       heat: settled(heat, { brands: [], hasHistory: false }),
       drops: settled(drops, { items: [], days: 21 }),
       brands,
@@ -68,7 +71,7 @@ export const Route = createFileRoute("/")({
 });
 
 function Home() {
-  const { dateKey, loadedAt, season, heat, drops, brands, lanes, labels, totalPieces } = Route.useLoaderData();
+  const { dateKey, loadedAt, season, best, heat, drops, brands, lanes, labels, totalPieces } = Route.useLoaderData();
   const router = useRouter();
   // Right after an API deploy the drops feed can miss the server's wait and the cached page comes without
   // it: fetch it again in the browser so "Just dropped" never disappears.
@@ -101,7 +104,7 @@ function Home() {
       <HeroRail backdrop={season.items} season={season.season} pieces={totalPieces} labels={labels} />
       {showAujlaReelEdit(dateKey) && <AujlaReelEdit />}
       <Lineup brands={heat.brands} total={labels} season={season.season} />
-      <EditGallery items={season.items.slice(0, 12)} season={season.season} />
+      <EditGallery items={season.items.slice(0, 12)} best={best.slice(0, 12)} season={season.season} />
       <JustDropped items={shownDrops.items} days={shownDrops.days} readAt={shownDrops.readAt} now={loadedAt} />
       <HeatBoard brands={heat.brands} />
       {OUTFITS_ENABLED && <TodaysFit key={dateKey} season={season.items} dateKey={dateKey} />}
