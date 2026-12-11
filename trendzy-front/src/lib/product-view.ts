@@ -123,6 +123,10 @@ export function useProductView() {
       queryClient.setQueryData(pieceQueryKey(piece.brand, key, from === "archive"), piece);
       show({ piece: key, by: piece.brand }, from);
     },
+    /** Opens a piece known only by its store link; the view looks it up in the label's live catalogue. */
+    openPieceKey(key: string, brand: string, from: string) {
+      show({ piece: key, by: brand }, from);
+    },
   };
 }
 
