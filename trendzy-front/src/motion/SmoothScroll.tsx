@@ -24,7 +24,9 @@ export function SmoothScroll() {
       autoRaf: true,
       lerp: 0.12,
       wheelMultiplier: 0.95,
-      anchors: { offset: -80 },
+      // Lenis already subtracts the target's scroll-margin and the page's scroll-padding (the header's room,
+      // in styles.css), so an extra offset would land anchor jumps lower than phones' native ones.
+      anchors: true,
       prevent: (node: HTMLElement) =>
         !!node.closest?.('[role="dialog"], [data-lenis-prevent], [data-radix-popper-content-wrapper], [data-story-scroll], [data-story-copy-scroll]'),
     });

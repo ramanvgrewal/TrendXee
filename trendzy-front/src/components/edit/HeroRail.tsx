@@ -43,8 +43,8 @@ export function HeroRail({ backdrop, season, pieces, labels }: { backdrop: Trend
           <a href="#edit" className="inline-flex min-h-[52px] items-center bg-[var(--night-ink)] px-8 text-[15px] font-semibold text-[var(--night)] hover:bg-white">
             Shop the best of {season === "WINTER" ? "winter" : "summer"}
           </a>
-          <a href="#lineup" className="inline-flex min-h-[52px] items-center border border-[var(--night-ink)] px-8 text-[15px] font-semibold hover:bg-[var(--night-ink)] hover:text-[var(--night)]">
-            See the lineup
+          <a href="#lanes" className="inline-flex min-h-[52px] items-center border border-[var(--night-ink)] px-8 text-[15px] font-semibold hover:bg-[var(--night-ink)] hover:text-[var(--night)]">
+            Find your lane
           </a>
         </div>
         {pieces > 0 && (
