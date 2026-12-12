@@ -185,32 +185,33 @@ export function mergeBrandGroups(groups: BrandGroup[]): BrandGroup[] {
   return [...merged.values()];
 }
 
-/** A brand page product with its store's own category ("Shirts", "Cargo Pants"), as the brand endpoint tags it. */
-export type StoreProduct = ProductMatch & { type?: string };
+/** A brand page product with the retailer's collection or product type for browsing. */
+export type StoreProduct = ProductMatch & { type?: string; browseGroup?: string };
 export type ShelfItem = { product: StoreProduct; category: string; subcategory: string; isPick: boolean };
 export type Shelf = { label: string; items: ShelfItem[] };
 
 /**
- * A brand's products by TrendXee subcategory (Baggy Jeans, Bootcut & Flared Jeans, Graphic Tees),
- * biggest first, so every label is browsed the same way however its own store files things.
- * TrendXee picks lead their shelf. The store's own category is only a fallback for a product
- * that has no subcategory.
+ * The retailer's groups, biggest first, with a complete view in the original product order.
+ * Keep TrendXee subcategories on the items for product details and older links.
  */
 export function storeShelves(groups: BrandGroup[]): Shelf[] {
   const shelves = new Map<string, Shelf>();
+  const all: Shelf = { label: "All", items: [] };
   for (const group of groups) {
     group.products.forEach((product: StoreProduct, i) => {
-      const label = group.subcategory?.trim() || product.type?.trim();
+      const item = { product, category: group.category, subcategory: group.subcategory, isPick: i === 0 && !!group.trendId };
+      all.items.push(item);
+      const label = product.browseGroup?.trim();
       if (!label) return;
-      const key = label.toLowerCase();
-      let shelf = shelves.get(key);
-      if (!shelf) shelves.set(key, (shelf = { label, items: [] }));
-      shelf.items.push({ product, category: group.category, subcategory: group.subcategory, isPick: i === 0 && !!group.trendId });
+      let shelf = shelves.get(label);
+      if (!shelf) shelves.set(label, (shelf = { label, items: [] }));
+      shelf.items.push(item);
     });
   }
-  const list = [...shelves.values()];
+  const list = [...shelves.values()].sort((a, b) => b.items.length - a.items.length || a.label.localeCompare(b.label));
+  if (all.items.length && (list.length !== 1 || list[0].items.length !== all.items.length)) list.unshift(all);
   for (const shelf of list) shelf.items.sort((a, b) => Number(b.isPick) - Number(a.isPick));
-  return list.sort((a, b) => b.items.length - a.items.length || a.label.localeCompare(b.label));
+  return list;
 }
 
 /** 66269 → "66.3K", 1418636 → "1.4M". */
@@ -342,6 +343,20 @@ const LANE_GROUP_CATEGORIES: Record<string, string[]> = { tees: ["TEES", "POLOS"
 
 export function laneCategories(laneId: string) {
   return LANE_GROUP_CATEGORIES[laneId] ?? [laneId.toUpperCase()];
+}
+
+export function brandGroupsInLane(groups: BrandGroup[], laneId: string) {
+  const categories = laneCategories(laneId);
+  return groups.filter((group) => categories.includes(String(group.category).toUpperCase()));
+}
+
+/** Garment navigation covers products while the retailer's more specific labels are incomplete. */
+export function brandGarmentOptions(groups: BrandGroup[], laneIds: string[]) {
+  if (groups.every((group) => group.products.every((p: StoreProduct) => p.browseGroup?.trim()))) return [];
+  return laneIds.map((id) => ({
+    id,
+    count: brandGroupsInLane(groups, id).reduce((total, group) => total + group.products.length, 0),
+  })).filter(({ count }) => count > 0);
 }
 
 /** How a lane's pieces read in a sentence: "shop shirts", "158 shirts". */

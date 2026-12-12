@@ -1,5 +1,6 @@
 package com.trendzy.api.controller;
 
+import com.trendzy.api.model.ApprovedTaxonomy;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.Comparator;
@@ -108,6 +109,7 @@ final class StoreTypes {
     }
 
     private record Item(Map<String, Object> product, String sub, String type) {}
+    record RetailerLabels(String type, String collection) {}
 
     private static final Pattern TOP_TYPE = Pattern.compile("\\b(tshirt|tee|shirt|polo)\\b");
     /** Categories whose pieces are never tees, shirts or polos. */
@@ -118,19 +120,33 @@ final class StoreTypes {
         return category != null && NOT_TOPS.contains(category.toString().trim().toUpperCase(Locale.ROOT)) && TOP_TYPE.matcher(key(type)).find();
     }
 
+    private static final Set<String> BROAD_TYPES = Set.of(
+            "jean", "denim", "all denim", "tshirt", "tee", "shirt", "top", "pant", "bottom",
+            "footwear", "shoe", "accessorie", "outerwear");
+
+    private static boolean specific(String cleaned, String category) {
+        if (cleaned == null || contradicts(cleaned, category)) return false;
+        String normalized = key(cleaned);
+        return !BROAD_TYPES.contains(normalized) && !normalized.equals(key(ApprovedTaxonomy.laneLabel(category)));
+    }
+
     /** Puts "type" on every product of a brand page's groups. */
     static void label(List<Map<String, Object>> groups, List<Document> catalogues) {
         label(groups, rawTypes(catalogues, "products"));
     }
 
     /** Each store product's own type, by product key, from store documents whose products sit in {@code field}. */
-    static Map<String, String> rawTypes(List<Document> stores, String field) {
-        Map<String, String> raw = new HashMap<>();
+    static Map<String, RetailerLabels> rawTypes(List<Document> stores, String field) {
+        Map<String, RetailerLabels> raw = new HashMap<>();
         for (Document store : stores) {
             if (!(store.get(field) instanceof List<?> list)) continue;
             for (Object o : list) {
-                if (o instanceof Document d && d.getString("shopUrl") != null && d.get("productType") instanceof String type) {
-                    raw.putIfAbsent(EditController.productKey(d.getString("shopUrl")), type);
+                if (o instanceof Document d && d.get("shopUrl") instanceof String url) {
+                    String type = d.get("productType") instanceof String value ? value : null;
+                    String collection = d.get("retailerCollection") instanceof String value ? value : null;
+                    if (type != null || collection != null) {
+                        raw.putIfAbsent(EditController.productKey(url), new RetailerLabels(type, collection));
+                    }
                 }
             }
         }
@@ -139,17 +155,25 @@ final class StoreTypes {
 
     /** Puts "type" on every product of the groups (each with "subcategory" and "products"), from the store types given. */
     @SuppressWarnings("unchecked")
-    static void label(List<Map<String, Object>> groups, Map<String, String> raw) {
+    static void label(List<Map<String, Object>> groups, Map<String, RetailerLabels> raw) {
         List<Item> items = new ArrayList<>();
         Set<String> subs = new HashSet<>();
         Map<String, Map<String, Integer>> spellings = new HashMap<>();
         for (Map<String, Object> group : groups) {
             String sub = Objects.toString(group.get("subcategory"), "");
+            String category = Objects.toString(group.get("category"), "");
             subs.add(sub);
             for (Map<String, Object> product : (List<Map<String, Object>>) group.get("products")) {
-                String type = clean(raw.get(EditController.productKey(String.valueOf(product.get("shopUrl")))));
+                RetailerLabels labels = raw.get(EditController.productKey(String.valueOf(product.get("shopUrl"))));
+                String type = labels == null ? null : clean(labels.type());
                 // A store that files its sweaters under "T-Shirt" is wrong about that piece: it goes by our name instead.
-                if (type != null && contradicts(type, group.get("category"))) type = null;
+                if (type != null && contradicts(type, category)) type = null;
+                String collection = labels == null ? "" : Objects.toString(labels.collection(), "").strip();
+                if (specific(clean(collection), category)) {
+                    product.put("browseGroup", collection);
+                } else if (specific(type, category)) {
+                    product.put("browseGroup", labels.type().strip());
+                }
                 if (type != null) spellings.computeIfAbsent(key(type), k -> new HashMap<>()).merge(type, 1, Integer::sum);
                 items.add(new Item(product, sub, type));
             }

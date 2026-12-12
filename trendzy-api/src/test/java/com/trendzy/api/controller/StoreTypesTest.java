@@ -118,6 +118,42 @@ class StoreTypesTest {
         assertEquals(List.of("Shirt"), types(shirts));
     }
 
+    @Test
+    @SuppressWarnings("unchecked")
+    void browseGroupsUseRetailerCollectionsAndKeepFallbacks() {
+        var group = group("Anime & Pop-Culture Tees", "sun", "moon", "polo", "untyped");
+        group.put("category", "TEES");
+        Document store = catalogue("sun", "Oversized T-shirt", "moon", "Oversized T-shirt", "polo", "Polo Tees");
+        store.getList("products", Document.class).get(0).put("retailerCollection", "Oversized Tees");
+
+        StoreTypes.label(List.of(group), List.of(store));
+
+        var items = (List<Map<String, Object>>) group.get("products");
+        assertEquals("Oversized Tees", items.get(0).get("browseGroup"));
+        assertEquals("Oversized T-shirt", items.get(1).get("browseGroup"));
+        assertEquals("Polo Tees", items.get(2).get("browseGroup"));
+        assertNull(items.get(3).get("browseGroup"));
+        assertEquals("Anime & Pop-Culture Tees", group.get("subcategory"));
+    }
+
+    @Test
+    @SuppressWarnings("unchecked")
+    void denimBrowseGroupsKeepTheRetailersExactCollectionNames() {
+        var group = group("Bootcut & Flared Jeans", "bootcut", "flare", "wide", "unknown");
+        group.put("category", "JEANS");
+        var items = (List<Map<String, Object>>) group.get("products");
+        Document store = catalogue("bootcut", "Jeans", "flare", "Jeans", "wide", "WIDE LEG DENIM", "unknown", "Jeans");
+        store.getList("products", Document.class).get(0).put("retailerCollection", "Bootcut Jeans");
+        store.getList("products", Document.class).get(1).put("retailerCollection", "Bootcut Flare");
+
+        StoreTypes.label(List.of(group), List.of(store));
+
+        assertEquals("Bootcut Jeans", items.get(0).get("browseGroup"));
+        assertEquals("Bootcut Flare", items.get(1).get("browseGroup"));
+        assertEquals("WIDE LEG DENIM", items.get(2).get("browseGroup"));
+        assertNull(items.get(3).get("browseGroup"));
+    }
+
     @Test void untypedProductsFollowTheirSubcategorysType() {
         var tees = group("Graphic Tees", "a", "b", "c");
         var caps = group("Caps & Headwear", "d");

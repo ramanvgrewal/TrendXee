@@ -787,6 +787,7 @@ public class EditController {
                 .append("in", new Document("title", "$$this.title").append("shopUrl", "$$this.shopUrl")
                         .append("imageUrl", "$$this.imageUrl").append("category", "$$this.category")
                         .append("subcategory", "$$this.subcategory").append("productType", "$$this.productType")
+                        .append("retailerCollection", "$$this.retailerCollection")
                         .append("audience", "$$this.audience")));
         List<Document> catalogue = List.of(
                 new Document("$project", new Document("brandKey", 1).append("items", items)),
@@ -976,7 +977,9 @@ public class EditController {
         StoreTypes.label(groups, StoreTypes.rawTypes(stores, "items"));
         Map<String, Integer> subs = new LinkedHashMap<>();
         for (List<Map<String, Object>> products : bySub.values()) {
-            for (Map<String, Object> p : products) subs.merge(String.valueOf(p.remove("type")), 1, Integer::sum);
+            for (Map<String, Object> p : products) {
+                if (p.get("browseGroup") instanceof String label) subs.merge(label, 1, Integer::sum);
+            }
         }
         Map<String, Object> row = new LinkedHashMap<>();
         row.put("brand", b.get("brand"));

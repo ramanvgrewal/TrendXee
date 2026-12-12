@@ -14,7 +14,7 @@ import { CatalogRequestError } from "@/lib/api";
 import { formatPrice, laneLabel } from "@/lib/format";
 import { retailerHref } from "@/lib/outbound";
 import { aesthetics } from "@/lib/mock-data";
-import { compactCount, getBrandPage, laneCategories, laneCount, laneNoun, productKeyOf, seasonLabel, storeShelves, type BrandGroup, type BrandPageData, type BrandSignals } from "@/lib/edit";
+import { brandGarmentOptions, brandGroupsInLane, compactCount, getBrandPage, laneCount, laneNoun, productKeyOf, seasonLabel, storeShelves, type BrandGroup, type BrandPageData, type BrandSignals } from "@/lib/edit";
 
 /** More tabs than this fold behind a "more" button, so a store with 38 types stays readable. */
 const TAB_LIMIT = 10;
@@ -154,9 +154,8 @@ function forAudience(groups: BrandGroup[], audience: AudienceFilter): BrandGroup
   });
 }
 
-/** Pieces as the shelves list them (a piece with no style to file it under is not shown). */
 function pieceCount(groups: BrandGroup[]) {
-  return storeShelves(groups).reduce((sum, shelf) => sum + shelf.items.length, 0);
+  return groups.reduce((sum, group) => sum + group.products.length, 0);
 }
 
 function BrandPending() {
@@ -206,8 +205,7 @@ function BrandPage() {
 function BrandView({ data, name, laneId, tabName, pieceKey, audience }: { data: BrandPageData; name: string; laneId?: string; tabName?: string; pieceKey?: string; audience: AudienceFilter }) {
   const navigate = useNavigate({ from: Route.fullPath });
   const all = data.groups;
-  const cats = laneId ? laneCategories(laneId) : [];
-  const inLane = all.filter((g) => cats.includes(String(g.category).toUpperCase()));
+  const inLane = laneId ? brandGroupsInLane(all, laneId) : [];
   // A lane link for a label with nothing in that lane falls back to everything.
   const lane = inLane.length ? aesthetics.find((a) => a.id === laneId) : undefined;
   const base = lane ? inLane : all;
@@ -216,8 +214,10 @@ function BrandView({ data, name, laneId, tabName, pieceKey, audience }: { data: 
   const shopFor: AudienceFilter = audience;
   const chooseAudience = (next: AudienceFilter) =>
     void navigate({ search: (previous) => ({ ...previous, audience: next === "ALL" ? undefined : next }), replace: true, resetScroll: false });
-  const groups = forAudience(base, shopFor);
-  // One tab per TrendXee style ("Baggy Jeans", "Overshirts & Flannels"), biggest first; from a lane, only that lane's.
+  const audienceGroups = forAudience(all, shopFor);
+  const groups = lane ? brandGroupsInLane(audienceGroups, lane.id) : audienceGroups;
+  const garmentOptions = brandGarmentOptions(audienceGroups, aesthetics.map((a) => a.id));
+  const showGarments = garmentOptions.length > 1;
   const shelves = storeShelves(groups);
   if (shopFor !== "ALL") {
     for (const shelf of shelves) {
@@ -226,16 +226,16 @@ function BrandView({ data, name, laneId, tabName, pieceKey, audience }: { data: 
   }
   const exactGroups = shopFor === "ALL" ? [] : groups.filter((g) => g.pick.audience === shopFor);
   const leadingGroups = exactGroups.length ? exactGroups : groups;
-  const totalAll = lane ? pieceCount(forAudience(all, shopFor)) : 0;
+  const totalAll = pieceCount(audienceGroups);
   // The season pick leads only when it is among the pieces shown (this lane, this fit).
   const seasonPick = data.seasonPick && groups.some((g) => g.products.some((p) => p.shopUrl === data.seasonPick!.shopUrl && (!exactGroups.length || p.audience === shopFor))) ? data.seasonPick : null;
-  const seasonKey = seasonPick?.shopUrl;
-  // The season pick's style opens first when it is a real shelf; a style of one or two pieces is a thin first look.
-  const seasonTab = seasonKey ? shelves.findIndex((shelf) => shelf.items.length >= 4 && shelf.items.some((i) => i.product.shopUrl === seasonKey)) : -1;
-  // Opened from a search: the tab it asked for, else the tab of the piece it opened; else the season pick's, else the biggest.
-  const askedTab = tabName ? shelves.findIndex((shelf) => shelf.label.toLowerCase() === tabName.toLowerCase()) : -1;
-  const pieceTab = pieceKey ? shelves.findIndex((shelf) => shelf.items.some((i) => productKeyOf(i.product.shopUrl) === pieceKey)) : -1;
-  const startTab = askedTab >= 0 ? askedTab : pieceTab >= 0 ? pieceTab : seasonTab;
+  const wanted = tabName?.toLowerCase();
+  const askedTab = wanted ? shelves.findIndex((shelf) => shelf.label.toLowerCase() === wanted) : -1;
+  const pieceTab = pieceKey ? shelves.findIndex((shelf) => shelf.label !== "All"
+    && shelf.items.some((i) => productKeyOf(i.product.shopUrl) === pieceKey)) : -1;
+  const legacyTab = wanted ? shelves.findIndex((shelf) => shelf.label !== "All"
+    && shelf.items.some((i) => i.subcategory.toLowerCase() === wanted)) : -1;
+  const startTab = askedTab >= 0 ? askedTab : pieceTab >= 0 ? pieceTab : legacyTab;
   const [tab, setTab] = useState(Math.max(0, startTab));
   const [shown, setShown] = useState(24);
   const [allTabs, setAllTabs] = useState(startTab >= TAB_LIMIT);
@@ -247,16 +247,19 @@ function BrandView({ data, name, laneId, tabName, pieceKey, audience }: { data: 
     const row = tabRow.current;
     const selected = row?.querySelector<HTMLElement>('[aria-selected="true"]');
     if (!row || !selected || row.scrollWidth <= row.clientWidth) return;
-    const left = selected.getBoundingClientRect().left - row.getBoundingClientRect().left + row.scrollLeft;
-    row.scrollLeft = Math.max(0, left - 20);
+    const activeBounds = selected.getBoundingClientRect();
+    const rowBounds = row.getBoundingClientRect();
+    if (activeBounds.left < rowBounds.left || activeBounds.right > rowBounds.right) {
+      row.scrollLeft = Math.max(0, activeBounds.left - rowBounds.left + row.scrollLeft - 20);
+    }
   }, []);
   // The hero is a TrendXee pick when there is one, else the store's newest piece.
   const lead = leadingGroups.find((g) => g.trendId) ?? leadingGroups[0];
   const hero = seasonPick ?? (lead && { ...lead.pick, trendId: lead.trendId, subcategory: lead.subcategory });
   const heroLabel = seasonPick ? `Pick of the season, ${seasonLabel(data.season).toLowerCase()}` : lead?.trendId ? "Top pick" : "Newest in the store";
-  const totalPieces = shelves.reduce((sum, shelf) => sum + shelf.items.length, 0);
+  const totalPieces = counts[shopFor];
   // A label that sells only this lane (CHNKS in Sneakers) has nothing more to show outside it.
-  const beyondLane = !!lane && totalPieces < totalAll;
+  const beyondLane = !showGarments && !!lane && totalPieces < totalAll;
   const s = data.signals;
   const score = data.score ?? s?.trendScore;
   const meter = score ? Math.max(4, Math.min(100, score)) : 0;
@@ -366,13 +369,38 @@ function BrandView({ data, name, laneId, tabName, pieceKey, audience }: { data: 
         <section id="shop" aria-labelledby="shop-heading" className="scroll-mt-20 border-t border-ink pt-6">
           <div className="mb-6 flex flex-wrap items-end justify-between gap-4">
             <h2 id="shop-heading" className="break-words font-display text-[clamp(2.4rem,5vw,4.2rem)] font-bold leading-[1] tracking-[-0.035em]">
-              {lane ? `${laneLabel(lane.name)} from ${data.brand}` : shelves.length > 1 ? `${current.label} from ${data.brand}` : `All of ${data.brand}`}
+              {lane ? `${laneLabel(lane.name)} from ${data.brand}` : current.label === "All" || shelves.length === 1 ? `All of ${data.brand}` : `${current.label} from ${data.brand}`}
             </h2>
             <span className="text-[14px] text-ink/65">
-              {current.items.length} {current.items.length === 1 ? "piece" : "pieces"}{lane ? ` in ${current.label}` : ""}
+              {current.items.length} {current.items.length === 1 ? "piece" : "pieces"}{lane && current.label !== "All" ? ` in ${current.label}` : ""}
             </span>
           </div>
           {splits && <AudienceSwitch value={shopFor} counts={counts} onChange={chooseAudience} className="mb-4" />}
+          {showGarments && (
+            <nav aria-label="Browse by garment" className={shelves.length > 1 ? "mb-5" : "mb-10"}>
+              <p className="mb-2 text-[13px] font-semibold text-ink/70">Browse by garment</p>
+              <div className="flex flex-wrap gap-2">
+                {[{ id: undefined, count: totalAll }, ...garmentOptions].map(({ id, count }) => {
+                  const active = lane?.id === id;
+                  const label = id ? laneLabel(aesthetics.find((a) => a.id === id)!.name) : "All garments";
+                  return (
+                    <Link
+                      key={id ?? "all"}
+                      to="/brand/$name"
+                      params={{ name }}
+                      search={{ lane: id, audience: shopFor === "ALL" ? undefined : shopFor }}
+                      hash="shop"
+                      aria-current={active ? "page" : undefined}
+                      className={`inline-flex min-h-10 items-center gap-2 border border-ink px-3 text-[13px] font-semibold ${active ? "bg-ink text-paper" : "hover:bg-cream"}`}
+                    >
+                      {label} <span className="opacity-60">{count}</span>
+                    </Link>
+                  );
+                })}
+              </div>
+            </nav>
+          )}
+          {showGarments && shelves.length > 1 && <p className="mb-2 text-[13px] font-semibold text-ink/70">Store categories</p>}
           {(shelves.length > 1 || beyondLane) && (
             <div ref={tabRow} className="-mx-5 mb-10 flex gap-2.5 overflow-x-auto px-5 [scrollbar-width:none] sm:mx-0 sm:flex-wrap sm:px-0 [&::-webkit-scrollbar]:hidden">
               {shelves.length > 1 && <div role="tablist" aria-label={`${data.brand} styles`} className="flex shrink-0 gap-2.5 sm:shrink sm:flex-wrap">
@@ -396,7 +424,7 @@ function BrandView({ data, name, laneId, tabName, pieceKey, audience }: { data: 
                   onClick={() => setAllTabs((open) => !open)}
                   className={`inline-flex min-h-11 shrink-0 items-center whitespace-nowrap px-2 text-[14px] font-semibold ${textLink}`}
                 >
-                  {allTabs ? "Fewer styles" : `${shelves.length - TAB_LIMIT} more ${shelves.length - TAB_LIMIT === 1 ? "style" : "styles"}`}
+                  {allTabs ? "Fewer categories" : `${shelves.length - TAB_LIMIT} more ${shelves.length - TAB_LIMIT === 1 ? "category" : "categories"}`}
                 </button>
               )}
               {beyondLane && (
@@ -424,12 +452,12 @@ function BrandView({ data, name, laneId, tabName, pieceKey, audience }: { data: 
             <div className="mt-12 flex flex-col items-center gap-3">
               <p className="text-[13px] text-ink/60">Showing {shown} of {current.items.length}</p>
               <button type="button" onClick={() => setShown((n) => n + 24)} className="inline-flex min-h-[52px] items-center border border-ink px-8 text-[15px] font-semibold hover:bg-ink hover:text-paper">
-                Show more {current.label}
+                {current.label === "All" ? "Show more pieces" : `Show more ${current.label}`}
               </button>
             </div>
           )}
           <p className="mt-10 text-[13px] text-ink/60">
-            Every in-stock piece from {data.brand}'s own store, sorted into TrendXee's styles, read at our last weekly refresh. Prices and stock can change; Buy takes you to the brand's own site.
+            In-stock pieces from {data.brand}'s store at our last weekly refresh. For current prices and availability, visit the retailer.
           </p>
         </section>
       )}
