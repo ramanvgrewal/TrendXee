@@ -18,6 +18,7 @@ export function showAujlaReelEdit(dateKey: string) {
 const FINDS = [
   {
     piece: "The jacket",
+    kind: "Jacket",
     brand: "Armadio India",
     title: "All-Black Collar Varsity Jacket, Leather Sleeves",
     note: "Matte black body, shiny leather sleeves. The same contrast as Aujla's.",
@@ -27,6 +28,7 @@ const FINDS = [
   },
   {
     piece: "The jeans",
+    kind: "Jeans",
     brand: "Powerlook",
     title: "Mid Blue Washed Baggy Jeans",
     note: "Mid blue and loose, falling over the shoes like his.",
@@ -59,12 +61,19 @@ export function AujlaReelEdit() {
         </SectionTitle>
 
         <div className="mt-10 grid gap-4 sm:gap-5 lg:grid-cols-[minmax(0,0.9fr)_minmax(0,3fr)] lg:gap-6">
-          <div className="flex flex-col justify-between gap-4 border border-[var(--night-line)] p-4 lg:p-5">
+          <div className="flex flex-col gap-4 border border-[var(--night-line)] p-4 lg:p-5">
             <p className="text-[12px] font-semibold uppercase tracking-[0.1em] text-[var(--night-faint)]">The full look</p>
-            <ul className="grid gap-2 text-[15px]">
+            <div aria-hidden className="hidden grid-cols-2 gap-2 lg:grid">
+              {FINDS.map((f) => (
+                <div key={f.key} className="aspect-[3/4] overflow-hidden bg-[var(--night-line)]">
+                  <Img src={f.imageUrl} alt="" width={240} className="h-full w-full object-cover" />
+                </div>
+              ))}
+            </div>
+            <ul className="grid gap-2 text-[15px] lg:mt-auto">
               {FINDS.map((f) => (
                 <li key={f.key} className="flex items-baseline justify-between gap-3">
-                  <span className="text-[var(--night-muted)]">{f.piece.replace("The ", "")} · {f.brand}</span>
+                  <span className="text-[var(--night-muted)]">{f.kind} · {f.brand}</span>
                   <span className="font-semibold tabular-nums">{rupees(f.price)}</span>
                 </li>
               ))}
@@ -94,7 +103,7 @@ export function AujlaReelEdit() {
                     <p className="mt-1 line-clamp-2 text-[14px] leading-snug text-[var(--night-muted)]">{f.title}</p>
                     <p className="mt-1 text-[13px] leading-snug text-[var(--night-faint)]">{f.note}</p>
                     <p className="mt-3 text-[18px] font-semibold tabular-nums">{rupees(f.price)}</p>
-                    <span className="mt-3 inline-flex items-center gap-1.5 text-[14px] font-bold">View the {f.piece.replace("The ", "")} <span aria-hidden>→</span></span>
+                    <span className="mt-3 inline-flex items-center gap-1.5 text-[14px] font-bold">View the {f.kind.toLowerCase()} <span aria-hidden>→</span></span>
                   </div>
                 </a>
               </li>
