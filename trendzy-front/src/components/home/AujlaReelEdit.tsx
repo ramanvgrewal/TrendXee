@@ -1,6 +1,5 @@
 import { Img } from "@/components/Img";
 import { SectionTitle } from "@/components/edit/SectionTitle";
-import { ScrollReveal } from "@/motion/ScrollReveal";
 import { inPlace, useProductView } from "@/lib/product-view";
 
 /**
@@ -47,7 +46,7 @@ export function AujlaReelEdit() {
   const { openPieceKey } = useProductView();
   return (
     <section aria-labelledby="aujla-heading" className="bg-[var(--night)] px-5 py-[clamp(3.5rem,7vw,6rem)] text-[var(--night-ink)] sm:px-8">
-      <div className="mx-auto grid max-w-[1360px] gap-10 lg:grid-cols-[minmax(0,5fr)_minmax(0,7fr)] lg:items-center lg:gap-14">
+      <div className="mx-auto grid max-w-[1360px] gap-10 lg:grid-cols-2 lg:items-center lg:gap-16">
         <div>
           <p className="mb-5 flex items-center gap-2.5 text-[13px] font-semibold uppercase tracking-[0.12em] text-[var(--signal)]">
             <span aria-hidden className="relative flex size-2.5">
@@ -67,7 +66,7 @@ export function AujlaReelEdit() {
               {FINDS.map((f, i) => (
                 <span key={f.key}>
                   {i > 0 && " + "}
-                  {f.kind.toLowerCase()} <span className="tabular-nums text-[var(--night-ink)]">{rupees(f.price)}</span>
+                  {i === 0 ? f.kind : f.kind.toLowerCase()} <span className="tabular-nums text-[var(--night-ink)]">{rupees(f.price)}</span>
                 </span>
               ))}
               , each from the label's own store.
@@ -77,7 +76,7 @@ export function AujlaReelEdit() {
 
         <ul className="grid grid-cols-2 gap-x-3 sm:gap-x-6">
           {FINDS.map((f, i) => (
-            <ScrollReveal as="li" key={f.key} index={i} y={20} className="group/find relative min-w-0">
+            <li key={f.key} className="group/find relative min-w-0">
               <div className="relative aspect-[4/5] overflow-hidden bg-white">
                 <Img src={f.imageUrl} alt={`${f.title} by ${f.brand}`} width={720}
                   className="h-full w-full object-cover transition-transform duration-500 group-hover/find:scale-[1.04]" />
@@ -95,7 +94,7 @@ export function AujlaReelEdit() {
                 aria-label={`${f.kind}: ${f.title} by ${f.brand}, ${rupees(f.price)}`}
                 className="absolute inset-0 z-[1] focus-visible:outline-offset-4"
               />
-            </ScrollReveal>
+            </li>
           ))}
         </ul>
       </div>
