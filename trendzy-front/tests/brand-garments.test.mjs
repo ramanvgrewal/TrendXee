@@ -36,3 +36,16 @@ test("fully labelled stores browse by the original retailer groups", () => {
     "All", "Bootcut Flare", "Bootcut Jeans",
   ]);
 });
+
+test("overlapping retailer collections keep Baggy Fit Jeans and count the item once in All", () => {
+  const [all, ...categories] = storeShelves([
+    { category: "JEANS", products: [
+      { browseGroup: "Wide Leg", browseGroups: ["Wide Leg", "Baggy Fit Jeans", "baggy fit jeans"] },
+      { browseGroup: "Bootcut Jeans" },
+    ] },
+  ]);
+  assert.equal(all.items.length, 2);
+  assert.deepEqual(categories.map(({ label, items }) => [label, items.length]), [
+    ["Baggy Fit Jeans", 1], ["Bootcut Jeans", 1], ["Wide Leg", 1],
+  ]);
+});

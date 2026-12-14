@@ -223,4 +223,23 @@ class StoreTypesTest {
         assertEquals("Pants", items.get(0).get("browseGroup"));
         assertNull(items.get(1).get("browseGroup"));
     }
+
+    @Test
+    @SuppressWarnings("unchecked")
+    void showsTwoVerifiedCollectionsWithoutRepeatingThePrimaryLabel() {
+        var group = group("Baggy Jeans", "jeans");
+        group.put("category", "JEANS");
+        Document store = catalogue("jeans", "Jeans");
+        store.getList("products", Document.class).get(0).append("retailerCollection", "Wide Leg")
+                .append("retailerCollectionUrl", "https://www.store.in/collections/wide-leg")
+                .append("retailerCollections", List.of(
+                        new Document("label", "Baggy Fit Jeans").append("url", "https://www.store.in/collections/baggy-fit"),
+                        new Document("label", "WIDE LEG").append("url", "https://www.store.in/collections/wide-leg")));
+
+        StoreTypes.label(List.of(group), List.of(store));
+
+        var item = ((List<Map<String, Object>>) group.get("products")).get(0);
+        assertEquals("Wide Leg", item.get("browseGroup"));
+        assertEquals(List.of("Wide Leg", "Baggy Fit Jeans"), StoreTypes.browseGroups(item));
+    }
 }

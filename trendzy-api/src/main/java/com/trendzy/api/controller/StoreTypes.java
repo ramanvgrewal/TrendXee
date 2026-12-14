@@ -7,6 +7,7 @@ import java.util.Collections;
 import java.util.Comparator;
 import java.util.HashMap;
 import java.util.HashSet;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
@@ -111,7 +112,8 @@ final class StoreTypes {
     }
 
     private record Item(Map<String, Object> product, String sub, String type) {}
-    record RetailerLabels(String type, String collection, String collectionUrl) {}
+    record CollectionMembership(String label, String url) {}
+    record RetailerLabels(String type, String collection, String collectionUrl, List<CollectionMembership> memberships) {}
 
     private static final Pattern TOP_TYPE = Pattern.compile("\\b(tshirt|tee|shirt|polo)\\b");
     /** Categories whose pieces are never tees, shirts or polos. */
@@ -132,15 +134,37 @@ final class StoreTypes {
         return !BROAD_TYPES.contains(normalized) && !normalized.equals(key(ApprovedTaxonomy.laneLabel(category)));
     }
 
-    private static boolean verifiedCollection(RetailerLabels labels, String cleaned, String category) {
-        if (labels == null || labels.collectionUrl() == null || cleaned == null || contradicts(cleaned, category)) return false;
+    private static boolean verifiedCollection(String source, String cleaned, String category) {
+        if (source == null || cleaned == null || contradicts(cleaned, category)) return false;
         try {
-            URI url = URI.create(labels.collectionUrl());
+            URI url = URI.create(source);
             return "https".equalsIgnoreCase(url.getScheme()) && url.getHost() != null && url.getUserInfo() == null
                     && url.getPath().matches("/collections/[^/]+/?");
         } catch (IllegalArgumentException e) {
             return false;
         }
+    }
+
+    private static List<String> collectionGroups(RetailerLabels labels, String category) {
+        if (labels == null) return List.of();
+        List<CollectionMembership> candidates = new ArrayList<>();
+        if (labels.collection() != null) candidates.add(new CollectionMembership(labels.collection(), labels.collectionUrl()));
+        candidates.addAll(labels.memberships());
+        Map<String, String> names = new LinkedHashMap<>();
+        for (CollectionMembership entry : candidates) {
+            String label = entry.label().strip();
+            if (!DISPLAY_BADGE.matcher(label).find() && verifiedCollection(entry.url(), clean(label), category)) {
+                names.putIfAbsent(label.toLowerCase(Locale.ROOT), label);
+            }
+        }
+        return List.copyOf(names.values());
+    }
+
+    static List<String> browseGroups(Map<String, Object> product) {
+        if (product.get("browseGroups") instanceof List<?> groups && !groups.isEmpty()) {
+            return groups.stream().filter(String.class::isInstance).map(String.class::cast).toList();
+        }
+        return product.get("browseGroup") instanceof String label ? List.of(label) : List.of();
     }
 
     /** Puts "type" on every product of a brand page's groups. */
@@ -158,8 +182,17 @@ final class StoreTypes {
                     String type = d.get("productType") instanceof String value ? value : null;
                     String collection = d.get("retailerCollection") instanceof String value ? value : null;
                     String collectionUrl = d.get("retailerCollectionUrl") instanceof String value ? value : null;
-                    if (type != null || collection != null) {
-                        raw.putIfAbsent(EditController.productKey(url), new RetailerLabels(type, collection, collectionUrl));
+                    List<CollectionMembership> memberships = new ArrayList<>();
+                    if (d.get("retailerCollections") instanceof List<?> entries) {
+                        for (Object entry : entries) {
+                            if (entry instanceof Document membership && membership.get("label") instanceof String label
+                                    && membership.get("url") instanceof String source) {
+                                memberships.add(new CollectionMembership(label, source));
+                            }
+                        }
+                    }
+                    if (type != null || collection != null || !memberships.isEmpty()) {
+                        raw.putIfAbsent(EditController.productKey(url), new RetailerLabels(type, collection, collectionUrl, memberships));
                     }
                 }
             }
@@ -185,9 +218,11 @@ final class StoreTypes {
                 if (type != null && contradicts(type, category)) type = null;
                 String collection = labels == null ? "" : Objects.toString(labels.collection(), "").strip();
                 String cleanedCollection = clean(collection);
-                // "Pants" may be broad as a product type but is still a named collection a retailer publishes.
-                if (!DISPLAY_BADGE.matcher(collection).find()
-                        && (verifiedCollection(labels, cleanedCollection, category) || specific(cleanedCollection, category))) {
+                List<String> verified = collectionGroups(labels, category);
+                if (!verified.isEmpty()) {
+                    product.put("browseGroup", verified.get(0));
+                    product.put("browseGroups", verified);
+                } else if (!DISPLAY_BADGE.matcher(collection).find() && specific(cleanedCollection, category)) {
                     product.put("browseGroup", collection);
                 } else if (specific(type, category)) {
                     product.put("browseGroup", rawType);

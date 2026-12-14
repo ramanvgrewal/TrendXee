@@ -186,7 +186,7 @@ export function mergeBrandGroups(groups: BrandGroup[]): BrandGroup[] {
 }
 
 /** A brand page product with the retailer's collection or product type for browsing. */
-export type StoreProduct = ProductMatch & { type?: string; browseGroup?: string };
+export type StoreProduct = ProductMatch & { type?: string; browseGroup?: string; browseGroups?: string[] };
 export type ShelfItem = { product: StoreProduct; category: string; subcategory: string; isPick: boolean };
 export type Shelf = { label: string; items: ShelfItem[] };
 
@@ -201,11 +201,17 @@ export function storeShelves(groups: BrandGroup[]): Shelf[] {
     group.products.forEach((product: StoreProduct, i) => {
       const item = { product, category: group.category, subcategory: group.subcategory, isPick: i === 0 && !!group.trendId };
       all.items.push(item);
-      const label = product.browseGroup?.trim();
-      if (!label) return;
-      let shelf = shelves.get(label);
-      if (!shelf) shelves.set(label, (shelf = { label, items: [] }));
-      shelf.items.push(item);
+      const labels = product.browseGroups?.length ? product.browseGroups : [product.browseGroup ?? ""];
+      const seen = new Set<string>();
+      for (const raw of labels) {
+        const label = raw.trim();
+        const key = label.toLowerCase();
+        if (!key || seen.has(key)) continue;
+        seen.add(key);
+        let shelf = shelves.get(key);
+        if (!shelf) shelves.set(key, (shelf = { label, items: [] }));
+        shelf.items.push(item);
+      }
     });
   }
   const list = [...shelves.values()].sort((a, b) => b.items.length - a.items.length || a.label.localeCompare(b.label));
