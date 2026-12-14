@@ -788,6 +788,7 @@ public class EditController {
                         .append("imageUrl", "$$this.imageUrl").append("category", "$$this.category")
                         .append("subcategory", "$$this.subcategory").append("productType", "$$this.productType")
                         .append("retailerCollection", "$$this.retailerCollection")
+                        .append("retailerCollectionUrl", "$$this.retailerCollectionUrl")
                         .append("audience", "$$this.audience")));
         List<Document> catalogue = List.of(
                 new Document("$project", new Document("brandKey", 1).append("items", items)),

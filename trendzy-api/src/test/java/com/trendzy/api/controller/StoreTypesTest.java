@@ -194,4 +194,33 @@ class StoreTypesTest {
         StoreTypes.label(List.of(sneakers), List.of(catalogue("a", "Sneaker", "b", "Sneaker")));
         assertEquals(List.of("Sneaker", "Sneaker"), types(sneakers));
     }
+
+    @Test
+    @SuppressWarnings("unchecked")
+    void storeDisplayBadgesAreNotBrowseCategories() {
+        var shirts = group("Linen Shirts", "a", "b");
+        shirts.put("category", "SHIRTS");
+        StoreTypes.label(List.of(shirts), List.of(catalogue(
+                "a", "label | Oversized Fit - #000000", "b", "label | Pre Order - #000000")));
+        var items = (List<Map<String, Object>>) shirts.get("products");
+        assertNull(items.get(0).get("browseGroup"));
+        assertNull(items.get(1).get("browseGroup"));
+        assertEquals(List.of("Linen Shirts", "Linen Shirts"), types(shirts));
+    }
+
+    @Test
+    @SuppressWarnings("unchecked")
+    void exactPublishedPantsCollectionIsKeptEvenThoughItsNameIsBroad() {
+        var group = group("Trousers & Pants", "verified", "generic");
+        group.put("category", "BOTTOMS");
+        Document store = catalogue("verified", "PANTS", "generic", "PANTS");
+        store.getList("products", Document.class).get(0).append("retailerCollection", "Pants")
+                .append("retailerCollectionUrl", "https://www.store.in/collections/pants");
+
+        StoreTypes.label(List.of(group), List.of(store));
+
+        var items = (List<Map<String, Object>>) group.get("products");
+        assertEquals("Pants", items.get(0).get("browseGroup"));
+        assertNull(items.get(1).get("browseGroup"));
+    }
 }

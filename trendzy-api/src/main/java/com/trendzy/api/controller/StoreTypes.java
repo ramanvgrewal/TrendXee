@@ -1,6 +1,7 @@
 package com.trendzy.api.controller;
 
 import com.trendzy.api.model.ApprovedTaxonomy;
+import java.net.URI;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.Comparator;
@@ -27,6 +28,7 @@ final class StoreTypes {
     private static final int MAX_LENGTH = 30;
     private static final Pattern BRACKETS = Pattern.compile("\\[[^\\]]*\\]|\\([^)]*\\)|\\{[^}]*\\}");
     private static final Pattern COLOUR_CODE = Pattern.compile("#[0-9a-fA-F]{3,8}\\b");
+    private static final Pattern DISPLAY_BADGE = Pattern.compile("(?i)^\\s*label\\s*\\|");
     private static final Pattern PRICE = Pattern.compile("(?i)(?:@|\\brs\\.?|\\binr|₹)\\s*\\d[\\d,]*");
     private static final Pattern MEASURE = Pattern.compile("(?i)\\b\\d+(?:\\.\\d+)?\\s*(?:%|gsm\\b|k\\b)");
     private static final Pattern NUMBER = Pattern.compile("\\b\\d+\\b");
@@ -109,7 +111,7 @@ final class StoreTypes {
     }
 
     private record Item(Map<String, Object> product, String sub, String type) {}
-    record RetailerLabels(String type, String collection) {}
+    record RetailerLabels(String type, String collection, String collectionUrl) {}
 
     private static final Pattern TOP_TYPE = Pattern.compile("\\b(tshirt|tee|shirt|polo)\\b");
     /** Categories whose pieces are never tees, shirts or polos. */
@@ -130,6 +132,17 @@ final class StoreTypes {
         return !BROAD_TYPES.contains(normalized) && !normalized.equals(key(ApprovedTaxonomy.laneLabel(category)));
     }
 
+    private static boolean verifiedCollection(RetailerLabels labels, String cleaned, String category) {
+        if (labels == null || labels.collectionUrl() == null || cleaned == null || contradicts(cleaned, category)) return false;
+        try {
+            URI url = URI.create(labels.collectionUrl());
+            return "https".equalsIgnoreCase(url.getScheme()) && url.getHost() != null && url.getUserInfo() == null
+                    && url.getPath().matches("/collections/[^/]+/?");
+        } catch (IllegalArgumentException e) {
+            return false;
+        }
+    }
+
     /** Puts "type" on every product of a brand page's groups. */
     static void label(List<Map<String, Object>> groups, List<Document> catalogues) {
         label(groups, rawTypes(catalogues, "products"));
@@ -144,8 +157,9 @@ final class StoreTypes {
                 if (o instanceof Document d && d.get("shopUrl") instanceof String url) {
                     String type = d.get("productType") instanceof String value ? value : null;
                     String collection = d.get("retailerCollection") instanceof String value ? value : null;
+                    String collectionUrl = d.get("retailerCollectionUrl") instanceof String value ? value : null;
                     if (type != null || collection != null) {
-                        raw.putIfAbsent(EditController.productKey(url), new RetailerLabels(type, collection));
+                        raw.putIfAbsent(EditController.productKey(url), new RetailerLabels(type, collection, collectionUrl));
                     }
                 }
             }
@@ -165,14 +179,18 @@ final class StoreTypes {
             subs.add(sub);
             for (Map<String, Object> product : (List<Map<String, Object>>) group.get("products")) {
                 RetailerLabels labels = raw.get(EditController.productKey(String.valueOf(product.get("shopUrl"))));
-                String type = labels == null ? null : clean(labels.type());
+                String rawType = labels == null ? "" : Objects.toString(labels.type(), "").strip();
+                String type = DISPLAY_BADGE.matcher(rawType).find() ? null : clean(rawType);
                 // A store that files its sweaters under "T-Shirt" is wrong about that piece: it goes by our name instead.
                 if (type != null && contradicts(type, category)) type = null;
                 String collection = labels == null ? "" : Objects.toString(labels.collection(), "").strip();
-                if (specific(clean(collection), category)) {
+                String cleanedCollection = clean(collection);
+                // "Pants" may be broad as a product type but is still a named collection a retailer publishes.
+                if (!DISPLAY_BADGE.matcher(collection).find()
+                        && (verifiedCollection(labels, cleanedCollection, category) || specific(cleanedCollection, category))) {
                     product.put("browseGroup", collection);
                 } else if (specific(type, category)) {
-                    product.put("browseGroup", labels.type().strip());
+                    product.put("browseGroup", rawType);
                 }
                 if (type != null) spellings.computeIfAbsent(key(type), k -> new HashMap<>()).merge(type, 1, Integer::sum);
                 items.add(new Item(product, sub, type));
