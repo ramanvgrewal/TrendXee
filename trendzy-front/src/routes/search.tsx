@@ -1,4 +1,4 @@
-import { useEffect, useState, type FormEvent } from "react";
+import { useEffect, useRef, useState, type FormEvent } from "react";
 import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
 import { keepPreviousData, useInfiniteQuery, useQuery } from "@tanstack/react-query";
 import { useAudience } from "@/components/AudienceFilter";
@@ -9,7 +9,8 @@ import { aesthetics } from "@/lib/mock-data";
 import { audienceLabel } from "@/lib/audience";
 import { laneLabel } from "@/lib/format";
 import { brandDirectoryQuery, byHype } from "@/lib/edit";
-import { brandSearchQuery, isSearchable, MAX_QUERY_LENGTH, normalizeSearchQuery, SearchWarmingUp } from "@/lib/search";
+import { brandSearchQuery, isSearchable, MAX_QUERY_LENGTH, normalizeSearchQuery, searchNotes, SearchWarmingUp } from "@/lib/search";
+import { trackSearchResults } from "@/lib/google-analytics";
 import { pageSeo } from "@/lib/seo";
 
 export const Route = createFileRoute("/search")({
@@ -44,6 +45,30 @@ function SearchPage() {
   const loading = searchable && (!results || isPlaceholderData) && !isError;
   // "cargo pants for men" picks Men even when the switch says All.
   const fit = first?.audience && first.audience !== "ALL" ? first.audience : audience;
+  // Only the answer to this search, never the previous one still on screen while the next loads.
+  const settled = first && !isPlaceholderData && !loading ? first : undefined;
+  const notes = searchNotes(settled, q);
+  const noResults = !!first && brands.length === 0 && !loading;
+
+  // One search_results event per search (query + fit), once its first page settles: not for
+  // placeholder data, background refetches or "Show more brands".
+  const tracked = useRef("");
+  useEffect(() => {
+    if (!settled) return;
+    const key = `${q}\u0000${audience}`;
+    if (tracked.current === key) return;
+    tracked.current = key;
+    trackSearchResults({
+      term: q,
+      totalPieces: settled.totalPieces,
+      totalBrands: settled.totalBrands,
+      relaxed: settled.relaxed,
+      corrected: settled.corrections.length > 0,
+      fallback: settled.fallbacks.length > 0,
+      missing: settled.missing.length > 0,
+      notCarried: settled.notCarried !== null,
+    });
+  }, [settled, q, audience]);
 
   const submit = (event: FormEvent) => {
     event.preventDefault();
@@ -83,6 +108,13 @@ function SearchPage() {
       )}
 
       <div className={`transition-opacity ${isFetching && isPlaceholderData ? "opacity-50" : ""}`} aria-busy={loading}>
+        {/* Stays mounted while searching, so screen readers hear how each new search was read. With nothing found the
+            notes show under the heading below, so here they are only read out. */}
+        {searchable && (
+          <div role="status" aria-live="polite">
+            {brands.length > 0 ? <SearchNotes notes={notes} className="mt-6" /> : noResults && <SearchNotes notes={notes} className="sr-only" />}
+          </div>
+        )}
         {!searchable ? (
           <>
             <Message title="Type at least two letters." body="Try a brand, a style like baggy jeans, or a colour." />
@@ -103,9 +135,9 @@ function SearchPage() {
               </li>
             ))}
           </ul>
-        ) : brands.length === 0 && !loading ? (
+        ) : noResults ? (
           <>
-            <Message title={`Nothing found for “${q}”.`} body={audience === "ALL" ? "Check the spelling, use fewer words, or browse a lane." : "Try all fits, check the spelling, or browse a lane."}>
+            <Message title={`Nothing found for “${q}”.`} notes={notes} body={audience === "ALL" ? "Check the spelling, use fewer words, or browse a lane." : "Try all fits, check the spelling, or browse a lane."}>
               {audience !== "ALL" && <button type="button" onClick={showAll} className={ctaClass("primary", "sm")}>Show all fits</button>}
               {aesthetics.map((lane) => <Link key={lane.id} to="/aesthetic/$id" params={{ id: lane.id }} className={ctaClass("outline", "sm")}>{laneLabel(lane.name)}</Link>)}
             </Message>
@@ -113,9 +145,6 @@ function SearchPage() {
           </>
         ) : (
           <>
-            {first?.relaxed && (
-              <p className="mt-6 max-w-2xl text-[15px] text-ink/75">No piece has every word of “{q}”, so these are the closest: each matches all but one word.</p>
-            )}
             <ul aria-label={`Brands with ${q}`}>
               {brands.map((maker) => <BrandRow key={maker.brand} maker={maker} query={q} audience={fit} />)}
             </ul>
@@ -151,10 +180,22 @@ function TopBrands() {
   );
 }
 
-function Message({ title, body, children }: { title: string; body: string; children?: React.ReactNode }) {
+/** How the search was read ("Showing results for “hoodie”…"), one short line each. */
+function SearchNotes({ notes, className = "" }: { notes: string[]; className?: string }) {
+  if (!notes.length) return null;
+  return (
+    <div className={`max-w-2xl space-y-1 text-[15px] text-ink/75 [overflow-wrap:anywhere] ${className}`}>
+      {notes.map((note) => <p key={note}>{note}</p>)}
+    </div>
+  );
+}
+
+function Message({ title, body, notes = [], children }: { title: string; body: string; notes?: string[]; children?: React.ReactNode }) {
   return (
     <section className="max-w-xl py-8">
       <h2 className="font-display text-3xl tracking-tight [overflow-wrap:anywhere]">{title}</h2>
+      {/* Read out by the live region above the results; shown here, under the heading. */}
+      {notes.length > 0 && <div aria-hidden="true"><SearchNotes notes={notes} className="mt-3" /></div>}
       <p className="mt-3 text-ink/70">{body}</p>
       {children && <div className="mt-6 flex flex-wrap gap-2">{children}</div>}
     </section>

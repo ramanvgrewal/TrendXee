@@ -30,8 +30,102 @@ export type MakerPiece = {
 };
 /** A label whose store sells matching pieces: its hype score, how many match, and a few of them. */
 export type Maker = { brand: string; score?: number; count: number; pieces: MakerPiece[] };
-/** relaxed: no piece had every word, so these match all but one. audience: the fit used (a query's "men" sets it). */
-export type MakersPage = { totalPieces: number; totalBrands: number; offset: number; brands: Maker[]; relaxed: boolean; audience: AudienceFilter };
+/** A searched word that matched nothing as typed, answered with near spellings that did ("hoddie" → "hoodie"). */
+export type SearchCorrection = { word: string; to: string[] };
+/** A searched name inside a wider idea that no piece carries ("superman" → other "superhero" pieces). */
+export type SearchFallback = { word: string; concept: string };
+/** A label TrendXee doesn't list yet, and the search that was run instead for similar pieces. */
+export type NotCarried = { brand: string; similar: string };
+/**
+ * relaxed: no piece had every word, so these match all but one. audience: the fit used (a query's "men" sets it).
+ * corrections, fallbacks, missing, notCarried: how the search was read, so the page can say so (see searchNotes).
+ */
+export type MakersPage = {
+  totalPieces: number; totalBrands: number; offset: number; brands: Maker[]; relaxed: boolean; audience: AudienceFilter;
+  corrections: SearchCorrection[]; fallbacks: SearchFallback[]; missing: string[]; notCarried: NotCarried | null;
+};
+
+const MAX_NOTE_TEXT = 60;
+const MAX_NOTE_ENTRIES = 8;
+
+/** A word or name from the API, made safe to show inside quotes: one line, no quote marks, bounded. */
+function noteText(value: unknown): string {
+  if (typeof value !== "string") return "";
+  return value.replace(/[\u0000-\u001f\u007f"“”]/g, " ").replace(/\s+/g, " ").trim().slice(0, MAX_NOTE_TEXT).trim();
+}
+
+/** Older API builds send none of these fields; malformed entries are dropped rather than shown. */
+function parseCorrections(value: unknown): SearchCorrection[] {
+  if (!Array.isArray(value)) return [];
+  return value.flatMap((entry) => {
+    const word = noteText(entry?.word);
+    const to = Array.isArray(entry?.to) ? [...new Set(entry.to.map(noteText).filter(Boolean) as string[])].slice(0, 3) : [];
+    return word && to.length ? [{ word, to }] : [];
+  }).slice(0, MAX_NOTE_ENTRIES);
+}
+
+function parseFallbacks(value: unknown): SearchFallback[] {
+  if (!Array.isArray(value)) return [];
+  return value.flatMap((entry) => {
+    const word = noteText(entry?.word);
+    const concept = noteText(entry?.concept);
+    return word && concept ? [{ word, concept }] : [];
+  }).slice(0, MAX_NOTE_ENTRIES);
+}
+
+function parseMissing(value: unknown): string[] {
+  if (!Array.isArray(value)) return [];
+  return [...new Set(value.map(noteText).filter(Boolean))].slice(0, MAX_NOTE_ENTRIES);
+}
+
+function parseNotCarried(value: unknown): NotCarried | null {
+  if (!value || typeof value !== "object") return null;
+  const brand = noteText((value as { brand?: unknown }).brand);
+  const similar = noteText((value as { similar?: unknown }).similar);
+  return brand && similar ? { brand, similar } : null;
+}
+
+/** “a”, “a” or “b”, “a”, “b” or “c”. */
+function quoted(words: string[]) {
+  const marks = words.map((word) => `“${word}”`);
+  return marks.length > 1 ? `${marks.slice(0, -1).join(", ")} or ${marks[marks.length - 1]}` : marks[0] ?? "";
+}
+
+/**
+ * What the results page says about how a search was read, one short line each, in this order: a label
+ * TrendXee doesn't list yet, names standing in for a wider idea, corrected spellings, then words nothing
+ * matches (or, from older API builds, the generic "all but one word" line). Empty when the search was read as typed.
+ */
+export function searchNotes(
+  page: Pick<MakersPage, "totalPieces" | "relaxed" | "corrections" | "fallbacks" | "missing" | "notCarried"> | undefined,
+  query: string,
+): string[] {
+  if (!page) return [];
+  const shown = page.totalPieces > 0;
+  const notes: string[] = [];
+  if (page.notCarried) {
+    notes.push(`${page.notCarried.brand} isn’t on TrendXee yet.${shown ? " Here are labels with similar pieces." : ""}`);
+  }
+  // "superman batman" both stand in for superhero: one line, not two.
+  const byConcept = new Map<string, string[]>();
+  for (const { word, concept } of page.fallbacks ?? []) byConcept.set(concept, [...(byConcept.get(concept) ?? []), word]);
+  for (const [concept, words] of byConcept) {
+    notes.push(`No ${quoted(words)} pieces on TrendXee yet.${shown ? ` Showing other ${concept} pieces.` : ""}`);
+  }
+  if (shown) {
+    for (const { word, to } of page.corrections ?? []) notes.push(`Showing results for “${to[0]}”. (You searched “${word}”.)`);
+  }
+  const missing = page.missing ?? [];
+  if (missing.length && shown) {
+    notes.push(`Nothing on TrendXee matches ${quoted(missing)} yet, so these match the rest of your search.`);
+  } else if (missing.length && query.split(" ").filter(Boolean).length > missing.length) {
+    // Nothing shown, but only part of a longer search failed: say which part. A one-word miss is already the heading.
+    notes.push(`Nothing on TrendXee matches ${quoted(missing)} yet.`);
+  } else if (page.relaxed && shown && !missing.length) {
+    notes.push(`No piece has every word of “${query}”, so these are the closest: each matches all but one word.`);
+  }
+  return [...new Set(notes)];
+}
 
 /** The catalogue index is still loading after a deploy: worth asking again shortly. */
 export class SearchWarmingUp extends Error {}
@@ -53,6 +147,10 @@ async function fetchMakers(query: string, audience: AudienceFilter, offset: numb
     brands,
     relaxed: data?.relaxed === true,
     audience: data?.audience === "MEN" || data?.audience === "WOMEN" ? data.audience : "ALL",
+    corrections: parseCorrections(data?.corrections),
+    fallbacks: parseFallbacks(data?.fallbacks),
+    missing: parseMissing(data?.missing),
+    notCarried: parseNotCarried(data?.notCarried),
   };
 }
 

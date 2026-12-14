@@ -19,3 +19,51 @@ gtag('config', '${GOOGLE_ANALYTICS_ID}', {
   allow_ad_personalization_signals: false
 });
 `;
+
+/** How one search's first page of results came back, for the search_results event. */
+export type SearchResultsEvent = {
+  term: string;
+  totalPieces: number;
+  totalBrands: number;
+  relaxed: boolean;
+  corrected: boolean;
+  fallback: boolean;
+  missing: boolean;
+  notCarried: boolean;
+};
+
+/**
+ * A search term as sent to GA: anything that looks like an email address, or a phone or card number (seven or
+ * more digits, spaces and dashes allowed), is replaced, so a pasted contact detail never leaves the page.
+ */
+export function redactSearchTerm(term: unknown) {
+  return String(term)
+    .replace(/\S+@\S+/g, "[redacted]")
+    .replace(/\+?\d[\d\s().-]*\d/g, (run) => (run.replace(/\D/g, "").length >= 7 ? "[redacted]" : run))
+    .slice(0, 100);
+}
+
+/**
+ * One search_results event per settled search, so searches that find nothing, or only find something after
+ * a correction or a stand-in, show up in GA4. Not a page view. The bootstrap above already turns GA off
+ * away from trendxee.com and for visitors who opted out, so this only needs gtag to exist.
+ */
+export function trackSearchResults(event: SearchResultsEvent) {
+  if (typeof window === "undefined") return;
+  const gtag = (window as Window & { gtag?: unknown }).gtag;
+  if (typeof gtag !== "function") return;
+  try {
+    gtag("event", "search_results", {
+      search_term: redactSearchTerm(event.term),
+      total_pieces: Number(event.totalPieces) || 0,
+      total_brands: Number(event.totalBrands) || 0,
+      relaxed: event.relaxed === true,
+      corrected: event.corrected === true,
+      fallback: event.fallback === true,
+      missing: event.missing === true,
+      not_carried: event.notCarried === true,
+    });
+  } catch {
+    // Analytics never breaks search.
+  }
+}

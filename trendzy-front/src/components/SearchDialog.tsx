@@ -6,7 +6,7 @@ import { useAudience } from "@/components/AudienceFilter";
 import { SearchIcon } from "@/components/SearchIcon";
 import { laneLabel } from "@/lib/format";
 import { aesthetics } from "@/lib/mock-data";
-import { brandPreviewQuery, isSearchable, MAX_QUERY_LENGTH, normalizeSearchQuery } from "@/lib/search";
+import { brandPreviewQuery, isSearchable, MAX_QUERY_LENGTH, normalizeSearchQuery, searchNotes } from "@/lib/search";
 import { brandDirectoryQuery, byHype } from "@/lib/edit";
 import { BrandRow } from "@/components/search/BrandResults";
 
@@ -51,12 +51,16 @@ function SearchPanel({ onClose }: { onClose: () => void }) {
     return () => window.clearTimeout(timer);
   }, [query]);
 
-  const { data, isError, isFetching, refetch } = useQuery({
+  const { data, isError, isFetching, isPlaceholderData, refetch } = useQuery({
     ...brandPreviewQuery(settled, audience, PREVIEW_BRANDS),
     placeholderData: keepPreviousData,
   });
   const waiting = isFetching || query !== settled;
   const empty = data && !data.brands.length;
+  const showingResults = searching && !(isError && !waiting) && !!data && !empty;
+  // While waiting (or offline, when the next fetch is paused), the results on screen may still be the previous
+  // search's, so its note would be too.
+  const note = !showingResults || waiting || isPlaceholderData ? undefined : searchNotes(data, settled)[0];
 
   /** Arrow keys walk from the input through the visible links. */
   const onKeyDown = (event: KeyboardEvent) => {
@@ -85,6 +89,12 @@ function SearchPanel({ onClose }: { onClose: () => void }) {
       </form>
 
       <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain px-3 pb-[calc(1.25rem+env(safe-area-inset-bottom))] pt-3" aria-busy={searching && waiting}>
+        {/* Mounted for the whole search, not with the results, so the first note after "Searching…" is announced too. */}
+        {searching && (
+          <div role="status" aria-live="polite">
+            {note && <p className="px-3 pb-1 pt-1 text-[13px] text-ink/70 [overflow-wrap:anywhere]">{note}</p>}
+          </div>
+        )}
         {!searching ? (
           <>
             <Group title="Try">
