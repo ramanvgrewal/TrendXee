@@ -19,6 +19,8 @@ export function cdnSizedSource(source: string | null | undefined, width: number)
 
 export function thumbnailSource(source: string | null | undefined, width = 960) {
   if (!source) return "";
+  // A static build has no image service: the photo comes straight from its own store.
+  if (import.meta.env?.VITE_STATIC_SITE) return source;
   try {
     const url = new URL(source);
     if (url.protocol !== "https:" || url.username || url.password || url.port || !IMAGE_HOSTS.has(url.hostname)) return source;

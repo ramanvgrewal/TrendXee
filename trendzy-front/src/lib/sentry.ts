@@ -20,7 +20,11 @@ export function initSentry() {
           tracesSampleRate: 0,
           // The browser cancels a page cross-fade when the tab is hidden or the window resizes mid-navigation.
           // The page still changes, so this is not an error anyone sees.
-          ignoreErrors: [/Transition was aborted because of invalid state/],
+          ignoreErrors: [
+            /Transition was aborted because of invalid state/,
+            // A static page opened with a filter in its link differs from the file built without one: React redraws it.
+            ...(import.meta.env.VITE_STATIC_SITE ? [/Minified React error #418/] : []),
+          ],
         }),
       )
       .catch(() => {});

@@ -157,6 +157,11 @@ function RootComponent() {
   useTabTitle();
 
   useEffect(() => {
+    // A static page carries the data of the day it was built: show it at once, then load today's behind it.
+    if (import.meta.env.VITE_STATIC_SITE) void router.invalidate();
+  }, [router]);
+
+  useEffect(() => {
     // Handle back/forward cache (bfcache) restoration
     const handlePageShow = (event: PageTransitionEvent) => {
       if (event.persisted) {
