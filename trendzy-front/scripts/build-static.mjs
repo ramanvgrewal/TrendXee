@@ -13,7 +13,9 @@ const out = join(root, "dist/client");
 const api = process.env.VITE_API_BASE_URL || "https://api.trendxee.com";
 const ORIGIN = "https://www.trendxee.com";
 const LANES = ["tees", "outerwear", "jeans", "bottoms", "sportswear", "caps", "shirts", "sneakers"];
-const STATIC = ["/", "/brands", "/trending-streetwear", "/about", "/contact", "/privacy", "/terms", ...LANES.map((id) => `/aesthetic/${id}`)];
+// Before It Was Trending: the series page and one page per episode (src/lib/before-trending.ts).
+const SERIES = ["/before-it-was-trending", "/before-it-was-trending/shah-rukh-khan"];
+const STATIC = ["/", "/brands", "/trending-streetwear", ...SERIES, "/about", "/contact", "/privacy", "/terms", ...LANES.map((id) => `/aesthetic/${id}`)];
 // Rendered, but not for search engines.
 const PRIVATE = ["/archive", "/search", "/auth/callback"];
 
