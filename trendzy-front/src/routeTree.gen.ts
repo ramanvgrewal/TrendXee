@@ -23,6 +23,8 @@ import { Route as TermsRouteImport } from './routes/terms'
 import { Route as TrendingStreetwearRouteImport } from './routes/trending-streetwear'
 import { Route as AestheticIdRouteImport } from './routes/aesthetic.$id'
 import { Route as AuthCallbackRouteImport } from './routes/auth/callback'
+import { Route as BeforeItWasTrendingIndexRouteImport } from './routes/before-it-was-trending.index'
+import { Route as BeforeItWasTrendingActorRouteImport } from './routes/before-it-was-trending.$actor'
 import { Route as BrandNameRouteImport } from './routes/brand.$name'
 
 const IndexRoute = IndexRouteImport.update({
@@ -95,6 +97,18 @@ const AuthCallbackRoute = AuthCallbackRouteImport.update({
   path: '/auth/callback',
   getParentRoute: () => rootRouteImport,
 } as any)
+const BeforeItWasTrendingIndexRoute =
+  BeforeItWasTrendingIndexRouteImport.update({
+    id: '/before-it-was-trending/',
+    path: '/before-it-was-trending/',
+    getParentRoute: () => rootRouteImport,
+  } as any)
+const BeforeItWasTrendingActorRoute =
+  BeforeItWasTrendingActorRouteImport.update({
+    id: '/before-it-was-trending/$actor',
+    path: '/before-it-was-trending/$actor',
+    getParentRoute: () => rootRouteImport,
+  } as any)
 const BrandNameRoute = BrandNameRouteImport.update({
   id: '/brand/$name',
   path: '/brand/$name',
@@ -116,7 +130,9 @@ export interface FileRoutesByFullPath {
   '/trending-streetwear': typeof TrendingStreetwearRoute
   '/aesthetic/$id': typeof AestheticIdRoute
   '/auth/callback': typeof AuthCallbackRoute
+  '/before-it-was-trending/$actor': typeof BeforeItWasTrendingActorRoute
   '/brand/$name': typeof BrandNameRoute
+  '/before-it-was-trending/': typeof BeforeItWasTrendingIndexRoute
 }
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
@@ -133,7 +149,9 @@ export interface FileRoutesByTo {
   '/trending-streetwear': typeof TrendingStreetwearRoute
   '/aesthetic/$id': typeof AestheticIdRoute
   '/auth/callback': typeof AuthCallbackRoute
+  '/before-it-was-trending/$actor': typeof BeforeItWasTrendingActorRoute
   '/brand/$name': typeof BrandNameRoute
+  '/before-it-was-trending': typeof BeforeItWasTrendingIndexRoute
 }
 export interface FileRoutesById {
   __root__: typeof rootRouteImport
@@ -151,7 +169,9 @@ export interface FileRoutesById {
   '/trending-streetwear': typeof TrendingStreetwearRoute
   '/aesthetic/$id': typeof AestheticIdRoute
   '/auth/callback': typeof AuthCallbackRoute
+  '/before-it-was-trending/$actor': typeof BeforeItWasTrendingActorRoute
   '/brand/$name': typeof BrandNameRoute
+  '/before-it-was-trending/': typeof BeforeItWasTrendingIndexRoute
 }
 export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
@@ -170,7 +190,9 @@ export interface FileRouteTypes {
     | '/trending-streetwear'
     | '/aesthetic/$id'
     | '/auth/callback'
+    | '/before-it-was-trending/$actor'
     | '/brand/$name'
+    | '/before-it-was-trending/'
   fileRoutesByTo: FileRoutesByTo
   to:
     | '/'
@@ -187,7 +209,9 @@ export interface FileRouteTypes {
     | '/trending-streetwear'
     | '/aesthetic/$id'
     | '/auth/callback'
+    | '/before-it-was-trending/$actor'
     | '/brand/$name'
+    | '/before-it-was-trending'
   id:
     | '__root__'
     | '/'
@@ -204,7 +228,9 @@ export interface FileRouteTypes {
     | '/trending-streetwear'
     | '/aesthetic/$id'
     | '/auth/callback'
+    | '/before-it-was-trending/$actor'
     | '/brand/$name'
+    | '/before-it-was-trending/'
   fileRoutesById: FileRoutesById
 }
 export interface RootRouteChildren {
@@ -222,7 +248,9 @@ export interface RootRouteChildren {
   TrendingStreetwearRoute: typeof TrendingStreetwearRoute
   AestheticIdRoute: typeof AestheticIdRoute
   AuthCallbackRoute: typeof AuthCallbackRoute
+  BeforeItWasTrendingActorRoute: typeof BeforeItWasTrendingActorRoute
   BrandNameRoute: typeof BrandNameRoute
+  BeforeItWasTrendingIndexRoute: typeof BeforeItWasTrendingIndexRoute
 }
 
 declare module '@tanstack/react-router' {
@@ -325,6 +353,20 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AuthCallbackRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/before-it-was-trending/': {
+      id: '/before-it-was-trending/'
+      path: '/before-it-was-trending'
+      fullPath: '/before-it-was-trending/'
+      preLoaderRoute: typeof BeforeItWasTrendingIndexRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/before-it-was-trending/$actor': {
+      id: '/before-it-was-trending/$actor'
+      path: '/before-it-was-trending/$actor'
+      fullPath: '/before-it-was-trending/$actor'
+      preLoaderRoute: typeof BeforeItWasTrendingActorRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/brand/$name': {
       id: '/brand/$name'
       path: '/brand/$name'
@@ -350,7 +392,9 @@ const rootRouteChildren: RootRouteChildren = {
   TrendingStreetwearRoute: TrendingStreetwearRoute,
   AestheticIdRoute: AestheticIdRoute,
   AuthCallbackRoute: AuthCallbackRoute,
+  BeforeItWasTrendingActorRoute: BeforeItWasTrendingActorRoute,
   BrandNameRoute: BrandNameRoute,
+  BeforeItWasTrendingIndexRoute: BeforeItWasTrendingIndexRoute,
 }
 export const routeTree = rootRouteImport
   ._addFileChildren(rootRouteChildren)

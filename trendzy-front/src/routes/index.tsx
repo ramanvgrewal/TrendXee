@@ -3,6 +3,7 @@ import { useEffect } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { createFileRoute, useRouter } from "@tanstack/react-router";
 import { TodaysFit } from "@/components/home/TodaysFit";
+import { BeforeTrendingTeaser, showBeforeTrendingTeaser } from "@/components/home/BeforeTrendingTeaser";
 import { OUTFITS_ENABLED } from "@/lib/features";
 import { EngineSection } from "@/components/home/EngineSection";
 import { HeroRail } from "@/components/edit/HeroRail";
@@ -101,6 +102,7 @@ function Home() {
     <div className="relative">
       <ScrollProgress />
       <HeroRail backdrop={season.items} season={season.season} pieces={totalPieces} labels={labels} />
+      {showBeforeTrendingTeaser(dateKey) && <BeforeTrendingTeaser />}
       <Lineup brands={heat.brands} total={labels} season={season.season} />
       <EditGallery items={season.items.slice(0, 12)} best={best.slice(0, 12)} season={season.season} />
       <JustDropped items={shownDrops.items} days={shownDrops.days} readAt={shownDrops.readAt} now={loadedAt} />
