@@ -1,3 +1,4 @@
+import { EPISODES } from "@/lib/before-trending";
 import { createFileRoute } from "@tanstack/react-router";
 import { aesthetics } from "@/lib/mock-data";
 import { getBrandDirectory } from "@/lib/edit";
@@ -9,7 +10,7 @@ export const Route = createFileRoute("/sitemap.xml")({
   server: {
     handlers: {
       GET: async () => {
-        const paths = ["/", "/brands", "/trending-streetwear", "/about", "/contact", "/privacy", "/terms", ...aesthetics.map((lane) => `/aesthetic/${lane.id}`)];
+        const paths = ["/", "/brands", "/trending-streetwear", "/before-it-was-trending", ...EPISODES.map((ep) => `/before-it-was-trending/${ep.slug}`), "/about", "/contact", "/privacy", "/terms", ...aesthetics.map((lane) => `/aesthetic/${lane.id}`)];
         // Every label with a brand page: they are what people search for ("WTFlex jackets"). If the API is slow
         // the sitemap still answers, without them, rather than failing.
         const brands = await getBrandDirectory().then((d) => d.brands.map((b) => b.brand)).catch(() => [] as string[]);
