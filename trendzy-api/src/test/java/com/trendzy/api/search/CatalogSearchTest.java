@@ -42,7 +42,8 @@ class CatalogSearchTest {
     @SuppressWarnings("unchecked")
     @Test void ranksByCloseMatchesThenHypeThenPagesAndFiltersByFit() {
         CatalogSearch search = new CatalogSearch(null);
-        Document womens = item("Black Flared Jeans", "Jeans").append("g", "WOMEN").append("s", "Bootcut & Flared Jeans");
+        Document womens = item("Black Flared Jeans", "Jeans").append("g", "WOMEN")
+                .append("retailerCollection", "Bootcut & Flared Jeans");
         search.index(List.of(
                 new Document("brandKey", "snitch").append("brand", "snitch").append("items", List.of(
                         item("Black Baggy Jeans", "Jeans"), item("Black Slim Jeans", "Jeans"))),
@@ -65,6 +66,27 @@ class CatalogSearchTest {
         // Men's fit leaves out women-only pieces; untagged pieces stay in All.
         List<Map<String, Object>> men = (List<Map<String, Object>>) search.search("black jeans", "MEN", 0, 10, 4).get("brands");
         assertEquals(List.of(), men.stream().map(b -> b.get("brand")).toList());
+    }
+
+    @Test void hoodieSearchUsesRetailerMembershipAndOpensTheMatchingTab() {
+        CatalogSearch search = new CatalogSearch(null);
+        var hoodie = item("Firestarter Hoodie", "Outerwear").append("k", "OUTERWEAR").append("s", "Hoodies & Sweatshirts")
+                .append("retailerCollection", "Winter Layers").append("retailerCollectionUrl", "https://x/collections/winter")
+                .append("retailerCollections", List.of(new Document("label", "Hoodies").append("url", "https://x/collections/hoodies")));
+        var sweatshirt = item("Classic Sweatshirt", "Men Sweatshirt").append("k", "OUTERWEAR").append("s", "Hoodies & Sweatshirts");
+        var otherHoodie = item("Heavyweight Fleece", "Men Hoodies").append("k", "OUTERWEAR").append("s", "Hoodies & Sweatshirts");
+        search.index(List.of(
+                new Document("brand", "Bonkers Corner").append("items", List.of(hoodie)),
+                new Document("brand", "Nobero").append("items", List.of(sweatshirt, otherHoodie))), Map.of());
+        var client = org.springframework.test.web.reactive.server.WebTestClient
+                .bindToController(new SearchController(null, search)).build();
+        client.get().uri("/api/v2/search/brands?q=hoodie").exchange().expectStatus().isOk().expectBody()
+                .jsonPath("$.totalBrands").isEqualTo(2)
+                .jsonPath("$.totalPieces").isEqualTo(2)
+                .jsonPath("$.brands[0].pieces[0].retailerGroup").isEqualTo("Hoodies")
+                .jsonPath("$.brands[0].pieces[0].category").isEqualTo("OUTERWEAR")
+                .jsonPath("$.brands[1].pieces[0].retailerGroup").isEqualTo("Men Hoodies");
+        assertEquals(List.of("Classic Sweatshirt"), titles(search.search("sweatshirt", 10, 4)));
     }
 
     @SuppressWarnings("unchecked")

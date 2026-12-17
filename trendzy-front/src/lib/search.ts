@@ -27,7 +27,23 @@ export type MakerPiece = {
   currency?: string;
   category?: string;
   subcategory?: string;
+  retailerGroup?: string | null;
 };
+
+/** Open the retailer tab that accounts for most of the brand's displayed matches. */
+export function leadingRetailerGroup(pieces: MakerPiece[]): string | undefined {
+  const counts = new Map<string, { label: string; count: number }>();
+  for (const { retailerGroup } of pieces) {
+    if (!retailerGroup) continue;
+    const key = retailerGroup.toLowerCase();
+    const group = counts.get(key);
+    if (group) group.count++;
+    else counts.set(key, { label: retailerGroup, count: 1 });
+  }
+  let best: { label: string; count: number } | undefined;
+  for (const group of counts.values()) if (!best || group.count > best.count) best = group;
+  return best && best.count * 2 >= pieces.length ? best.label : undefined;
+}
 /** A label whose store sells matching pieces: its hype score, how many match, and a few of them. */
 export type Maker = { brand: string; score?: number; count: number; pieces: MakerPiece[] };
 /** A searched word that matched nothing as typed, answered with near spellings that did ("hoddie" → "hoodie"). */

@@ -88,7 +88,7 @@ public class BestOfSeasonController {
         for (Document store : stores) {
             for (Document d : store.getList("products", Document.class, List.of())) {
                 Map<String, Object> p = piece(d, store.getString("brand"));
-                if (p != null) out.putIfAbsent(EditController.productKey((String) p.get("shopUrl")), p);
+                if (p != null) out.putIfAbsent(StoreTypes.productKey((String) p.get("shopUrl")), p);
             }
         }
         return out;

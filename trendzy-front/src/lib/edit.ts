@@ -187,6 +187,8 @@ export function mergeBrandGroups(groups: BrandGroup[]): BrandGroup[] {
 
 /** A brand page product with the retailer's collection or product type for browsing. */
 export type StoreProduct = ProductMatch & { type?: string; browseGroup?: string; browseGroups?: string[] };
+export const retailerBrowseGroups = (product: StoreProduct): string[] =>
+  product.browseGroups?.length ? product.browseGroups : product.browseGroup ? [product.browseGroup] : [];
 export type ShelfItem = { product: StoreProduct; category: string; subcategory: string; isPick: boolean };
 export type Shelf = { label: string; items: ShelfItem[] };
 
@@ -201,9 +203,8 @@ export function storeShelves(groups: BrandGroup[]): Shelf[] {
     group.products.forEach((product: StoreProduct, i) => {
       const item = { product, category: group.category, subcategory: group.subcategory, isPick: i === 0 && !!group.trendId };
       all.items.push(item);
-      const labels = product.browseGroups?.length ? product.browseGroups : [product.browseGroup ?? ""];
       const seen = new Set<string>();
-      for (const raw of labels) {
+      for (const raw of retailerBrowseGroups(product)) {
         const label = raw.trim();
         const key = label.toLowerCase();
         if (!key || seen.has(key)) continue;

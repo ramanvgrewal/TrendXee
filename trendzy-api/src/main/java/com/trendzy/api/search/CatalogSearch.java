@@ -1,5 +1,7 @@
 package com.trendzy.api.search;
 
+import com.trendzy.api.controller.StoreTypes;
+
 import jakarta.annotation.PreDestroy;
 import java.time.Duration;
 import com.trendzy.api.repository.TrendRepository;
@@ -43,11 +45,11 @@ public class CatalogSearch {
 
     /**
      * One store piece. {@code words} holds its title's words first ({@code titleCount} of them), then the rest (store
-     * type, subcategory, brand name); every word is one shared copy. Kept compact: the API's heap is small and holds
+     * type, retailer collections, brand name); every word is one shared copy. Kept compact: the API's heap is small and holds
      * ~40,000 of these, twice while the index reloads (sets per piece ran it out of memory on 3 Dec 2026).
      */
     record Piece(int brand, String[] words, int titleCount, String title, String imageUrl, String shopUrl,
-                 Object price, Object currency, String audience, Object category, Object subcategory) {
+                 Object price, Object currency, String audience, Object category, List<String> retailerGroups) {
         boolean has(String word) {
             for (String w : words) if (w.equals(word)) return true;
             return false;
@@ -65,9 +67,10 @@ public class CatalogSearch {
      * {@code words}: every word in the index and how many pieces carry it, for typo and half-typed matching.
      */
     private record Snapshot(List<Piece> pieces, List<String> brands, List<Double> scores, Map<String, Integer> words) {}
+    private static final Snapshot EMPTY_SNAPSHOT = new Snapshot(List.of(), List.of(), List.of(), Map.of());
 
     private final ReactiveMongoTemplate mongo;
-    private volatile Snapshot snapshot = new Snapshot(List.of(), List.of(), List.of(), Map.of());
+    private volatile Snapshot snapshot = EMPTY_SNAPSHOT;
     private Disposable refreshing;
 
     @EventListener(ApplicationReadyEvent.class)
@@ -89,7 +92,10 @@ public class CatalogSearch {
     Mono<Void> load() {
         // Only what a search and a thumbnail need: no image galleries, no descriptions.
         Document slim = new Document("$map", new Document("input", "$products").append("in", new Document("t", "$$this.title")
-                .append("y", "$$this.productType").append("s", "$$this.subcategory").append("i", "$$this.imageUrl")
+                .append("y", "$$this.productType").append("i", "$$this.imageUrl")
+                .append("retailerCollection", "$$this.retailerCollection")
+                .append("retailerCollectionUrl", "$$this.retailerCollectionUrl")
+                .append("retailerCollections", "$$this.retailerCollections")
                 .append("u", "$$this.shopUrl").append("p", "$$this.price").append("c", "$$this.currency").append("a", "$$this.available")
                 .append("g", "$$this.audience").append("k", "$$this.category")));
         List<Document> pipeline = List.of(new Document("$project", new Document("brand", 1).append("brandKey", 1).append("items", slim)));
@@ -130,6 +136,7 @@ public class CatalogSearch {
         List<Piece> list = new ArrayList<>();
         Map<String, Integer> vocabulary = new HashMap<>();
         Map<String, String> shared = new HashMap<>();
+        Map<List<String>, List<String>> sharedGroups = new HashMap<>();
         for (Document store : stores) {
             String key = Objects.toString(store.get("brandKey"), "").trim().toLowerCase(Locale.ROOT);
             // The name the brand page knows it by (its cards), else the store's own.
@@ -144,10 +151,14 @@ public class CatalogSearch {
                 if (!(o instanceof Document d) || Boolean.FALSE.equals(d.get("a"))) continue;
                 String title = d.getString("t"), image = d.getString("i"), url = d.getString("u");
                 if (title == null || image == null || url == null || KIDS.matcher(title).find()) continue;
-                // Also found by its store type, TrendXee subcategory and brand name ("snitch shirt", "bonkers hoodie").
+                String type = d.get("y") instanceof String value ? value : null;
+                String lane = Objects.toString(d.get("k"), "");
+                List<String> groups = sharedGroups.computeIfAbsent(StoreTypes.retailerGroups(d, type, lane),
+                        labels -> labels.stream().map(label -> shared.computeIfAbsent(label, w -> w)).toList());
+                // Also found by its store type, retailer collections and brand name ("snitch shirt", "bonkers hoodie").
                 List<String> all = orderedWords(title);
                 int titleCount = all.size();
-                for (String w : orderedWords(Objects.toString(d.get("y"), "") + " " + Objects.toString(d.get("s"), "") + " " + name)) {
+                for (String w : orderedWords(Objects.toString(type, "") + " " + String.join(" ", groups) + " " + name)) {
                     if (!all.contains(w)) all.add(w);
                 }
                 String[] pieceWords = new String[all.size()];
@@ -157,15 +168,29 @@ public class CatalogSearch {
                 }
                 String audience = Objects.toString(d.get("g"), "").trim().toUpperCase(Locale.ROOT);
                 if (audience.isEmpty()) audience = "UNKNOWN";
-                Object subcategory = d.get("s") instanceof String sub ? shared.computeIfAbsent(sub, w -> w) : d.get("s");
                 Object category = d.get("k") instanceof String cat ? shared.computeIfAbsent(cat, w -> w) : d.get("k");
                 list.add(new Piece(b, pieceWords, titleCount, title, image, url, d.get("p"), d.get("c"), shared.computeIfAbsent(audience, w -> w),
-                        category, subcategory));
+                        category, groups));
             }
         }
         ((ArrayList<Piece>) list).trimToSize();
         snapshot = new Snapshot(list, brandList, scoreList, Map.copyOf(vocabulary));
         log.info("[CATALOG-SEARCH] Indexed {} pieces from {} stores", list.size(), brandList.size());
+    }
+
+    boolean hasLoaded() {
+        return snapshot != EMPTY_SNAPSHOT;
+    }
+
+    /** Labels for the curated search index. Build keys only for the selected pieces, once per refresh. */
+    Map<String, List<String>> retailerGroups(Set<String> productKeys) {
+        Map<String, List<String>> groups = new HashMap<>();
+        for (Piece piece : snapshot.pieces()) {
+            if (piece.retailerGroups().isEmpty()) continue;
+            String key = StoreTypes.productKey(piece.shopUrl());
+            if (productKeys.contains(key)) groups.putIfAbsent(key, piece.retailerGroups());
+        }
+        return groups;
     }
 
     /** Several words that name one thing, written as one word on both sides of a search. */
@@ -846,7 +871,9 @@ public class CatalogSearch {
                 piece.put("price", p.price());
                 piece.put("currency", p.currency());
                 piece.put("category", p.category());
-                piece.put("subcategory", p.subcategory());
+                String retailerGroup = matchingCollection(p.retailerGroups(), terms);
+                piece.put("retailerGroup", retailerGroup);
+                piece.put("subcategory", retailerGroup);
                 shown.add(piece);
             }
             row.put("pieces", shown);
@@ -872,5 +899,21 @@ public class CatalogSearch {
         }
         result.put("notCarried", notCarried);
         return result;
+    }
+
+    private static String matchingCollection(List<String> groups, List<Term> terms) {
+        String best = null;
+        long bestMatches = -1;
+        int bestLength = Integer.MAX_VALUE;
+        for (String label : groups) {
+            Set<String> labelWords = words(label);
+            long matches = terms.stream().filter(term -> labelWords.stream().anyMatch(term.byWord()::containsKey)).count();
+            if (matches > bestMatches || (matches == bestMatches && matches > 0 && labelWords.size() < bestLength)) {
+                best = label;
+                bestMatches = matches;
+                bestLength = labelWords.size();
+            }
+        }
+        return best;
     }
 }

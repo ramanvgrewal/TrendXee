@@ -4,23 +4,13 @@ import { useQuery } from "@tanstack/react-query";
 import { Img } from "@/components/Img";
 import { productKeyOf } from "@/lib/edit";
 import { formatPrice } from "@/lib/format";
-import { oneBrandQuery, type Maker, type MakerPiece } from "@/lib/search";
+import { leadingRetailerGroup, oneBrandQuery, type Maker, type MakerPiece } from "@/lib/search";
 import type { AudienceFilter } from "@/lib/audience";
 
 /**
  * Search results, answered by brand, highest hype first. Nothing here leaves TrendXee: a brand opens its
  * page on TrendXee, and a piece opens on its brand's page (on the piece's own tab), where Buy leads to the store.
  */
-
-/** The subcategory most of a label's matching pieces sit in, when one clearly leads; its page opens on that tab. */
-export function leadingSubcategory(pieces: MakerPiece[]): string | undefined {
-  const counts = new Map<string, number>();
-  for (const p of pieces) if (p.subcategory) counts.set(p.subcategory, (counts.get(p.subcategory) ?? 0) + 1);
-  let best: string | undefined;
-  let most = 0;
-  for (const [sub, n] of counts) if (n > most) { best = sub; most = n; }
-  return best && most * 2 >= pieces.length ? best : undefined;
-}
 
 function hypeLabel(score?: number) {
   return score && score > 0 ? `Hype ${Math.round(score)}` : null;
@@ -32,7 +22,8 @@ function PieceLink({ brand, piece, compact, onNavigate }: { brand: string; piece
     <Link
       to="/brand/$name"
       params={{ name: brand }}
-      search={(previous) => ({ audience: previous.audience, piece: productKeyOf(piece.shopUrl), by: brand })}
+      search={(previous) => ({ audience: previous.audience, piece: productKeyOf(piece.shopUrl), by: brand,
+        ...(piece.retailerGroup ? { tab: piece.retailerGroup } : {}) })}
       state={(previous) => ({ ...previous, productFrom: "search", productDepth: undefined })}
       onClick={onNavigate}
       title={piece.title}
@@ -54,7 +45,7 @@ function PieceLink({ brand, piece, compact, onNavigate }: { brand: string; piece
 export function BrandRow({ maker, compact = false, onNavigate, query, audience }: {
   maker: Maker; compact?: boolean; onNavigate?: () => void; query?: string; audience?: AudienceFilter;
 }) {
-  const tab = leadingSubcategory(maker.pieces);
+  const tab = leadingRetailerGroup(maker.pieces);
   const hype = hypeLabel(maker.score);
   // "Show all": every matching piece from this brand, loaded here instead of leaving the results.
   const [expanded, setExpanded] = useState(false);

@@ -24,6 +24,7 @@ import java.time.Instant;
 import java.time.temporal.ChronoUnit;
 import java.util.*;
 import java.util.regex.Pattern;
+import static com.trendzy.api.controller.StoreTypes.productKey;
 
 /**
  * "The Indian Edit" feeds: the season's edit, labels new this week, the Instagram
@@ -269,18 +270,6 @@ public class EditController {
             }
         }
         return out;
-    }
-
-    static String productKey(String url) {
-        try {
-            var u = java.net.URI.create(url.trim());
-            String host = u.getHost() == null ? "" : u.getHost().toLowerCase(Locale.ROOT).replaceFirst("^www\\.", "");
-            String path = u.getPath() == null ? "" : u.getPath().toLowerCase(Locale.ROOT).replaceAll("/+$", "");
-            int i = path.indexOf("/products/");
-            return host + (i >= 0 ? path.substring(i) : path);
-        } catch (Exception e) {
-            return url;
-        }
     }
 
     static String host(String url) {

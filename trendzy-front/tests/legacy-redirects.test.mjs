@@ -47,7 +47,8 @@ test('retired subcategory links 301 to their merged, renamed or moved subcategor
     ['/aesthetic/shirts?collection=Flannel+%26+Check+Shirts', '/aesthetic/shirts?collection=Overshirts+%26+Flannels'],
     ['/aesthetic/shirts?collection=Overshirts', '/aesthetic/shirts?collection=Overshirts+%26+Flannels'],
     ['/aesthetic/jeans?collection=Straight-Fit+Jeans', '/aesthetic/jeans?collection=Relaxed+%26+Straight+Fit'],
-    ['/aesthetic/outerwear?collection=Hoodies+%26+Winter+Jackets', '/aesthetic/outerwear?collection=Hoodies+%26+Sweatshirts'],
+    ['/aesthetic/outerwear?collection=Hoodies+%26+Winter+Jackets', '/aesthetic/outerwear'],
+    ['/aesthetic/outerwear?style=hoodies-sweatshirts&audience=WOMEN', '/aesthetic/outerwear?audience=WOMEN'],
     // Old style ids, alias lanes and stray page numbers are handled too.
     ['/aesthetic/bottoms?style=parachute-pants', '/aesthetic/bottoms?collection=Cargo+%26+Parachute+Pants'],
     ['/aesthetic/accessories?collection=Beanies+%26+Headwear', '/aesthetic/caps?collection=Caps+%26+Headwear'],

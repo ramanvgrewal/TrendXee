@@ -7,6 +7,7 @@ import com.trendzy.api.repository.TrendRepository;
 import java.util.ArrayList;
 import java.util.HashSet;
 import java.util.List;
+import java.util.Map;
 import org.junit.jupiter.api.Test;
 import org.mockito.ArgumentCaptor;
 import org.springframework.data.mongodb.core.ReactiveMongoTemplate;
@@ -20,7 +21,8 @@ import static org.mockito.Mockito.*;
 
 class SearchTest {
     private static Trend trend(String id, String brand, String title, String category, String style, String audience, double score, String... tags) {
-        var product = Trend.ProductDetail.builder().brandName(brand).title(title).audience(audience).tags(List.of(tags)).build();
+        var product = Trend.ProductDetail.builder().brandName(brand).title(title).audience(audience)
+                .shopUrl("https://store.in/products/" + id).tags(List.of(tags)).build();
         return Trend.builder().id(id).category(category).subcategory(style).trendScore(score)
                 .signalProducts(Trend.SignalProducts.builder().underdog(product).build()).build();
     }
@@ -29,11 +31,14 @@ class SearchTest {
             trend("tee", "Powerlook", "Black Oversized T-Shirt", "TEES", "Graphic Tees", "MEN", 90),
             trend("tee2", "Ombreia", "Boxy Tshirt", "TEES", "Basic Tees", "WOMEN", 80),
             trend("hood", "Bonkers Corner", "Fleece Hoodie", "OUTERWEAR", "Hoodies & Winter Jackets", "UNISEX", 70),
+            trend("sweat", "Nobero", "Classic Sweatshirt", "OUTERWEAR", "Hoodies & Sweatshirts", "UNISEX", 60),
             trend("jean", "Rigo", "Baggy Denim", "JEANS", "Baggy Jeans", "MEN", 60),
             trend("styled", "Rigo", "Blue Denim", "JEANS", "Baggy Jeans", "MEN", 99),
             trend("tagged", "Gritstones", "Blue Shirt", "SHIRTS", "Linen Shirts", "MEN", 100, "baggy"),
             trend("named", "Other", "Rigo Style Cap", "CAPS", "Caps & Snapbacks", "UNISEX", 100),
-            trend("shoe", "7-10", "Karigar White", "SNEAKERS", null, "UNISEX", 50)));
+            trend("shoe", "7-10", "Karigar White", "SNEAKERS", null, "UNISEX", 50)),
+            Map.of("store.in/products/hood", List.of("Hoodies"), "store.in/products/styled", List.of("Baggy Jeans"),
+                    "store.in/products/sweat", List.of("Sweatshirts")));
 
     private List<String> ids(String query) { return ids(query, "ALL"); }
 
@@ -45,7 +50,7 @@ class SearchTest {
         var catalog = new SearchIndex(List.of(
                 trend("shared", "X", "Black Tee", "TEES", "Graphic Tees", "UNISEX", 100),
                 trend("specific", "Y", "Black Tee", "TEES", "Graphic Tees", "WOMEN", 1),
-                trend("unknown", "Z", "Women's Black Tee", "TEES", "Graphic Tees", "UNKNOWN", 99)));
+                trend("unknown", "Z", "Women's Black Tee", "TEES", "Graphic Tees", "UNKNOWN", 99)), Map.of());
         var first = catalog.search("women's tees", "ALL", 0, 1);
         assertEquals(2, first.totalElements());
         assertEquals("specific", first.content().get(0).getId());
@@ -92,9 +97,10 @@ class SearchTest {
         assertEquals(List.of("hood"), ids("hoodie", "WOMEN"));
     }
 
-    @Test void oldLabelsSuggestTheCurrentStyleAndSneakersTheLane() {
-        assertEquals(List.of(new SearchResult.Style("OUTERWEAR", "Hoodies & Sweatshirts", 1)),
-                index.search("hoodie", "ALL", 0, 5).styles());
+    @Test void retailerGroupsSuggestTheStoreStyleAndSneakersTheLane() {
+        var hoodies = index.search("hoodie", "ALL", 0, 5);
+        assertEquals(List.of(new SearchResult.Style("OUTERWEAR", "Hoodies", 1)), hoodies.styles());
+        assertEquals(List.of("Hoodies"), hoodies.content().stream().map(Trend::getSubcategory).toList());
         assertEquals(List.of(new SearchResult.Style("SNEAKERS", null, 1)),
                 index.search("sneakers", "ALL", 0, 5).styles());
     }
@@ -108,7 +114,7 @@ class SearchTest {
     @Test void pagesNeverRepeatAndHugePagesAreEmpty() {
         var many = new ArrayList<Trend>();
         for (int i = 0; i < 55; i++) many.add(trend("id" + i, "Brand", "Same Cap", "CAPS", "Caps & Headwear", "MEN", 10));
-        var big = new SearchIndex(many);
+        var big = new SearchIndex(many, Map.of());
         var seen = new HashSet<String>();
         for (int page = 0; page < 6; page++) {
             var result = big.search("cap", "ALL", page, 10);
@@ -122,7 +128,9 @@ class SearchTest {
     @Test void loadsEveryLaneWithVisibilityRulesAndSurvivesFailure() {
         var mongo = mock(ReactiveMongoTemplate.class);
         when(mongo.find(any(Query.class), eq(Trend.class))).thenReturn(Flux.empty());
-        var service = new SearchService(mongo);
+        var catalog = new CatalogSearch(null);
+        catalog.index(List.of(), Map.of());
+        var service = new SearchService(mongo, catalog);
         assertEquals(503, assertThrows(ResponseStatusException.class, () -> service.search("tee", "ALL", 0, 5)).getStatusCode().value());
 
         when(mongo.find(argThat(q -> q != null && "TEES".equals(q.getQueryObject().get("category"))), eq(Trend.class)))
