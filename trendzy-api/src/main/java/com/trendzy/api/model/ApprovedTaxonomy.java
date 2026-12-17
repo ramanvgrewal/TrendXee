@@ -32,6 +32,6 @@ public final class ApprovedTaxonomy {
         return ((List<?>) lane.get(1)).stream().map(String.class::cast).toList();
     }
     public static String styleId(String label) {
-        return label.toLowerCase(java.util.Locale.ROOT).replaceAll("[^a-z0-9]+", "-").replaceAll("^-|-$", "");
+        return label.toLowerCase(java.util.Locale.ROOT).replaceAll("[^\\p{L}\\p{M}\\p{N}]+", "-").replaceAll("^-|-$", "");
     }
 }

@@ -154,7 +154,7 @@ public class ArchiveController {
     private static Mono<ArchivedPiece> cataloguePiece(Map<String, Object> page, String userId, String id, String key) {
         for (var group : (List<Map<String, Object>>) page.get("groups")) {
             for (var product : (List<Map<String, Object>>) group.get("products")) {
-                if (!(product.get("shopUrl") instanceof String url) || !EditController.productKey(url).equals(key)) continue;
+                if (!(product.get("shopUrl") instanceof String url) || !StoreTypes.productKey(url).equals(key)) continue;
                 return Mono.just(new ArchivedPiece(id, userId, key, (String) page.get("brand"),
                         (String) group.get("category"), (String) group.get("subcategory"), product, Instant.now()));
             }

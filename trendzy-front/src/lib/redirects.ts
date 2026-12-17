@@ -24,8 +24,10 @@ const SUBCATEGORY_MOVES: Record<string, Record<string, [string, string | null]>>
     "Shorts": ["bottoms", "Shorts & Jorts"],
   },
   jeans: { "Straight-Fit Jeans": ["jeans", "Relaxed & Straight Fit"] },
-  // Every product in the old combined label was a hoodie or sweatshirt.
-  outerwear: { "Hoodies & Winter Jackets": ["outerwear", "Hoodies & Sweatshirts"] },
+  outerwear: {
+    "Hoodies & Winter Jackets": ["outerwear", null],
+    "Hoodies & Sweatshirts": ["outerwear", null],
+  },
 };
 
 const styleId = (label: string) => label.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "");

@@ -22,8 +22,21 @@ import org.bson.Document;
  * TrendXee's subcategories, and a product the store left untyped follows the type most
  * of its subcategory has.
  */
-final class StoreTypes {
+public final class StoreTypes {
     private StoreTypes() {}
+
+    public static String productKey(String url) {
+        if (url == null) return null;
+        try {
+            URI parsed = URI.create(url.trim());
+            String host = parsed.getHost() == null ? "" : parsed.getHost().toLowerCase(Locale.ROOT).replaceFirst("^www\\.", "");
+            String path = parsed.getPath() == null ? "" : parsed.getPath().toLowerCase(Locale.ROOT).replaceAll("/+$", "");
+            int i = path.indexOf("/products/");
+            return host + (i >= 0 ? path.substring(i) : path);
+        } catch (IllegalArgumentException e) {
+            return url;
+        }
+    }
 
     /** Longer than this is a product description, not a category. */
     private static final int MAX_LENGTH = 30;
@@ -167,6 +180,38 @@ final class StoreTypes {
         return product.get("browseGroup") instanceof String label ? List.of(label) : List.of();
     }
 
+    /** The same retailer labels used for brand-page tabs, in the retailer's spelling. */
+    public static List<String> retailerGroups(Document product, String rawType, String category) {
+        RetailerLabels labels = retailerLabels(product, rawType);
+        List<String> verified = collectionGroups(labels, category);
+        if (!verified.isEmpty()) return verified;
+        String fallback = fallbackGroup(labels, category);
+        return fallback == null ? List.of() : List.of(fallback);
+    }
+
+    private static String fallbackGroup(RetailerLabels labels, String category) {
+        if (labels == null) return null;
+        String collection = Objects.toString(labels.collection(), "").strip();
+        if (!DISPLAY_BADGE.matcher(collection).find() && specific(clean(collection), category)) return collection;
+        String type = Objects.toString(labels.type(), "").strip();
+        return !DISPLAY_BADGE.matcher(type).find() && specific(clean(type), category) ? type : null;
+    }
+
+    private static RetailerLabels retailerLabels(Document product, String type) {
+        String collection = product.get("retailerCollection") instanceof String value ? value : null;
+        String collectionUrl = product.get("retailerCollectionUrl") instanceof String value ? value : null;
+        List<CollectionMembership> memberships = new ArrayList<>();
+        if (product.get("retailerCollections") instanceof List<?> entries) {
+            for (Object entry : entries) {
+                if (entry instanceof Document membership && membership.get("label") instanceof String label
+                        && membership.get("url") instanceof String source) {
+                    memberships.add(new CollectionMembership(label, source));
+                }
+            }
+        }
+        return new RetailerLabels(type, collection, collectionUrl, memberships);
+    }
+
     /** Puts "type" on every product of a brand page's groups. */
     static void label(List<Map<String, Object>> groups, List<Document> catalogues) {
         label(groups, rawTypes(catalogues, "products"));
@@ -180,19 +225,9 @@ final class StoreTypes {
             for (Object o : list) {
                 if (o instanceof Document d && d.get("shopUrl") instanceof String url) {
                     String type = d.get("productType") instanceof String value ? value : null;
-                    String collection = d.get("retailerCollection") instanceof String value ? value : null;
-                    String collectionUrl = d.get("retailerCollectionUrl") instanceof String value ? value : null;
-                    List<CollectionMembership> memberships = new ArrayList<>();
-                    if (d.get("retailerCollections") instanceof List<?> entries) {
-                        for (Object entry : entries) {
-                            if (entry instanceof Document membership && membership.get("label") instanceof String label
-                                    && membership.get("url") instanceof String source) {
-                                memberships.add(new CollectionMembership(label, source));
-                            }
-                        }
-                    }
-                    if (type != null || collection != null || !memberships.isEmpty()) {
-                        raw.putIfAbsent(EditController.productKey(url), new RetailerLabels(type, collection, collectionUrl, memberships));
+                    RetailerLabels labels = retailerLabels(d, type);
+                    if (type != null || labels.collection() != null || !labels.memberships().isEmpty()) {
+                        raw.putIfAbsent(productKey(url), labels);
                     }
                 }
             }
@@ -211,21 +246,18 @@ final class StoreTypes {
             String category = Objects.toString(group.get("category"), "");
             subs.add(sub);
             for (Map<String, Object> product : (List<Map<String, Object>>) group.get("products")) {
-                RetailerLabels labels = raw.get(EditController.productKey(String.valueOf(product.get("shopUrl"))));
+                RetailerLabels labels = raw.get(productKey(String.valueOf(product.get("shopUrl"))));
                 String rawType = labels == null ? "" : Objects.toString(labels.type(), "").strip();
                 String type = DISPLAY_BADGE.matcher(rawType).find() ? null : clean(rawType);
                 // A store that files its sweaters under "T-Shirt" is wrong about that piece: it goes by our name instead.
                 if (type != null && contradicts(type, category)) type = null;
-                String collection = labels == null ? "" : Objects.toString(labels.collection(), "").strip();
-                String cleanedCollection = clean(collection);
                 List<String> verified = collectionGroups(labels, category);
                 if (!verified.isEmpty()) {
                     product.put("browseGroup", verified.get(0));
                     product.put("browseGroups", verified);
-                } else if (!DISPLAY_BADGE.matcher(collection).find() && specific(cleanedCollection, category)) {
-                    product.put("browseGroup", collection);
-                } else if (specific(type, category)) {
-                    product.put("browseGroup", rawType);
+                } else {
+                    String fallback = fallbackGroup(labels, category);
+                    if (fallback != null) product.put("browseGroup", fallback);
                 }
                 if (type != null) spellings.computeIfAbsent(key(type), k -> new HashMap<>()).merge(type, 1, Integer::sum);
                 items.add(new Item(product, sub, type));

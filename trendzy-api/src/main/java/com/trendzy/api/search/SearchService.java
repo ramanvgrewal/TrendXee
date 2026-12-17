@@ -1,10 +1,16 @@
 package com.trendzy.api.search;
 
+import com.trendzy.api.controller.StoreTypes;
 import com.trendzy.api.model.ApprovedTaxonomy;
 import com.trendzy.api.model.Trend;
 import com.trendzy.api.service.CatalogFilterQuery;
 import jakarta.annotation.PreDestroy;
 import java.time.Duration;
+import java.util.List;
+import java.util.Map;
+import java.util.Objects;
+import java.util.Set;
+import java.util.stream.Collectors;
 import org.bson.Document;
 import org.springframework.data.mongodb.core.query.BasicQuery;
 import org.springframework.data.mongodb.core.query.Query;
@@ -33,6 +39,7 @@ public class SearchService {
     private static final Duration LOAD_TIMEOUT = Duration.ofMinutes(3);
 
     private final ReactiveMongoTemplate mongoTemplate;
+    private final CatalogSearch catalogSearch;
     private volatile SearchIndex index;
     private volatile long nextRefresh = System.nanoTime();
     private Disposable refreshing;
@@ -57,6 +64,7 @@ public class SearchService {
 
     Mono<Void> refresh() {
         return Mono.defer(() -> {
+            if (!catalogSearch.hasLoaded()) return Mono.empty();
             // Set before loading so a request made meanwhile is not lost.
             nextRefresh = System.nanoTime() + REFRESH_EVERY.toNanos();
             return Flux.fromIterable(ApprovedTaxonomy.categories())
@@ -65,7 +73,8 @@ public class SearchService {
                     .collectList()
                     .timeout(LOAD_TIMEOUT)
                     .doOnNext(trends -> {
-                        index = new SearchIndex(trends);
+                        var keys = trends.stream().map(SearchService::productKey).filter(Objects::nonNull).collect(Collectors.toSet());
+                        index = new SearchIndex(trends, catalogSearch.retailerGroups(keys));
                         log.info("[SEARCH] Indexed {} products", index.size());
                     })
                     .then();
@@ -74,6 +83,20 @@ public class SearchService {
             log.error("[SEARCH] Refresh failed; {}", index == null ? "no index yet" : "keeping the previous index", error);
             return Mono.empty();
         });
+    }
+
+    static String productKey(Trend trend) {
+        return StoreTypes.productKey(productUrl(trend));
+    }
+
+    static String productUrl(Trend trend) {
+        Trend.ProductDetail pick = trend.getSignalProducts() == null ? null : trend.getSignalProducts().getUnderdog();
+        return pick == null ? null : pick.getShopUrl();
+    }
+
+    public Map<String, Set<String>> retailerStyles(String category) {
+        SearchIndex current = index;
+        return current == null ? Map.of() : current.retailerStyles(category);
     }
 
     /** The product pool is most of each document and a Trend does not carry it, so it stays on the server. */

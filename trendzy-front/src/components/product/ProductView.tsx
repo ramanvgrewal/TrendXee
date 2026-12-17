@@ -28,7 +28,7 @@ import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/u
 import { audienceLabel, type AudienceFilter } from "@/lib/audience";
 import { archivedPiecesKey, getArchivedPieces, pieceArchiveTarget, type ArchiveTarget } from "@/lib/archiveApi";
 import { indiaDateKey } from "@/lib/daily-board";
-import { compactCount, laneCategories, productKeyOf, type BrandGroup, type BrandPageData } from "@/lib/edit";
+import { compactCount, laneCategories, productKeyOf, retailerBrowseGroups, type BrandGroup, type BrandPageData } from "@/lib/edit";
 import { removeFeaturedPick, setFeaturedPick } from "@/lib/featured";
 import { discountPercent, formatPrice } from "@/lib/format";
 import type { ProductMatch, Trend } from "@/lib/mock-data";
@@ -273,7 +273,7 @@ function storeHost(url?: string) {
   }
 }
 
-function trendStory(trend: Trend): StoryData {
+function trendStory(trend: Trend, retailerGroup?: string): StoryData {
   const u = trend.products?.underdog;
   const hype = trend.brandHypeSignals;
   return {
@@ -283,7 +283,7 @@ function trendStory(trend: Trend): StoryData {
     images: photosOf(u),
     category: trend.aestheticId,
     categories: laneCategories(trend.aestheticId || ""),
-    subcategory: trend.subcategory,
+    subcategory: retailerGroup,
     audience: u?.audience,
     price: u?.price,
     originalPrice: u?.originalPrice,
@@ -318,7 +318,7 @@ function PieceStory({ piece, from, archive }: { piece: Piece; from: string; arch
     images: photosOf(p),
     category: piece.category,
     categories: category ? [category] : [],
-    subcategory: piece.subcategory,
+    subcategory: retailerBrowseGroups(p)[0],
     audience: p.audience,
     price: p.price,
     originalPrice: p.originalPrice,
@@ -349,6 +349,9 @@ function TrendSession({ source, from, onClose }: { source: Trend; from: string; 
   const saved = useRef({ outer: 0, body: 0, rail: 0, identity: "" });
   const returning = useRef(false);
   const current = pairing ?? source;
+  const pick = current.products.underdog;
+  const brand = pick?.brandName ?? "";
+  const { data: brandPage } = useQuery({ ...brandPageQuery(brand), enabled: !!brand && !!pick?.shopUrl });
 
   useEffect(() => {
     if (!pairing || !receipt) return;
@@ -415,7 +418,8 @@ function TrendSession({ source, from, onClose }: { source: Trend; from: string; 
     else onClose();
   };
 
-  const data = trendStory(current);
+  const listedPick = brandPage && findPiece(brandPage, productKeyOf(pick?.shopUrl));
+  const data = trendStory(current, listedPick ? retailerBrowseGroups(listedPick.product)[0] : undefined);
   return (
     <Story
       key={data.key}
@@ -737,7 +741,7 @@ function MoreTile({ page, product, group }: { page: BrandPageData; product: Prod
       onOpen={() => (trendId ? openTrend(trendId, "more_from_label") : openPiece(piece, "more_from_label"))}
       image={product.imageUrl}
       alt={`${product.title} by ${page.brand}`}
-      brand={group.subcategory}
+      brand={retailerBrowseGroups(product)[0] ?? page.brand}
       title={product.title}
       price={product.price}
       originalPrice={product.originalPrice}

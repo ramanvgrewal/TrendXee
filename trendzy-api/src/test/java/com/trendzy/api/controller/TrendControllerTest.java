@@ -2,6 +2,7 @@ package com.trendzy.api.controller;
 
 import com.trendzy.api.repository.TrendRepository;
 import com.trendzy.api.model.Trend;
+import com.trendzy.api.search.SearchService;
 import org.junit.jupiter.api.Test;
 import org.springframework.data.domain.Pageable;
 import org.springframework.data.mongodb.core.ReactiveMongoTemplate;
@@ -10,6 +11,7 @@ import reactor.core.publisher.Flux;
 import reactor.core.publisher.Mono;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 import static org.junit.jupiter.api.Assertions.*;
 import static org.mockito.Mockito.*;
 
@@ -19,16 +21,20 @@ class TrendControllerTest {
     private final TrendController controller = new TrendController(repository, mongoTemplate);
 
     @Test void choicesStayStableForTheWholeLaneWhileResultsAndTotalUseCombinedFilters() {
+        var search = mock(SearchService.class);
+        controller.setSearchService(search);
+        when(search.retailerStyles("OUTERWEAR")).thenReturn(Map.of("Hoodies", Set.of("https://store.in/products/hoodie"),
+                "Sweatshirts", Set.of("https://store.in/products/sweatshirt")));
         when(mongoTemplate.aggregate(any(org.springframework.data.mongodb.core.aggregation.Aggregation.class), eq(Trend.class), eq(Trend.class)))
-                .thenReturn(Flux.just(Trend.builder().id("baggy").build()));
+                .thenReturn(Flux.just(Trend.builder().id("hoodie").build()));
         when(mongoTemplate.count(any(org.springframework.data.mongodb.core.query.Query.class), eq(Trend.class))).thenReturn(Mono.just(13L));
-        var result = controller.getFilteredTrends("JEANS", "Baggy Jeans", 1, 12, "WOMEN", 1000.0, 2000.0, true).block();
+        var result = controller.getFilteredTrends("OUTERWEAR", null, 1, 12, "WOMEN", 1000.0, 2000.0, true, "hoodies").block();
         assertEquals(13L, result.get("totalElements"));
         assertEquals(false, result.get("hasMore"));
-        assertEquals(List.of("Baggy Jeans", "Relaxed & Straight Fit", "Wide-Leg Jeans", "Bootcut & Flared Jeans", "Cargo & Utility Jeans"),
-                result.get("subcategories"));
+        assertEquals(Set.of("Hoodies", "Sweatshirts"), Set.copyOf((List<?>) result.get("subcategories")));
         verify(mongoTemplate).count(argThat(query -> query.getSkip() == 0 && query.getLimit() == 0
-                && query.getQueryObject().containsKey("subcategory")
+                && new org.bson.Document("$in", List.of("https://store.in/products/hoodie"))
+                        .equals(query.getQueryObject().get("signalProducts.underdog.shopUrl"))
                 && query.getQueryObject().containsKey("signalProducts.underdog.price")), eq(Trend.class));
         verifyNoInteractions(repository);
     }

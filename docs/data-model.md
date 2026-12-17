@@ -9,6 +9,7 @@ Atlas manually. PostgreSQL account data belongs to the business API.
 | Collection | Owner and contents |
 | --- | --- |
 | `trends` | TrendZee selects products and writes retailer evidence, stories and hype |
+| `brand_catalog` | TrendZee records retailer products, fixed lanes and retailer collection memberships |
 | `v2_signals` | TrendZee scrape requests, processing claims and outcomes |
 | `outfit_recommendations` | Explicit local review workflow; saved complete outfit sets |
 | `outfit_events` | Catalog API; signed, expiring outfit interaction events |
@@ -53,6 +54,13 @@ operation so candidate pools, history and retailer evidence survive.
 Public lane names differ from stored identifiers: Shoes uses `SNEAKERS`,
 Polos & Regular uses `POLOS`, and Caps & accessories accepts `CAPS` and `ACCESSORIES`.
 The application normalizes aliases at its boundaries.
+
+Store products can have a primary `retailerCollection` and several
+`retailerCollections` memberships. Search and brand pages use those labels
+in the retailer's spelling, with specific retailer product types as a fallback.
+`GET /api/v2/search/brands` returns `retailerGroup` on each result for its
+matching brand tab and mirrors it in `subcategory` for existing clients.
+Brand pages expose memberships via `browseGroup` and `browseGroups`.
 
 ## Selected product
 

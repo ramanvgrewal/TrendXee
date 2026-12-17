@@ -6,7 +6,7 @@ import ts from 'typescript';
 const source = (await readFile(new URL('../src/lib/search.ts', import.meta.url), 'utf8')).replace(/^import .*@\/lib\/api.*$/m,
   'const apiUrl = p => "https://api.test" + p; class CatalogRequestError extends Error { constructor(status) { super(); this.status = status; } }');
 const js = ts.transpileModule(source, { compilerOptions: { module: ts.ModuleKind.ESNext, target: ts.ScriptTarget.ES2022 } }).outputText;
-const { normalizeSearchQuery, isSearchable, brandSearchQuery, brandPreviewQuery, SearchWarmingUp, searchNotes } = await import(`data:text/javascript;base64,${Buffer.from(js).toString('base64')}`);
+const { normalizeSearchQuery, isSearchable, brandSearchQuery, brandPreviewQuery, leadingRetailerGroup, SearchWarmingUp, searchNotes } = await import(`data:text/javascript;base64,${Buffer.from(js).toString('base64')}`);
 
 const answer = body => async () => ({ ok: true, json: async () => ({ ready: true, totalPieces: 4, totalBrands: 1, offset: 0,
   brands: [{ brand: 'Offduty', count: 4, pieces: [{ title: 'Hoodie', imageUrl: 'https://i', shopUrl: 'https://s/products/a' }] }], ...body }) });
@@ -21,6 +21,16 @@ test('queries are trimmed, bounded and survive numeric URL parsing', () => {
   assert.equal(isSearchable('a'), false);
   assert.equal(brandSearchQuery('a', 'ALL').enabled, false);
   assert.equal(brandPreviewQuery('a', 'ALL').enabled, false);
+});
+
+test('the search link uses the matching retailer tab and ignores old subcategory fields', () => {
+  const hoodie = { subcategory: 'Hoodies & Sweatshirts' };
+  assert.equal(leadingRetailerGroup([hoodie]), undefined);
+  assert.equal(leadingRetailerGroup([
+    { ...hoodie, retailerGroup: 'Men Hoodies' },
+    { ...hoodie, retailerGroup: 'MEN HOODIES' },
+    { ...hoodie, retailerGroup: 'Women Hoodies' },
+  ]), 'Men Hoodies');
 });
 
 test('brand search pages through labels with the fit, and stops at the last one', async t => {

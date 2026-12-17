@@ -1,6 +1,7 @@
 package com.trendzy.api.controller;
 
 import com.trendzy.api.model.Trend;
+import com.trendzy.api.model.ApprovedTaxonomy;
 import com.trendzy.api.repository.TrendRepository;
 import com.trendzy.api.service.CatalogFilterQuery;
 import com.trendzy.api.service.CatalogStyles;
@@ -8,8 +9,10 @@ import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
+import org.bson.Document;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.data.domain.Pageable;
+import org.springframework.data.mongodb.core.query.BasicQuery;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.web.bind.annotation.*;
 import reactor.core.publisher.Flux;
@@ -17,6 +20,7 @@ import reactor.core.publisher.Mono;
 
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 
 @Tag(name = "Trends", description = "Trending clothing & styles catalog")
 @RestController
@@ -62,16 +66,26 @@ public class TrendController {
             throw new org.springframework.web.server.ResponseStatusException(org.springframework.http.HttpStatus.BAD_REQUEST,
                     "page must be non-negative and size must be 1..100");
         }
-        var criteria = CatalogFilterQuery.build(category, audience, subcategory, minPrice, maxPrice, style);
-        var choices = Mono.just(includeFilters
-                ? com.trendzy.api.model.ApprovedTaxonomy.labels(CatalogFilterQuery.normalizeCategory(category))
-                : List.<String>of());
+        String lane = CatalogFilterQuery.normalizeCategory(category);
+        boolean hasSubcategory = subcategory != null && !subcategory.isBlank();
+        boolean hasStyle = style != null && !style.isBlank();
+        Map<String, Set<String>> retailerStyles = searchService != null && (includeFilters || hasSubcategory || hasStyle)
+                ? searchService.retailerStyles(lane) : Map.of();
+        String subcategoryLabel = hasSubcategory ? retailerStyles.keySet().stream()
+                .filter(label -> label.equalsIgnoreCase(subcategory.trim())).findFirst().orElse(null) : null;
+        List<String> styleLabels = hasStyle ? retailerStyles.keySet().stream()
+                .filter(label -> ApprovedTaxonomy.styleId(label).equals(style.trim())).toList() : List.of();
+        boolean retailerFilter = subcategoryLabel != null || !styleLabels.isEmpty();
+        var base = CatalogFilterQuery.build(category, audience, retailerFilter ? null : subcategory,
+                minPrice, maxPrice, retailerFilter ? null : style);
+        var criteria = retailerFilter ? new BasicQuery(base.getQueryObject().append("signalProducts.underdog.shopUrl",
+                new Document("$in", retailerUrls(retailerStyles, hasSubcategory, subcategoryLabel, hasStyle, styleLabels)))) : base;
+        List<String> choices = List.copyOf(retailerStyles.keySet());
         String fit = audience == null ? "ALL" : audience.trim().toUpperCase(java.util.Locale.ROOT);
         var products = fit.equals("MEN") || fit.equals("WOMEN")
                 ? mongoTemplate.aggregate(CatalogFilterQuery.rankedPage(criteria, fit, page, size), Trend.class, Trend.class)
                 : mongoTemplate.find(CatalogFilterQuery.page(criteria, page, size), Trend.class);
-        return Mono.zip(products.collectList(),
-                mongoTemplate.count(criteria, Trend.class), choices)
+        return Mono.zip(products.collectList(), mongoTemplate.count(criteria, Trend.class))
             .map(data -> {
                 Map<String, Object> result = new java.util.HashMap<>();
                 result.put("content", data.getT1());
@@ -79,17 +93,26 @@ public class TrendController {
                 result.put("hasMore", ((long) page + 1) * size < data.getT2());
                 result.put("page", page);
                 result.put("size", size);
-                result.put("category", CatalogFilterQuery.normalizeCategory(category));
+                result.put("category", lane);
                 if (subcategory != null && !subcategory.isBlank()) result.put("subcategory", subcategory.trim());
                 result.put("audience", fit);
                 if (includeFilters) {
-                    result.put("subcategories", data.getT3());
-                    result.put("styles", data.getT3().stream()
-                            .map(label -> new CatalogStyles.Option(com.trendzy.api.model.ApprovedTaxonomy.styleId(label), label))
+                    result.put("subcategories", choices);
+                    result.put("styles", choices.stream()
+                            .map(label -> new CatalogStyles.Option(ApprovedTaxonomy.styleId(label), label))
                             .toList());
                 }
                 return result;
             });
+    }
+
+    private static List<String> retailerUrls(Map<String, Set<String>> styles, boolean hasSubcategory, String subcategory,
+                                              boolean hasStyle, List<String> matchingStyles) {
+        if (hasSubcategory) {
+            return subcategory == null || (hasStyle && !matchingStyles.contains(subcategory))
+                    ? List.of() : List.copyOf(styles.get(subcategory));
+        }
+        return matchingStyles.stream().flatMap(label -> styles.get(label).stream()).distinct().toList();
     }
 
     public Mono<Map<String, Object>> getFilteredTrends(String category, String subcategory, int page, int size, String audience,

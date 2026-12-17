@@ -13,13 +13,14 @@ import java.util.List;
 import java.util.Map;
 import java.util.Objects;
 import java.util.Set;
+import java.util.TreeMap;
 import java.util.stream.Collectors;
 
 /** Immutable snapshot of the visible catalog. Safe to share between requests. */
 final class SearchIndex {
     private static final int MAX_SUGGESTIONS = 3;
 
-    private record Item(Trend trend, String audience, String brand, String brandKey, String category, String style,
+    private record Item(Trend trend, String audience, String brand, String brandKey, String category, List<String> styles,
                         Set<String> title, Set<String> lane, Set<String> tags) {}
 
     private record Hit(Item item, int tier, int partialWords) {}
@@ -42,8 +43,11 @@ final class SearchIndex {
     private final List<Item> items;
     private final Set<String> vocabulary = new HashSet<>();
 
-    SearchIndex(Collection<Trend> trends) {
-        items = trends.stream().filter(trend -> trend.getId() != null).map(SearchIndex::item).toList();
+    SearchIndex(Collection<Trend> trends, Map<String, List<String>> retailerGroups) {
+        items = trends.stream().filter(trend -> trend.getId() != null).map(trend -> {
+            String key = SearchService.productKey(trend);
+            return item(trend, key == null ? List.of() : retailerGroups.getOrDefault(key, List.of()));
+        }).toList();
         for (Item item : items) {
             vocabulary.addAll(item.title());
             vocabulary.addAll(item.lane());
@@ -53,6 +57,17 @@ final class SearchIndex {
 
     int size() {
         return items.size();
+    }
+
+    Map<String, Set<String>> retailerStyles(String category) {
+        Map<String, Set<String>> styles = new TreeMap<>(String.CASE_INSENSITIVE_ORDER);
+        for (Item item : items) {
+            if (!item.category().equals(category)) continue;
+            for (String label : item.styles()) {
+                styles.computeIfAbsent(label, ignored -> new HashSet<>()).add(SearchService.productUrl(item.trend()));
+            }
+        }
+        return styles;
     }
 
     SearchResult search(String query, String audience, int page, int size) {
@@ -72,18 +87,19 @@ final class SearchIndex {
                 hits.size(), offset + size < hits.size(), page, size, fit);
     }
 
-    private static Item item(Trend trend) {
+    private static Item item(Trend trend, List<String> styles) {
         Trend.ProductDetail product = trend.getSignalProducts() == null ? null : trend.getSignalProducts().getUnderdog();
         String brand = product == null || product.getBrandName() == null ? "" : product.getBrandName().trim();
         String name = product == null || product.getTitle() == null || product.getTitle().isBlank()
                 ? trend.getTrendName() : product.getTitle();
         String audience = ProductAudience.normalize(product == null ? null : product.getAudience());
         String category = CatalogFilterQuery.normalizeCategory(Objects.toString(trend.getCategory(), ""));
-        String style = CatalogFilterQuery.currentLabel(category, trend.getSubcategory());
+        trend.setSubcategory(styles.isEmpty() ? null : styles.get(0));
 
         Set<String> title = new HashSet<>(SearchText.tokens(name));
         title.addAll(SearchText.tokens(brand));
-        Set<String> lane = new HashSet<>(SearchText.tokens(style));
+        Set<String> lane = new HashSet<>();
+        styles.forEach(style -> lane.addAll(SearchText.tokens(style)));
         lane.addAll(SearchText.tokens(ApprovedTaxonomy.laneLabel(category)));
         if (audience.equals("WOMEN") || audience.equals("UNISEX")) lane.add("women");
         if (audience.equals("MEN") || audience.equals("UNISEX")) lane.add("men");
@@ -92,7 +108,7 @@ final class SearchIndex {
         if (product != null && product.getTags() != null) {
             for (String tag : product.getTags()) tags.addAll(SearchText.tokens(tag));
         }
-        return new Item(trend, audience, brand, SearchText.compact(brand), category, style,
+        return new Item(trend, audience, brand, SearchText.compact(brand), category, styles,
                 Set.copyOf(title), Set.copyOf(lane), Set.copyOf(tags));
     }
 
@@ -195,13 +211,14 @@ final class SearchIndex {
             if (!inLane.isEmpty() && terms.stream().allMatch(term -> term.matches(laneWords))) {
                 lanes.add(new SearchResult.Style(category, null, inLane.size()));
             }
-            for (String label : ApprovedTaxonomy.labels(category)) {
-                long count = inLane.stream().filter(item -> label.equals(item.style())).count();
+            Map<String, Long> counts = new TreeMap<>(String.CASE_INSENSITIVE_ORDER);
+            for (Item item : inLane) for (String label : item.styles()) counts.merge(label, 1L, Long::sum);
+            counts.forEach((label, count) -> {
                 Set<String> labelWords = new HashSet<>(SearchText.tokens(label));
-                if (count > 0 && terms.stream().allMatch(term -> term.matches(labelWords))) {
+                if (terms.stream().allMatch(term -> term.matches(labelWords))) {
                     styles.add(new SearchResult.Style(category, label, count));
                 }
-            }
+            });
         }
         styles.sort(Comparator.comparingLong(SearchResult.Style::count).reversed().thenComparing(SearchResult.Style::label));
         lanes.addAll(styles);
