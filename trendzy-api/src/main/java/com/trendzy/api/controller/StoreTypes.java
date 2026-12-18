@@ -158,6 +158,31 @@ public final class StoreTypes {
         }
     }
 
+    /** An offer or price in a collection name ("Men Shirts @499", "Buy 2 @999", "Bags at Flat 50%"): a promotion, not a category. */
+    private static final Pattern OFFER = Pattern.compile(
+            "(?i)(?:@|\u20b9)\\s*\\d|\\b(?:rs|inr)\\.?\\s*\\d|\\d+\\s*%|\\bbuy\\s*\\d|\\bflat\\s*\\d|\\b(?:markdown|gifting|sale|offers?|deals?|clearance|bogo)\\b");
+    /** A product count the store prints after the name: "Oversized T-Shirts (310)". */
+    private static final Pattern COUNT_SUFFIX = Pattern.compile("\\s*\\(\\s*\\d[\\d,]*\\s*\\)\\s*$");
+    /** "All Shirts" names the same tab as "Shirts"; "All Things Denim" and "All Black Sneakers" are real names and stay. */
+    private static final Pattern ALL_GARMENT = Pattern.compile("(?i)^all\\s+(?=(?:t-?shirts?|tshirts?|tees?|shirts?|polos?|pants?|trousers?"
+            + "|jeans|denims?|jackets?|hoodies?|sweatshirts?|sweaters?|joggers?|cargos?|shorts|bottoms?|sneakers?|shoes|footwear"
+            + "|caps?|hats?|bags?|jewell?ery|accessories|eyewear|sunglasses|watches|outerwear|knitwear|co-?ords?|tops?)\\b)");
+    private static final Pattern TRAILING_NUMBER = Pattern.compile("\\s+\\d{1,4}$");
+
+    /** A retailer collection name as a tab: no offers, no product counts, no "All" before a garment. Null for a promotion. */
+    static String shown(String label) {
+        if (label == null) return null;
+        String text = label.strip();
+        if (text.isEmpty() || OFFER.matcher(text).find()) return null;
+        text = COUNT_SUFFIX.matcher(text).replaceAll("");
+        java.util.regex.Matcher all = ALL_GARMENT.matcher(text);
+        if (all.find()) {
+            text = TRAILING_NUMBER.matcher(all.replaceFirst("")).replaceAll("");  // "All Jackets 64" -> "Jackets"
+            text = Character.toUpperCase(text.charAt(0)) + text.substring(1);    // "All shirts" -> "Shirts"
+        }
+        return text.isBlank() ? null : text;
+    }
+
     private static List<String> collectionGroups(RetailerLabels labels, String category) {
         if (labels == null) return List.of();
         List<CollectionMembership> candidates = new ArrayList<>();
@@ -165,8 +190,8 @@ public final class StoreTypes {
         candidates.addAll(labels.memberships());
         Map<String, String> names = new LinkedHashMap<>();
         for (CollectionMembership entry : candidates) {
-            String label = entry.label().strip();
-            if (!DISPLAY_BADGE.matcher(label).find() && verifiedCollection(entry.url(), clean(label), category)) {
+            String label = shown(entry.label());
+            if (label != null && !DISPLAY_BADGE.matcher(label).find() && verifiedCollection(entry.url(), clean(label), category)) {
                 names.putIfAbsent(label.toLowerCase(Locale.ROOT), label);
             }
         }
@@ -191,7 +216,7 @@ public final class StoreTypes {
 
     private static String fallbackGroup(RetailerLabels labels, String category) {
         if (labels == null) return null;
-        String collection = Objects.toString(labels.collection(), "").strip();
+        String collection = Objects.toString(shown(labels.collection()), "");
         if (!DISPLAY_BADGE.matcher(collection).find() && specific(clean(collection), category)) return collection;
         String type = Objects.toString(labels.type(), "").strip();
         return !DISPLAY_BADGE.matcher(type).find() && specific(clean(type), category) ? type : null;
