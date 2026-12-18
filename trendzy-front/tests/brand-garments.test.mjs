@@ -49,3 +49,21 @@ test("overlapping retailer collections keep Baggy Fit Jeans and count the item o
     ["Baggy Fit Jeans", 1], ["Bootcut Jeans", 1], ["Wide Leg", 1],
   ]);
 });
+
+test("pieces with only a broad store type still get a group, so the groups cover All", () => {
+  // SNITCH: shirts typed "Shirts" have no verified collection; overshirts have a specific type.
+  const shelves = storeShelves([
+    { category: "SHIRTS", subcategory: "Casual & Cuban Collar Shirts", products: [
+      { shopUrl: "a", type: "Shirts" }, { shopUrl: "b", type: "Shirts" }, { shopUrl: "c", type: "Shirt" },
+    ] },
+    { category: "SHIRTS", subcategory: "Overshirts & Flannels", products: [
+      { shopUrl: "d", type: "Overshirt", browseGroup: "Overshirt" }, { shopUrl: "e", type: "Shirts" },
+    ] },
+    { category: "SHIRTS", subcategory: "Linen Shirts", products: [{ shopUrl: "f" }] },
+  ]);
+  assert.deepEqual(shelves.map(({ label, items }) => [label, items.length]), [
+    ["All", 6], ["Shirts", 4], ["Linen Shirts", 1], ["Overshirt", 1],
+  ]);
+  const grouped = new Set(shelves.slice(1).flatMap(({ items }) => items.map((i) => i.product.shopUrl)));
+  assert.equal(grouped.size, 6);
+});

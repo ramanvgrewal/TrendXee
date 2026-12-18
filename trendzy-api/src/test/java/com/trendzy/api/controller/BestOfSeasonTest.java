@@ -47,6 +47,19 @@ class BestOfSeasonTest {
         assertNotNull(BestOfSeasonController.piece(product("https://a.in/products/x", "X"), "A"));
     }
 
+    @Test void piecesOverFiveThousandRupeesAreLeftOut() {
+        var live = BestOfSeasonController.live(List.of(
+                store("Huemn", product("https://huemn.shop/products/coat", "Wool Overcoat").append("price", 8999),
+                        product("https://huemn.shop/products/tee", "Waffle Tee").append("price", 5000)),
+                store("Toffle", product("https://toffle.in/products/puffer", "Puffer").append("price", 5001.5))));
+        var scored = List.of(new Document("_id", "huemn.shop/products/coat").append("score", 99.9),
+                new Document("_id", "toffle.in/products/puffer").append("score", 99.5),
+                new Document("_id", "huemn.shop/products/tee").append("score", 80.0));
+        assertEquals(List.of("Waffle Tee"), BestOfSeasonController.pick(scored, live, 5).stream().map(p -> p.get("title")).toList());
+        assertFalse(BestOfSeasonController.affordable(null));
+        assertFalse(BestOfSeasonController.affordable(0));
+    }
+
     @Test void stopsAtTheLimit() {
         var live = BestOfSeasonController.live(List.of(store("A", product("https://a.in/products/1", "One")),
                 store("B", product("https://b.in/products/2", "Two"))));

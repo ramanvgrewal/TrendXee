@@ -192,8 +192,19 @@ export const retailerBrowseGroups = (product: StoreProduct): string[] =>
 export type ShelfItem = { product: StoreProduct; category: string; subcategory: string; isPick: boolean };
 export type Shelf = { label: string; items: ShelfItem[] };
 
+/** One key for spellings of one label, as the API's StoreTypes.key: "T-Shirts", "Tshirt" and "t-shirt" match. */
+export function shelfKey(label: string) {
+  return label.toLowerCase().replace(/['’]/g, "").replace(/&/g, " and ")
+    .replace(/[^\p{L}\p{N}]+/gu, " ").trim().replace(/\bt shirt/g, "tshirt")
+    .split(" ").filter(Boolean)
+    .map((word) => (word.length > 3 && word.endsWith("s") && !word.endsWith("ss") ? word.slice(0, -1) : word))
+    .join(" ");
+}
+
 /**
  * The retailer's groups, biggest first, with a complete view in the original product order.
+ * A piece with no verified collection or specific store type goes under the store's own product
+ * type ("Shirts"), else its TrendXee subcategory, so the groups always cover every piece in All.
  * Keep TrendXee subcategories on the items for product details and older links.
  */
 export function storeShelves(groups: BrandGroup[]): Shelf[] {
@@ -204,9 +215,11 @@ export function storeShelves(groups: BrandGroup[]): Shelf[] {
       const item = { product, category: group.category, subcategory: group.subcategory, isPick: i === 0 && !!group.trendId };
       all.items.push(item);
       const seen = new Set<string>();
-      for (const raw of retailerBrowseGroups(product)) {
+      const retailer = retailerBrowseGroups(product);
+      const fallback = (product.type ?? group.subcategory ?? "").trim();
+      for (const raw of retailer.length ? retailer : fallback ? [fallback] : []) {
         const label = raw.trim();
-        const key = label.toLowerCase();
+        const key = shelfKey(label);
         if (!key || seen.has(key)) continue;
         seen.add(key);
         let shelf = shelves.get(key);

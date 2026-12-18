@@ -39,8 +39,10 @@ import java.util.Set;
 public class BestOfSeasonController {
 
     static final String SCORES = "piece_scores";
-    /** Scored pieces read per build: far more than a page needs, so sold-out pieces and repeat labels can be skipped. */
-    static final int CANDIDATES = 600;
+    /** Scored pieces read per build: far more than a page needs, so sold-out, over-cap and repeat-label pieces can be skipped. */
+    static final int CANDIDATES = 1200;
+    /** The edit stays affordable: a piece whose current store price is above this (INR) is left out. */
+    static final double MAX_PRICE = 5000;
 
     private final ReactiveMongoTemplate mongo;
     private final FeedCache feeds = new FeedCache(Duration.ofMinutes(30), 8);
@@ -115,13 +117,18 @@ public class BestOfSeasonController {
         return p;
     }
 
-    /** Highest score first, one piece per label, skipping pieces the store no longer lists. */
+    /** True when the store's current price is known and at most MAX_PRICE. */
+    static boolean affordable(Object price) {
+        return price instanceof Number n && n.doubleValue() > 0 && n.doubleValue() <= MAX_PRICE;
+    }
+
+    /** Highest score first, one piece per label, skipping pieces the store no longer lists or that cost over MAX_PRICE. */
     static List<Map<String, Object>> pick(List<Document> scored, Map<String, Map<String, Object>> live, int limit) {
         List<Map<String, Object>> out = new ArrayList<>();
         Set<String> labels = new HashSet<>();
         for (Document s : scored) {
             Map<String, Object> p = live.get(Objects.toString(s.get("_id"), ""));
-            if (p == null) continue;
+            if (p == null || !affordable(p.get("price"))) continue;
             String label = Objects.toString(p.get("brand"), "").trim().toLowerCase(Locale.ROOT);
             if (label.isEmpty() || !labels.add(label)) continue;
             Map<String, Object> item = new LinkedHashMap<>(p);
