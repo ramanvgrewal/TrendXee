@@ -5,6 +5,8 @@ import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import lombok.RequiredArgsConstructor;
 import org.bson.Document;
+import org.springframework.boot.context.event.ApplicationReadyEvent;
+import org.springframework.context.event.EventListener;
 import org.springframework.data.mongodb.core.ReactiveMongoTemplate;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.RequestMapping;
@@ -50,6 +52,21 @@ public class BestOfSeasonController {
 
     private final ReactiveMongoTemplate mongo;
     private final FeedCache feeds = new FeedCache(Duration.ofMinutes(30), 8);
+
+    /** The home page's request (best.ts asks for 18). */
+    static final int HOME_LIMIT = 18;
+
+    /**
+     * Keeps the home page's feed built from start-up and every 30 minutes, as EditController does for its
+     * feeds: a build reads several store catalogues from Atlas and can take most of a minute, longer than the
+     * home page waits, so no visitor should be the one to trigger it.
+     */
+    @EventListener(ApplicationReadyEvent.class)
+    public void warm() {
+        Flux.interval(Duration.ofSeconds(60), Duration.ofMinutes(30))
+                .concatMap(tick -> feeds.rebuild("best:" + HOME_LIMIT, () -> load(HOME_LIMIT)).onErrorResume(e -> Mono.empty()))
+                .subscribe();
+    }
 
     @Operation(summary = "Best of the season", description = "The season's best-looking pieces by piece score, one per label, only pieces still in the label's store.")
     @GetMapping("/best")
