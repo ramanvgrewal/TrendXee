@@ -17,7 +17,6 @@ import java.time.Duration;
 import java.util.ArrayList;
 import java.util.HashSet;
 import java.util.LinkedHashMap;
-import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
@@ -43,6 +42,11 @@ public class BestOfSeasonController {
     static final int CANDIDATES = 1200;
     /** The edit stays affordable: a piece whose current store price is above this (INR) is left out. */
     static final double MAX_PRICE = 5000;
+    /**
+     * Labels whose store catalogue is read at a time. The feed shows one piece per label, so it only needs the
+     * best-ranked labels; reading every candidate's store (100+ catalogues, ~20 MB) made a rebuild take minutes.
+     */
+    static final int LABEL_BATCH = 36;
 
     private final ReactiveMongoTemplate mongo;
     private final FeedCache feeds = new FeedCache(Duration.ofMinutes(30), 8);
@@ -63,17 +67,57 @@ public class BestOfSeasonController {
                         .sort(byScore).limit(CANDIDATES)))
                 .collectList();
         return scored.flatMap(rows -> {
-            Set<String> brands = new LinkedHashSet<>();
-            for (Document r : rows) if (r.getString("brand") != null) brands.add(r.getString("brand"));
-            if (brands.isEmpty()) return Mono.just(result(season, null, List.of()));
-            Document fields = new Document("brand", 1);
-            for (String f : List.of("shopUrl", "title", "price", "originalPrice", "currency", "imageUrl", "imageUrls",
-                    "available", "category", "subcategory", "audience", "audienceSource")) fields.append("products." + f, 1);
-            return mongo.getCollection("brand_catalog")
-                    .flatMapMany(col -> Flux.from(col.find(new Document("brand", new Document("$in", new ArrayList<>(brands)))).projection(fields)))
-                    .collectList()
-                    .map(stores -> result(season, rows.isEmpty() ? null : rows.get(0).getString("model"), pick(rows, live(stores), limit)));
+            Map<String, Double> best = bestByLabel(rows);
+            if (best.isEmpty()) return Mono.just(result(season, null, List.of()));
+            String model = rows.get(0).getString("model");
+            return pickInBatches(rows, new ArrayList<>(best.keySet()), best, 0, limit, new LinkedHashMap<>())
+                    .map(items -> result(season, model, items));
         });
+    }
+
+    /** Reads the next batch of labels' stores and picks again, until no unread label could still make the page. */
+    private Mono<List<Map<String, Object>>> pickInBatches(List<Document> rows, List<String> labels, Map<String, Double> best,
+                                                          int from, int limit, Map<String, Map<String, Object>> live) {
+        int to = Math.min(labels.size(), from + Math.max(LABEL_BATCH, 2 * limit));
+        return stores(labels.subList(from, to)).flatMap(stores -> {
+            live(stores).forEach(live::putIfAbsent);
+            Picked picked = choose(rows, live, limit);
+            Double next = to < labels.size() ? best.get(labels.get(to)) : null;
+            return needsMore(picked, limit, next)
+                    ? pickInBatches(rows, labels, best, to, limit, live)
+                    : Mono.just(picked.items());
+        });
+    }
+
+    private Mono<List<Document>> stores(List<String> labels) {
+        Document fields = new Document("brand", 1);
+        for (String f : List.of("shopUrl", "title", "price", "originalPrice", "currency", "imageUrl", "imageUrls",
+                "available", "category", "subcategory", "audience", "audienceSource")) fields.append("products." + f, 1);
+        return mongo.getCollection("brand_catalog")
+                .flatMapMany(col -> Flux.from(col.find(new Document("brand", new Document("$in", new ArrayList<>(labels)))).projection(fields)))
+                .collectList();
+    }
+
+    /** Each scored label's best score, best label first (rows arrive best first). */
+    static Map<String, Double> bestByLabel(List<Document> rows) {
+        Map<String, Double> best = new LinkedHashMap<>();
+        for (Document r : rows) {
+            if (r.getString("brand") != null) best.putIfAbsent(r.getString("brand"), score(r));
+        }
+        return best;
+    }
+
+    /**
+     * True while the page could still change by reading more labels: it is not full yet, or the next unread
+     * label's best piece scores at least as high as the lowest piece on the page.
+     */
+    static boolean needsMore(Picked picked, int limit, Double nextLabelBest) {
+        if (nextLabelBest == null) return false;
+        return picked.items().size() < limit || nextLabelBest >= picked.lowest();
+    }
+
+    private static double score(Document row) {
+        return row.get("score") instanceof Number n ? n.doubleValue() : 0;
     }
 
     private static Map<String, Object> result(String season, String model, List<Map<String, Object>> items) {
@@ -122,10 +166,18 @@ public class BestOfSeasonController {
         return price instanceof Number n && n.doubleValue() > 0 && n.doubleValue() <= MAX_PRICE;
     }
 
+    /** The picked pieces and the raw score of the lowest one. */
+    record Picked(List<Map<String, Object>> items, double lowest) {}
+
     /** Highest score first, one piece per label, skipping pieces the store no longer lists or that cost over MAX_PRICE. */
     static List<Map<String, Object>> pick(List<Document> scored, Map<String, Map<String, Object>> live, int limit) {
+        return choose(scored, live, limit).items();
+    }
+
+    static Picked choose(List<Document> scored, Map<String, Map<String, Object>> live, int limit) {
         List<Map<String, Object>> out = new ArrayList<>();
         Set<String> labels = new HashSet<>();
+        double lowest = Double.POSITIVE_INFINITY;
         for (Document s : scored) {
             Map<String, Object> p = live.get(Objects.toString(s.get("_id"), ""));
             if (p == null || !affordable(p.get("price"))) continue;
@@ -134,8 +186,9 @@ public class BestOfSeasonController {
             Map<String, Object> item = new LinkedHashMap<>(p);
             if (s.get("score") instanceof Number n) item.put("score", Math.round(n.doubleValue()));
             out.add(item);
+            lowest = score(s);
             if (out.size() >= limit) break;
         }
-        return out;
+        return new Picked(out, lowest);
     }
 }
