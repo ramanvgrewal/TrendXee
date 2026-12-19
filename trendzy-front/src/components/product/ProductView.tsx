@@ -33,6 +33,7 @@ import { removeFeaturedPick, setFeaturedPick } from "@/lib/featured";
 import { discountPercent, formatPrice } from "@/lib/format";
 import type { ProductMatch, Trend } from "@/lib/mock-data";
 import { retailerHref } from "@/lib/outbound";
+import { editAttribution } from "@/lib/edits";
 import { trackOutfit, type OutfitReceipt, type PairingChoices, type PairingResult } from "@/lib/pairings";
 import {
   brandPageQuery,
@@ -470,12 +471,13 @@ function Story({
   const off = discountPercent(data.price, data.originalPrice);
   const was = off ? formatPrice(data.originalPrice, data.currency) : null;
   const host = storeHost(data.shopUrl) ?? data.brand;
+  const edit = editAttribution(from);
   const buy = (className: string, compact = false) =>
     data.shopUrl ? (
       <a
-        href={retailerHref(data.shopUrl, from)}
+        href={edit ? retailerHref(data.shopUrl, edit.campaign, edit.content) : retailerHref(data.shopUrl, from)}
         target="_blank"
-        rel="noopener"
+        rel={edit?.paid ? "sponsored noopener" : "noopener"}
         onClick={() => trackProductClick(data.trackId, data.shopUrl!, from)}
         className={className}
       >

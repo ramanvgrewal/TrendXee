@@ -68,6 +68,11 @@ export function SiteFooter() {
               </Link>
             </li>
             <li>
+              <Link to="/edits" className={linkClass}>
+                Shop the reels
+              </Link>
+            </li>
+            <li>
               <Link to="/" hash="brands" className={linkClass}>
                 Every label, by hype
               </Link>
@@ -96,6 +101,11 @@ export function SiteFooter() {
             <li>
               <Link to="/contact" className={linkClass}>
                 Contact
+              </Link>
+            </li>
+            <li>
+              <Link to="/partners" className={linkClass}>
+                Work with us
               </Link>
             </li>
           </ul>

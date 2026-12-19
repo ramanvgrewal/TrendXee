@@ -242,4 +242,40 @@ class StoreTypesTest {
         assertEquals("Wide Leg", item.get("browseGroup"));
         assertEquals(List.of("Wide Leg", "Baggy Fit Jeans"), StoreTypes.browseGroups(item));
     }
+
+    @Test
+    void collectionNamesLoseOffersCountsAndAllBeforeAGarment() {
+        assertNull(StoreTypes.shown("Men Shirts @499"));
+        assertNull(StoreTypes.shown("Buy 2 Straight Fit Jeans @ 1799"));
+        assertNull(StoreTypes.shown("Bags Accessories at Flat 50%"));
+        assertNull(StoreTypes.shown("Buy 3 Oversized T-shirt at \u20b9 1599"));
+        assertNull(StoreTypes.shown("Markdown - Outerwear"));
+        assertEquals("Oversized T-Shirts", StoreTypes.shown("Oversized T-Shirts (310)"));
+        assertEquals("Shirts", StoreTypes.shown("All shirts"));
+        assertEquals("Jackets", StoreTypes.shown("All Jackets 64"));
+        assertEquals("JACKETS", StoreTypes.shown("ALL JACKETS"));
+        assertEquals("All Things Denim", StoreTypes.shown("All Things Denim"));
+        assertEquals("All Black Sneakers", StoreTypes.shown("All Black Sneakers"));
+        assertEquals("All-Over Print Tees", StoreTypes.shown("All-Over Print Tees"));
+        assertEquals("Hunter 350 Sneakers", StoreTypes.shown("Hunter 350 Sneakers"));
+    }
+
+    @Test
+    @SuppressWarnings("unchecked")
+    void anOfferCollectionNeverBecomesATab() {
+        var group = group("Relaxed & Straight Fit", "a", "b");
+        group.put("category", "JEANS");
+        Document store = catalogue("a", "Jeans", "b", "Jeans");
+        store.getList("products", Document.class).get(0).append("retailerCollections", List.of(
+                new Document("label", "Buy 2 Straight Fit Jeans @ 1799").append("url", "https://www.store.in/collections/buy-2-jeans"),
+                new Document("label", "All Jeans (260)").append("url", "https://www.store.in/collections/jeans")));
+        store.getList("products", Document.class).get(1).append("retailerCollections", List.of(
+                new Document("label", "Buy 2 Straight Fit Jeans @ 1799").append("url", "https://www.store.in/collections/buy-2-jeans")));
+
+        StoreTypes.label(List.of(group), List.of(store));
+
+        var items = (List<Map<String, Object>>) group.get("products");
+        assertEquals(List.of("Jeans"), StoreTypes.browseGroups(items.get(0)));
+        assertTrue(StoreTypes.browseGroups(items.get(1)).isEmpty());
+    }
 }

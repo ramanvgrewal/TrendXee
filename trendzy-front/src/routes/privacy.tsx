@@ -19,6 +19,11 @@ function PrivacyPage() {
       body: <><p>When you contact TrendXee, we use the email address and message you provide to respond. The message is delivered to our support mailbox. Please do not send passwords or payment details.</p><p>The contact service uses temporary, in-memory request counters to limit abuse. They use a 15-minute window and expired entries are cleared during subsequent requests. The contact handler does not write visitor addresses or message contents to application logs.</p></>,
     },
     {
+      id: "partnership-enquiries",
+      heading: "Partnership enquiries",
+      body: <><p>When a brand sends an enquiry from our partners page, we collect the brand name, website, Instagram handle, contact name, work email, the kind of partnership it is interested in, an optional budget band and an optional message. We use them only to reply about a possible partnership.</p><p>The enquiry is emailed to our team and kept in our database for up to 12 months, then deleted. Email hello@trendxee.com to have yours deleted sooner. We do not store the visitor's IP address with the enquiry, and we do not send names, emails, websites or handles to Google Analytics; it receives only the kind of partnership and the budget band.</p></>,
+    },
+    {
       id: "data-collection-privacy",
       heading: "Data Collection & Privacy",
       body: (

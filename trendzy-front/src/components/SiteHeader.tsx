@@ -457,9 +457,11 @@ function MobileMenu({
               { to: "/" as const, hash: "edit", label: "Best of winter" },
               { to: "/" as const, hash: "heat", label: "Whose hype is rising" },
               { to: "/" as const, hash: "engine", label: "How the engine works" },
+              { to: "/edits" as const, label: "Shop the reels" },
               { to: "/about" as const, label: "About TrendXee" },
               { to: "/archive" as const, label: "Your archive" },
               { to: "/contact" as const, label: "Send feedback" },
+              { to: "/partners" as const, label: "Work with us" },
             ].map((l) => (
               <m.li key={l.label} custom={i++} variants={item} initial="hidden" animate="show">
                 <Link to={l.to} hash={l.hash} onClick={onNavigate} className="flex min-h-11 items-center py-2 text-lg font-semibold text-ink/80 active:text-clay">

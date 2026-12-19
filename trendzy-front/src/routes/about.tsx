@@ -23,7 +23,7 @@ const notes = [
   },
   {
     title: "Counted, not guessed",
-    body: "Every week we count the creators posting about each label on Instagram and how their posts land. That is the hype score. No sponsored fluff.",
+    body: "Every week we count the creators posting about each label on Instagram and how their posts land. That is the hype score. It is never for sale, and anything a brand paid for is marked as paid.",
   },
 ];
 

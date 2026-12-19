@@ -3,7 +3,7 @@
  * analytics. Only the link a shopper follows is changed: the stored shopUrl
  * stays untouched because it is also the product's identity.
  */
-export function retailerHref(shopUrl: string | undefined | null, campaign = "product_discovery"): string {
+export function retailerHref(shopUrl: string | undefined | null, campaign = "product_discovery", content?: string): string {
   if (!shopUrl) return "#";
   let url: URL;
   try {
@@ -19,5 +19,7 @@ export function retailerHref(shopUrl: string | undefined | null, campaign = "pro
   // The campaign names the homepage section, so GA4 link URLs and the brand's
   // own report both show where the click came from.
   url.searchParams.set("utm_campaign", campaign);
+  // An edit also names itself, so a brand can tell which collection sent the visit.
+  if (content) url.searchParams.set("utm_content", content);
   return url.toString();
 }

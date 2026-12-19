@@ -60,6 +60,28 @@ class BestOfSeasonTest {
         assertFalse(BestOfSeasonController.affordable(0));
     }
 
+    @Test void labelsComeInTheOrderOfTheirBestPiece() {
+        var rows = List.of(new Document("_id", "a/1").append("brand", "A").append("score", 99.0),
+                new Document("_id", "b/1").append("brand", "B").append("score", 98.0),
+                new Document("_id", "a/2").append("brand", "A").append("score", 97.0),
+                new Document("_id", "c/1").append("brand", "C").append("score", 90.0));
+        assertEquals(Map.of("A", 99.0, "B", 98.0, "C", 90.0), BestOfSeasonController.bestByLabel(rows));
+        assertEquals(List.of("A", "B", "C"), List.copyOf(BestOfSeasonController.bestByLabel(rows).keySet()));
+    }
+
+    @Test void readsMoreLabelsOnlyWhileTheyCouldStillMakeThePage() {
+        var live = BestOfSeasonController.live(List.of(store("A", product("https://a.in/products/1", "One")),
+                store("B", product("https://b.in/products/2", "Two"))));
+        var scored = List.of(new Document("_id", "a.in/products/1").append("score", 95.0),
+                new Document("_id", "b.in/products/2").append("score", 80.0));
+        var full = BestOfSeasonController.choose(scored, live, 2);
+        assertEquals(80.0, full.lowest());
+        assertFalse(BestOfSeasonController.needsMore(full, 2, 70.0));   // next label can't beat 80
+        assertTrue(BestOfSeasonController.needsMore(full, 2, 85.0));    // next label could replace B
+        assertFalse(BestOfSeasonController.needsMore(full, 2, null));   // no labels left
+        assertTrue(BestOfSeasonController.needsMore(BestOfSeasonController.choose(scored, live, 3), 3, 10.0)); // page not full
+    }
+
     @Test void stopsAtTheLimit() {
         var live = BestOfSeasonController.live(List.of(store("A", product("https://a.in/products/1", "One")),
                 store("B", product("https://b.in/products/2", "Two"))));
