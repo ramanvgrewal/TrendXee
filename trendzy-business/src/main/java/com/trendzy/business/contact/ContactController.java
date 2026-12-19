@@ -59,7 +59,7 @@ public class ContactController {
         }
     }
 
-    private static boolean validEmail(String email) {
+    static boolean validEmail(String email) {
         if (email.isBlank() || email.length() > 254 || email.chars().anyMatch(Character::isISOControl)) return false;
         try {
             InternetAddress address = new InternetAddress(email, true);

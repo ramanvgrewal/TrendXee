@@ -19,11 +19,12 @@ import static org.mockito.Mockito.*;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.*;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.*;
 
-@WebMvcTest(ContactController.class)
+@WebMvcTest({ContactController.class, PartnerEnquiryController.class})
 @Import({SecurityConfig.class, JwtCookieAuthFilter.class})
 class ContactSecurityTest {
     @Autowired private MockMvc mvc;
     @MockBean private JavaMailSender sender;
+    @MockBean private PartnerEnquiryRepository enquiries;
     @MockBean private JwtTokenProvider tokens;
     @MockBean private OAuth2LoginSuccessHandler loginSuccess;
     @MockBean private ClientRegistrationRepository registrations;
@@ -35,6 +36,14 @@ class ContactSecurityTest {
         verify(sender).send(any(SimpleMailMessage.class));
         mvc.perform(get("/api/contact")).andExpect(status().isUnauthorized());
         mvc.perform(get("/api/private-test")).andExpect(status().isUnauthorized());
+    }
+    @Test void partnerEnquiryPostIsPublicButListingIsNot() throws Exception {
+        mvc.perform(post("/api/contact/partners").contentType(MediaType.APPLICATION_JSON)
+                .content("{\"brandName\":\"Odd Grab\",\"website\":\"oddgrab.in\",\"instagram\":\"oddgrab\",\"contactName\":\"Asha\","
+                        + "\"email\":\"asha@oddgrab.in\",\"interest\":\"featured_reel\"}"))
+                .andExpect(status().isOk());
+        verify(sender).send(any(SimpleMailMessage.class));
+        mvc.perform(get("/api/contact/partners")).andExpect(status().isUnauthorized());
     }
     @Test void productionOriginCanPreflightTheGuestForm() throws Exception {
         mvc.perform(options("/api/contact").header("Origin", "https://www.trendxee.com")

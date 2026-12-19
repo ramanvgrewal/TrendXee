@@ -55,7 +55,7 @@ public class SecurityConfig {
             .formLogin(AbstractHttpConfigurer::disable)
             .sessionManagement(session -> session.sessionCreationPolicy(SessionCreationPolicy.IF_REQUIRED))
             .authorizeHttpRequests(auth -> auth
-                .requestMatchers(org.springframework.http.HttpMethod.POST, "/api/contact").permitAll()
+                .requestMatchers(org.springframework.http.HttpMethod.POST, "/api/contact", "/api/contact/partners").permitAll()
                 .requestMatchers(
                     "/", "/error", "/api/auth/**", "/api/analytics/**", "/oauth2/**", "/login/**",
                     "/swagger-ui/**", "/swagger-ui.html", "/v3/api-docs/**", "/webjars/**"
