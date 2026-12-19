@@ -93,7 +93,7 @@ function PartnersPage() {
           <ul className="space-y-5 lg:col-span-8">
             {PRINCIPLES.map((line) => (
               <li key={line} className="flex gap-4 border-b border-border pb-5 text-[17px] leading-relaxed text-ink/80 last:border-0 last:pb-0">
-                <span aria-hidden className="font-display text-2xl leading-none text-clay">×</span>
+                <span aria-hidden className="font-display text-2xl leading-none text-clay">–</span>
                 <span>{line}</span>
               </li>
             ))}

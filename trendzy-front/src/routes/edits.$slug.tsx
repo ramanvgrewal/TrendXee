@@ -35,7 +35,7 @@ function EditPage() {
       <div className="mx-auto max-w-[1360px] px-5 pb-24 pt-10 sm:px-8 lg:pt-16">
         <Link to="/edits" className="text-[14px] font-semibold text-[var(--night-muted)] underline-offset-4 hover:underline">← All edits</Link>
         {label && (
-          <p className="mt-8 inline-block border border-[var(--signal)] px-3 py-1.5 text-[13px] font-semibold uppercase tracking-[0.1em] text-[var(--signal)]">
+          <p className="mt-8 block w-fit border border-[var(--signal)] px-3 py-1.5 text-[13px] font-semibold uppercase tracking-[0.1em] text-[var(--signal)]">
             {label}
           </p>
         )}
