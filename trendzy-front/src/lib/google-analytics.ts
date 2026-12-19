@@ -67,3 +67,21 @@ export function trackSearchResults(event: SearchResultsEvent) {
     // Analytics never breaks search.
   }
 }
+
+/**
+ * partnership_enquiry_submitted, once per enquiry the server accepted. Only the interest and the budget band go to
+ * GA, never names, emails, websites or handles. The bootstrap above already turns GA off for visitors who opted out.
+ */
+export function trackPartnerEnquiry(interest: string, budget: string) {
+  if (typeof window === "undefined") return;
+  const gtag = (window as Window & { gtag?: unknown }).gtag;
+  if (typeof gtag !== "function") return;
+  try {
+    gtag("event", "partnership_enquiry_submitted", {
+      interest: String(interest).slice(0, 40),
+      budget_band: String(budget || "not_given").slice(0, 40),
+    });
+  } catch {
+    // Analytics never breaks the form.
+  }
+}

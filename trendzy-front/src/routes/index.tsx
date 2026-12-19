@@ -4,6 +4,7 @@ import { useQuery } from "@tanstack/react-query";
 import { createFileRoute, useRouter } from "@tanstack/react-router";
 import { TodaysFit } from "@/components/home/TodaysFit";
 import { BeforeTrendingTeaser, showBeforeTrendingTeaser } from "@/components/home/BeforeTrendingTeaser";
+import { AsSeenOnInstagram } from "@/components/home/AsSeenOnInstagram";
 import { OUTFITS_ENABLED } from "@/lib/features";
 import { EngineSection } from "@/components/home/EngineSection";
 import { HeroRail } from "@/components/edit/HeroRail";
@@ -106,6 +107,7 @@ function Home() {
       <Lineup brands={heat.brands} total={labels} season={season.season} />
       <EditGallery items={season.items.slice(0, 12)} best={best.slice(0, 12)} season={season.season} />
       <JustDropped items={shownDrops.items} days={shownDrops.days} readAt={shownDrops.readAt} now={loadedAt} />
+      <AsSeenOnInstagram />
       <HeatBoard brands={heat.brands} />
       {OUTFITS_ENABLED && <TodaysFit key={dateKey} season={season.items} dateKey={dateKey} />}
       <EngineSection />
