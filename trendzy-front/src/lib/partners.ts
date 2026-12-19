@@ -1,24 +1,25 @@
 /**
- * What /partners says about TrendXee's audience and what brands can buy. Every number is a measured one with its
- * source and date: update them from Google Analytics, Search Console and Instagram (Metricool) before a pitch,
- * never round them up, and leave a number out rather than guess it. The section hides itself when the list is empty.
+ * What /partners says about TrendXee's audience and what brands can buy. Website numbers only (no Instagram
+ * figures), whatever sent the visit. Every number is a measured one with its source and date: update them from
+ * Google Analytics and Search Console before a pitch, never round them up, and leave a number out rather than
+ * guess it. The section hides itself when the list is empty.
  */
 export type AudienceStat = { value: string; label: string; source: string };
 
 export const AUDIENCE_STATS: readonly AudienceStat[] = [
   {
-    value: "46,000+",
-    label: "reel views on @trendxeeindia in 30 days",
-    source: "Instagram, via Metricool · 18 Nov – 17 Dec 2026",
+    value: "520",
+    label: "people visited trendxee.com in 30 days, viewing 2,153 pages",
+    source: "Google Analytics · 19 Nov – 18 Dec 2026",
   },
   {
-    value: "10,952",
-    label: "views on our best reel so far, a Find the Fit episode",
-    source: "Instagram, via Metricool · reel of 10 Dec 2026",
+    value: "+157%",
+    label: "more visitors in the latest week than in the week before",
+    source: "Google Analytics · 11–17 Dec 2026 against 4–10 Dec",
   },
   {
-    value: "13%",
-    label: "of website visitors clicked through to a label's own store",
+    value: "68",
+    label: "visits sent by AI assistants such as ChatGPT, 11% of all visits",
     source: "Google Analytics · 19 Nov – 18 Dec 2026",
   },
   {
