@@ -43,10 +43,15 @@ export function BeforeTrendingTeaser() {
           <p className="mt-5 text-[15px] text-[var(--night-muted)]">
             {pieceCount(ep)} pieces from {brandCount(ep)} Indian labels, in the exact vibe of DDLJ, Kuch Kuch Hota Hai and Mohabbatein.
           </p>
-          <Link to="/before-it-was-trending/$actor" params={{ actor: ep.slug }}
-            className="mt-7 inline-flex items-center gap-2 border border-[var(--signal)] bg-[var(--signal)] px-6 py-3 text-[15px] font-semibold text-[var(--on-signal)] transition-opacity hover:opacity-90">
-            See SRK's looks today <span aria-hidden>→</span>
-          </Link>
+          <div className="mt-7 flex flex-wrap items-center gap-x-5 gap-y-2">
+            <Link to="/before-it-was-trending/$actor" params={{ actor: ep.slug }}
+              className="inline-flex items-center gap-2 border border-[var(--signal)] bg-[var(--signal)] px-6 py-3 text-[15px] font-semibold text-[var(--on-signal)] transition-opacity hover:opacity-90">
+              Shop SRK's looks <span aria-hidden>→</span>
+            </Link>
+            <Link to="/before-it-was-trending" className="inline-flex min-h-11 items-center text-[15px] font-semibold text-[var(--night-muted)] underline-offset-4 hover:text-[var(--signal)] hover:underline">
+              All episodes
+            </Link>
+          </div>
         </div>
         <Link to="/before-it-was-trending/$actor" params={{ actor: ep.slug }} aria-label={`${ep.title}: see the pieces`}
           className="grid grid-cols-3 gap-2 sm:gap-3">

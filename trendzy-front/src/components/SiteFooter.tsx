@@ -1,5 +1,6 @@
 import { Link, useLocation } from "@tanstack/react-router";
 import { InstagramLink } from "@/components/InstagramLink";
+import { SERIES } from "@/lib/before-trending";
 import { aesthetics } from "@/lib/mock-data";
 import { laneLabel } from "@/lib/format";
 
@@ -68,13 +69,8 @@ export function SiteFooter() {
               </Link>
             </li>
             <li>
-              <Link to="/edits" className={linkClass}>
-                Shop the reels
-              </Link>
-            </li>
-            <li>
-              <Link to="/" hash="brands" className={linkClass}>
-                Every label, by hype
+              <Link to="/before-it-was-trending" className={linkClass}>
+                {SERIES.name}
               </Link>
             </li>
           </ul>

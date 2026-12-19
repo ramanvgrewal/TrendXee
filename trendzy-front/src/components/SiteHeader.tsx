@@ -21,6 +21,7 @@ import { ctaClass } from "@/components/Cta";
 import { Magnetic } from "@/motion/Magnetic";
 import { ease, spring } from "@/motion/tokens";
 import { businessApiFetch } from "@/lib/api";
+import { SERIES } from "@/lib/before-trending";
 import { currentUserQuery, type CurrentUser } from "@/lib/user";
 import { brandDirectoryQuery, byHype, laneSummaryQuery, type LaneSummary } from "@/lib/edit";
 import { aesthetics } from "@/lib/mock-data";
@@ -457,7 +458,7 @@ function MobileMenu({
               { to: "/" as const, hash: "edit", label: "Best of winter" },
               { to: "/" as const, hash: "heat", label: "Whose hype is rising" },
               { to: "/" as const, hash: "engine", label: "How the engine works" },
-              { to: "/edits" as const, label: "Shop the reels" },
+              { to: "/before-it-was-trending" as const, label: SERIES.name },
               { to: "/about" as const, label: "About TrendXee" },
               { to: "/archive" as const, label: "Your archive" },
               { to: "/contact" as const, label: "Send feedback" },
