@@ -15,7 +15,10 @@ const ORIGIN = "https://www.trendxee.com";
 const LANES = ["tees", "outerwear", "jeans", "bottoms", "sportswear", "caps", "shirts", "sneakers"];
 // Before It Was Trending: the series page and one page per episode (src/lib/before-trending.ts).
 const SERIES = ["/before-it-was-trending", "/before-it-was-trending/shah-rukh-khan"];
-const STATIC = ["/", "/brands", "/trending-streetwear", ...SERIES, "/about", "/contact", "/privacy", "/terms", ...LANES.map((id) => `/aesthetic/${id}`)];
+// Edits: the index and one page per edit, read from src/lib/edits.ts so a new edit is pre-rendered without a change here.
+const EDIT_SLUGS = [...readFileSync(join(root, "src/lib/edits.ts"), "utf8").matchAll(/^\s{4}slug: "([a-z0-9-]+)",\r?$/gm)].map((m) => m[1]);
+const EDITS = ["/edits", ...EDIT_SLUGS.map((slug) => `/edits/${slug}`)];
+const STATIC = ["/", "/brands", "/trending-streetwear", ...SERIES, ...EDITS, "/partners", "/about", "/contact", "/privacy", "/terms", ...LANES.map((id) => `/aesthetic/${id}`)];
 // Rendered, but not for search engines.
 const PRIVATE = ["/archive", "/search", "/auth/callback"];
 
