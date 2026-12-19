@@ -66,7 +66,7 @@ export const Route = createFileRoute("/")({
     };
   },
   staleTime: 0,
-  head: ({ loaderData }) => pageSeo({ title: "TrendXee — Indian labels, before they go viral", description: `Independent Indian fashion labels, ranked every week by how much creators post about them: this ${loaderData?.season.season === "SUMMER" ? "summer" : "winter"}'s lineup, the season's edit and new pieces from the labels' own stores.`, path: "/" }),
+  head: ({ loaderData }) => pageSeo({ title: "TrendXee — Indian labels, before they go viral", description: `Independent Indian fashion labels, ranked every week by how much creators post about them. Explore this ${loaderData?.season.season === "SUMMER" ? "summer" : "winter"}'s lineup, seasonal picks and new pieces from the labels' own stores.`, path: "/" }),
   component: Home,
 });
 

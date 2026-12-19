@@ -53,7 +53,7 @@ function Card({ item, rank, width }: { item: CardItem; rank: number; width: stri
 
 /**
  * "Best of winter" (or summer): the season's best-looking pieces, one per label, ranked by piece score.
- * Until piece scores are published it falls back to the earlier edit (one card per label by hype score).
+ * Until piece scores are published it shows one piece per label, ordered by hype score.
  * On wide screens the section pins and scrolling down moves the rail sideways; elsewhere it is a swipeable row.
  */
 export function EditGallery({ items, best = [], season }: { items: Trend[]; best?: BestPiece[]; season: Season }) {
@@ -86,11 +86,11 @@ export function EditGallery({ items, best = [], season }: { items: Trend[]; best
   }, [pinned, shown.length]);
 
   if (shown.length < 4) return null;
-  const title = useBest ? (winter ? "Best of winter" : "Best of summer") : winter ? "The winter edit" : "The summer edit";
-  const hindi = useBest ? (winter ? "सर्दी के बेहतरीन" : "गर्मी के बेहतरीन") : winter ? "सर्दी का एडिट" : "गर्मी का एडिट";
+  const title = useBest ? (winter ? "Best of winter" : "Best of summer") : winter ? "Winter picks" : "Summer picks";
+  const hindi = useBest ? (winter ? "सर्दी के बेहतरीन" : "गर्मी के बेहतरीन") : winter ? "सर्दियों की पसंद" : "गर्मियों की पसंद";
   const header = (
     <div className="flex flex-wrap items-end justify-between gap-6 px-5 sm:px-8">
-      <SectionTitle id="edit-heading" title={title} hindi={hindi}>
+      <SectionTitle id="season-picks-heading" title={title} hindi={hindi}>
         {useBest
           ? "The season's strongest pieces from Indian labels, one per label, ranked by how the piece looks, not by how big the label is. Updated every week."
           : "One piece per label for the season, in order of the label's hype score, updated every week."}
@@ -101,7 +101,8 @@ export function EditGallery({ items, best = [], season }: { items: Trend[]; best
 
   if (!pinned) {
     return (
-      <section ref={section} id="edit" aria-labelledby="edit-heading" className="scroll-mt-20 py-[clamp(4rem,9vw,7rem)]">
+      <section ref={section} id="season-picks" aria-labelledby="season-picks-heading" className="relative scroll-mt-20 py-[clamp(4rem,9vw,7rem)]">
+        <span id="edit" aria-hidden className="pointer-events-none absolute top-0 scroll-mt-20" />
         <div className="mx-auto max-w-[1360px]">{header}</div>
         <div className="mt-10 flex snap-x snap-mandatory gap-5 overflow-x-auto px-5 pb-4 [scrollbar-width:none] sm:px-8 [&::-webkit-scrollbar]:hidden">{cards}</div>
       </section>
@@ -109,7 +110,8 @@ export function EditGallery({ items, best = [], season }: { items: Trend[]; best
   }
 
   return (
-    <section ref={section} id="edit" aria-labelledby="edit-heading" className="relative scroll-mt-0" style={{ height: `calc(100vh + ${distance}px)` }}>
+    <section ref={section} id="season-picks" aria-labelledby="season-picks-heading" className="relative scroll-mt-0" style={{ height: `calc(100vh + ${distance}px)` }}>
+      <span id="edit" aria-hidden className="pointer-events-none absolute top-0" />
       <div className="sticky top-0 flex h-screen flex-col justify-center gap-[clamp(1.5rem,3vh,2.5rem)] overflow-hidden pt-16">
         <div className="mx-auto w-full max-w-[1360px]">{header}</div>
         <m.div ref={track} style={{ x }} className="flex w-max gap-[clamp(1.5rem,2.5vw,2.5rem)] px-8 will-change-transform">

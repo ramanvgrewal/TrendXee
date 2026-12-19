@@ -46,7 +46,7 @@ function TermsPage() {
       heading: "Paid Partnerships, Sponsored Content and Affiliate Links",
       body: (
         <>
-          <p>Brands can pay TrendXee for clearly marked promotion: a reel on our Instagram account, a sponsored edit page, or partner content on their brand page. Every paid placement is labelled "Sponsored" or "Paid partnership" where it appears, including on each product card in a sponsored edit, and runs only for the period agreed with the brand.</p>
+          <p>Brands can pay TrendXee for a reel on our Instagram account or partner content on their brand page. Every paid placement is labelled "Sponsored" or "Paid partnership" where it appears and runs only for the period agreed with the brand.</p>
           <p>Payment never changes a brand's hype score, its place in lanes, search results, Best of winter or any other ranking on TrendXee, and listing a brand on TrendXee stays free. Hype scores are counted from what creators post publicly about each brand.</p>
           <p>Some store links may be affiliate links, which can earn TrendXee a commission if you buy, at no extra cost to you. Where a link is an affiliate link, we say so next to it. The price, availability and terms of any purchase are set by the store, and the sale is between you and the store.</p>
           <p>Store links from TrendXee carry tracking parameters (such as utm_source=trendxee) so a brand can see visits that came from TrendXee in its own analytics. A visit or click counted this way is not a sale, and TrendXee does not see what you buy.</p>

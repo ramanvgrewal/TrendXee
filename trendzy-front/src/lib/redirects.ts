@@ -47,7 +47,9 @@ export function permanentRedirect(input: string, method = "GET"): string | undef
   const url = new URL(input);
   const originalPath = url.pathname;
   const path = originalPath.length > 1 ? originalPath.replace(/\/+$/, "") : originalPath;
-  url.pathname = aliases[path] ?? path;
+  url.pathname = path === "/edits" || path.startsWith("/edits/")
+    ? "/before-it-was-trending"
+    : aliases[path] ?? path;
   if (path === "/aesthetic/polos" || path === "/aesthetic/polos-and-regular") {
     if (["oversized", "performance"].includes(url.searchParams.get("style") ?? "")) {
       url.searchParams.set("style", "polos");

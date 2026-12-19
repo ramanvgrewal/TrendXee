@@ -33,6 +33,15 @@ test('invalid category templates and unrelated hosts do not get redirected into 
   assert.equal(permanentRedirect('https://www.trendxee.com/aesthetic/upper', 'POST'), undefined);
 });
 
+test('retired reels collection links open Before It Was Trending', () => {
+  assert.equal(permanentRedirect('https://www.trendxee.com/edits/'), 'https://www.trendxee.com/before-it-was-trending');
+  assert.equal(
+    permanentRedirect('https://www.trendxee.com/edits/racing-jackets?utm_source=instagram'),
+    'https://www.trendxee.com/before-it-was-trending?utm_source=instagram',
+  );
+  assert.equal(permanentRedirect('https://www.trendxee.com/editors'), undefined);
+});
+
 test('retired subcategory links 301 to their merged, renamed or moved subcategory', () => {
   const cases = [
     ['/aesthetic/bottoms?collection=Parachute+Pants', '/aesthetic/bottoms?collection=Cargo+%26+Parachute+Pants'],

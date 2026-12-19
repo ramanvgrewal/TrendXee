@@ -27,8 +27,6 @@ import { Route as AuthCallbackRouteImport } from './routes/auth/callback'
 import { Route as BeforeItWasTrendingIndexRouteImport } from './routes/before-it-was-trending.index'
 import { Route as BeforeItWasTrendingActorRouteImport } from './routes/before-it-was-trending.$actor'
 import { Route as BrandNameRouteImport } from './routes/brand.$name'
-import { Route as EditsIndexRouteImport } from './routes/edits.index'
-import { Route as EditsSlugRouteImport } from './routes/edits.$slug'
 
 const IndexRoute = IndexRouteImport.update({
   id: '/',
@@ -122,16 +120,6 @@ const BrandNameRoute = BrandNameRouteImport.update({
   path: '/brand/$name',
   getParentRoute: () => rootRouteImport,
 } as any)
-const EditsIndexRoute = EditsIndexRouteImport.update({
-  id: '/edits/',
-  path: '/edits/',
-  getParentRoute: () => rootRouteImport,
-} as any)
-const EditsSlugRoute = EditsSlugRouteImport.update({
-  id: '/edits/$slug',
-  path: '/edits/$slug',
-  getParentRoute: () => rootRouteImport,
-} as any)
 
 export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
@@ -151,9 +139,7 @@ export interface FileRoutesByFullPath {
   '/auth/callback': typeof AuthCallbackRoute
   '/before-it-was-trending/$actor': typeof BeforeItWasTrendingActorRoute
   '/brand/$name': typeof BrandNameRoute
-  '/edits/$slug': typeof EditsSlugRoute
   '/before-it-was-trending/': typeof BeforeItWasTrendingIndexRoute
-  '/edits/': typeof EditsIndexRoute
 }
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
@@ -173,9 +159,7 @@ export interface FileRoutesByTo {
   '/auth/callback': typeof AuthCallbackRoute
   '/before-it-was-trending/$actor': typeof BeforeItWasTrendingActorRoute
   '/brand/$name': typeof BrandNameRoute
-  '/edits/$slug': typeof EditsSlugRoute
   '/before-it-was-trending': typeof BeforeItWasTrendingIndexRoute
-  '/edits': typeof EditsIndexRoute
 }
 export interface FileRoutesById {
   __root__: typeof rootRouteImport
@@ -196,9 +180,7 @@ export interface FileRoutesById {
   '/auth/callback': typeof AuthCallbackRoute
   '/before-it-was-trending/$actor': typeof BeforeItWasTrendingActorRoute
   '/brand/$name': typeof BrandNameRoute
-  '/edits/$slug': typeof EditsSlugRoute
   '/before-it-was-trending/': typeof BeforeItWasTrendingIndexRoute
-  '/edits/': typeof EditsIndexRoute
 }
 export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
@@ -220,9 +202,7 @@ export interface FileRouteTypes {
     | '/auth/callback'
     | '/before-it-was-trending/$actor'
     | '/brand/$name'
-    | '/edits/$slug'
     | '/before-it-was-trending/'
-    | '/edits/'
   fileRoutesByTo: FileRoutesByTo
   to:
     | '/'
@@ -242,9 +222,7 @@ export interface FileRouteTypes {
     | '/auth/callback'
     | '/before-it-was-trending/$actor'
     | '/brand/$name'
-    | '/edits/$slug'
     | '/before-it-was-trending'
-    | '/edits'
   id:
     | '__root__'
     | '/'
@@ -264,9 +242,7 @@ export interface FileRouteTypes {
     | '/auth/callback'
     | '/before-it-was-trending/$actor'
     | '/brand/$name'
-    | '/edits/$slug'
     | '/before-it-was-trending/'
-    | '/edits/'
   fileRoutesById: FileRoutesById
 }
 export interface RootRouteChildren {
@@ -287,9 +263,7 @@ export interface RootRouteChildren {
   AuthCallbackRoute: typeof AuthCallbackRoute
   BeforeItWasTrendingActorRoute: typeof BeforeItWasTrendingActorRoute
   BrandNameRoute: typeof BrandNameRoute
-  EditsSlugRoute: typeof EditsSlugRoute
   BeforeItWasTrendingIndexRoute: typeof BeforeItWasTrendingIndexRoute
-  EditsIndexRoute: typeof EditsIndexRoute
 }
 
 declare module '@tanstack/react-router' {
@@ -420,20 +394,6 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof BrandNameRouteImport
       parentRoute: typeof rootRouteImport
     }
-    '/edits/': {
-      id: '/edits/'
-      path: '/edits'
-      fullPath: '/edits/'
-      preLoaderRoute: typeof EditsIndexRouteImport
-      parentRoute: typeof rootRouteImport
-    }
-    '/edits/$slug': {
-      id: '/edits/$slug'
-      path: '/edits/$slug'
-      fullPath: '/edits/$slug'
-      preLoaderRoute: typeof EditsSlugRouteImport
-      parentRoute: typeof rootRouteImport
-    }
   }
 }
 
@@ -455,9 +415,7 @@ const rootRouteChildren: RootRouteChildren = {
   AuthCallbackRoute: AuthCallbackRoute,
   BeforeItWasTrendingActorRoute: BeforeItWasTrendingActorRoute,
   BrandNameRoute: BrandNameRoute,
-  EditsSlugRoute: EditsSlugRoute,
   BeforeItWasTrendingIndexRoute: BeforeItWasTrendingIndexRoute,
-  EditsIndexRoute: EditsIndexRoute,
 }
 export const routeTree = rootRouteImport
   ._addFileChildren(rootRouteChildren)
