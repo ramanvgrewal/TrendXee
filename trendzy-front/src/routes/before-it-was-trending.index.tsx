@@ -24,8 +24,8 @@ function SeriesPage() {
         <p className="mt-6 max-w-[38rem] text-[18px] leading-relaxed text-[var(--night-muted)]">{SERIES.line}</p>
 
         <ul className="mt-14 grid gap-5 sm:grid-cols-2 lg:grid-cols-3">
-          {EPISODES.map((ep) => {
-            const thumbs = ep.eras.map((era) => era.garments[0].pieces[0]);
+          {[...EPISODES].reverse().map((ep) => {
+            const thumbs = ep.eras.slice(0, 3).map((era) => era.garments[0].pieces[0]);
             return (
               <li key={ep.slug} className="group/ep relative border border-[var(--night-line)] transition-colors hover:border-[var(--signal)]">
                 <div className="grid grid-cols-3 gap-px bg-[var(--night-line)]">

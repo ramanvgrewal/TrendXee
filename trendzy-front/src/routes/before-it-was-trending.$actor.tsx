@@ -39,7 +39,7 @@ function EpisodePage() {
         <p lang="hi" className="mt-4 font-display text-[clamp(1.4rem,3vw,2.3rem)] font-medium leading-tight text-[var(--signal)]">{episode.hindi}</p>
         <p className="mt-6 max-w-[40rem] text-[17px] leading-relaxed text-[var(--night-muted)] sm:text-[18px]">{episode.intro}</p>
 
-        <nav aria-label="The three looks" className="mt-10 grid grid-cols-3 gap-2 sm:max-w-3xl sm:gap-4">
+        <nav aria-label="The looks" className={`mt-10 grid gap-2 sm:gap-4 ${episode.eras.length === 4 ? "grid-cols-2 sm:max-w-5xl sm:grid-cols-4" : "grid-cols-3 sm:max-w-3xl"}`}>
           {episode.eras.map((era) => (
             <a key={era.id} href={`#${era.id}`}
               className="group/era border border-[var(--night-line)] px-3 py-3 transition-colors hover:border-[var(--signal)] sm:px-5 sm:py-4">
@@ -54,8 +54,8 @@ function EpisodePage() {
         </p>
       </header>
 
-      {/* ------------------------------------------------------------ the three looks */}
-      {episode.eras.map((era) => (
+      {/* ------------------------------------------------------------ the looks */}
+      {episode.eras.map((era, eraIndex) => (
         <section key={era.id} id={era.id} aria-labelledby={`${era.id}-title`} className="scroll-mt-20 border-t border-[var(--night-line)]">
           <div className="mx-auto max-w-[1360px] px-5 py-14 sm:px-8 sm:py-20">
             <div className="grid gap-6 lg:grid-cols-[minmax(0,5fr)_minmax(0,7fr)] lg:items-end lg:gap-16">
@@ -87,7 +87,7 @@ function EpisodePage() {
                     <span aria-hidden className="h-px flex-1 bg-[var(--night-line)]" />
                   </h3>
                   <ul className="-mx-5 grid auto-cols-[46%] grid-flow-col gap-x-3 overflow-x-auto px-5 pb-2 [scrollbar-width:none] scroll-px-5 snap-x snap-mandatory sm:mx-0 sm:auto-cols-auto sm:grid-flow-row sm:grid-cols-4 sm:gap-x-6 sm:overflow-visible sm:px-0">
-                    {g.pieces.map((find, i) => <FindCard key={find.key} find={find} from={from} eager={era.id === "ddlj" && i < 2} />)}
+                    {g.pieces.map((find, i) => <FindCard key={find.key} find={find} from={from} eager={eraIndex === 0 && i < 2} />)}
                   </ul>
                 </div>
               ))}
@@ -100,9 +100,9 @@ function EpisodePage() {
       <footer className="border-t border-[var(--night-line)]">
         <div className="mx-auto max-w-[1360px] px-5 py-16 text-center sm:px-8 sm:py-24">
           <p className="font-display text-[clamp(2.4rem,6vw,5rem)] font-bold italic leading-[0.95] tracking-[-0.03em]">
-            New names. <span className="text-[var(--signal)]">Old fashion.</span>
+            {episode.closing.line} <span className="text-[var(--signal)]">{episode.closing.accent}</span>
           </p>
-          <p lang="hi" className="mt-3 font-display text-[clamp(1.2rem,2.4vw,1.8rem)] text-[var(--night-muted)]">पुरानी चीज़ें, नया नाम</p>
+          <p lang="hi" className="mt-3 font-display text-[clamp(1.2rem,2.4vw,1.8rem)] text-[var(--night-muted)]">{episode.closing.hindi}</p>
           <div className="mt-9 flex flex-wrap justify-center gap-3">
             <Link to="/before-it-was-trending"
               className="border border-[var(--signal)] bg-[var(--signal)] px-6 py-3 text-[15px] font-semibold text-[var(--on-signal)] transition-opacity hover:opacity-90">

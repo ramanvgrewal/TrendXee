@@ -1,21 +1,24 @@
 import { Link } from "@tanstack/react-router";
 import { Img } from "@/components/Img";
-import { brandCount, EPISODES, pieceCount, SERIES } from "@/lib/before-trending";
+import { brandCount, LATEST_EPISODE, pieceCount, SERIES } from "@/lib/before-trending";
 
 /**
- * Before It Was Trending EP01 (SRK) on the homepage, under the hero: the reel ends with "link bio में है",
- * so this is where those visitors land. One band, the three eras and a peek at the pieces; the full page holds the rest.
+ * The newest Before It Was Trending episode on the homepage, under the hero: the reel sends people to the link in bio,
+ * so this is where those visitors land. One band, the eras and a peek at the pieces; the full page holds the rest.
+ * A new episode replaces the last one here; earlier ones stay on the series page. Move the dates with each reel.
  */
-const SHOW_FROM = "2026-12-17";
-const SHOW_UNTIL = "2027-01-17"; // India date; the band disappears on this day
+const SHOW_FROM = "2026-12-19";
+const SHOW_UNTIL = "2027-01-19"; // India date; the band disappears on this day
 
 export function showBeforeTrendingTeaser(dateKey: string) {
   return dateKey >= SHOW_FROM && dateKey < SHOW_UNTIL;
 }
 
 export function BeforeTrendingTeaser() {
-  const ep = EPISODES[0];
-  const peek = ep.eras.flatMap((era) => era.garments.slice(0, 2).map((g) => g.pieces[0])).slice(0, 6);
+  const ep = LATEST_EPISODE;
+  const films = ep.eras.map((era) => era.short);
+  // One piece from every look first, then a second round, so no era is left out of the six photos.
+  const peek = [0, 1].flatMap((n) => ep.eras.flatMap((era) => era.garments.slice(n, n + 1).map((g) => g.pieces[0]))).slice(0, 6);
   return (
     <section aria-labelledby="btw-heading" className="relative bg-[var(--night)] px-5 py-[clamp(3rem,6vw,5rem)] text-[var(--night-ink)] sm:px-8">
       <div className="mx-auto grid max-w-[1360px] gap-8 lg:grid-cols-[minmax(0,5fr)_minmax(0,7fr)] lg:items-center lg:gap-14">
@@ -25,7 +28,7 @@ export function BeforeTrendingTeaser() {
               <span className="absolute inline-flex size-full animate-ping rounded-full bg-[var(--signal)] opacity-60 motion-reduce:hidden" />
               <span className="relative inline-flex size-2.5 rounded-full bg-[var(--signal)]" />
             </span>
-            New series · {SERIES.name} · EP01
+            {SERIES.name} · EP{String(ep.number).padStart(2, "0")}
           </p>
           <h2 id="btw-heading" className="font-display text-[clamp(2.4rem,5.4vw,4.6rem)] font-bold leading-[0.95] tracking-[-0.035em]">
             {ep.title}<span className="text-[var(--signal)]">.</span>
@@ -41,12 +44,12 @@ export function BeforeTrendingTeaser() {
             ))}
           </ul>
           <p className="mt-5 text-[15px] text-[var(--night-muted)]">
-            {pieceCount(ep)} pieces from {brandCount(ep)} Indian labels, in the exact vibe of DDLJ, Kuch Kuch Hota Hai and Mohabbatein.
+            {pieceCount(ep)} pieces from {brandCount(ep)} Indian labels, in the vibe of {films.slice(0, -1).join(", ")} and {films[films.length - 1]}.
           </p>
           <div className="mt-7 flex flex-wrap items-center gap-x-5 gap-y-2">
             <Link to="/before-it-was-trending/$actor" params={{ actor: ep.slug }}
               className="inline-flex items-center gap-2 border border-[var(--signal)] bg-[var(--signal)] px-6 py-3 text-[15px] font-semibold text-[var(--on-signal)] transition-opacity hover:opacity-90">
-              Shop SRK's looks <span aria-hidden>→</span>
+              Shop {ep.nick}'s looks <span aria-hidden>→</span>
             </Link>
             <Link to="/before-it-was-trending" className="inline-flex min-h-11 items-center text-[15px] font-semibold text-[var(--night-muted)] underline-offset-4 hover:text-[var(--signal)] hover:underline">
               All episodes

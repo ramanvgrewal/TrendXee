@@ -23,9 +23,12 @@ export type Episode = {
   slug: string;
   number: number;
   actor: string;
+  /** short name for buttons: SRK, Salman */
+  nick: string;
   title: string;
   hindi: string;
   intro: string;
+  closing: { line: string; accent: string; hindi: string };
   reelDate: string;
   eras: readonly Era[];
 };
@@ -41,10 +44,12 @@ export const EPISODES: readonly Episode[] = [
     slug: "shah-rukh-khan",
     number: 1,
     actor: "Shah Rukh Khan",
+    nick: "SRK",
     title: "SRK was 25 years ahead",
     hindi: "शाहरुख़ 25 साल आगे था",
     intro:
       "What Gen Z calls a Pinterest aesthetic, Shah Rukh was wearing in the 90s. Three films, three looks, and the pieces Indian labels make in that exact vibe today.",
+    closing: { line: "New names.", accent: "Old fashion.", hindi: "पुरानी चीज़ें, नया नाम" },
     reelDate: "2026-12-17",
     eras: [
       {
@@ -184,7 +189,162 @@ export const EPISODES: readonly Episode[] = [
       },
     ],
   },
+  {
+    slug: "salman-khan",
+    number: 2,
+    actor: "Salman Khan",
+    nick: "Salman",
+    title: "Salman's most iconic look was an accident",
+    hindi: "सलमान का सबसे iconic look एक accident था",
+    intro:
+      "A shirt that didn't fit made the ripped jeans famous. Four looks we grew up copying, and the pieces Indian labels make in that same vibe today.",
+    closing: { line: "Then the dance steps.", accent: "Now the wardrobe.", hindi: "बचपन में dance steps, आज wardrobe" },
+    reelDate: "2026-12-19",
+    eras: [
+      {
+        id: "jaane-jaana",
+        year: "1998",
+        film: "Pyaar Kiya To Darna Kya",
+        short: "O O Jaane Jaana",
+        role: "Suraj",
+        look: "Pale ripped jeans, a black belt and a blue guitar. By his own account the shirt and jacket made for the song didn't fit, so he did the shoot without them.",
+        today: "Distressed denim",
+        todayHindi: "डिस्ट्रेस्ड डेनिम",
+        garments: [
+      {
+        garment: "Ripped pale jeans",
+        pieces: [
+          { brand: "Foulchild", title: "Ripped Skinny Jeans | Ice Blue", price: 1099, key: "foulchild.in/products/ripped-skinny-light-blue-jeans", imageUrl: "https://cdn.shopify.com/s/files/1/0591/2209/0054/files/MODEL_3d27127e-05b0-410f-84b8-411bd5de8970.jpg?v=1709284009" },
+          { brand: "Powerlook", title: "Blue Distressed Washed Baggy Jeans", price: 1899, key: "powerlook.in/products/blue-distressed-washed-baggy-jeans", imageUrl: "https://cdn.shopify.com/s/files/1/0750/2685/8234/files/5_dff47cec-6cb3-4251-8d1a-a4a3096cb499.jpg?v=1790746853" },
+          { brand: "Gritstones", title: "Light Blue Washed Distressed Straight Fit Denim Jeans", price: 1899, key: "gritstones.com/products/light-blue-washed-distressed-straight-fit-denim-jeans-6", imageUrl: "https://cdn.shopify.com/s/files/1/0274/0086/3853/files/1_ff2f39fc-fc93-479f-bf39-8ff0fee95cd1.jpg?v=1796619719" },
+          { brand: "B5IVE", title: "B5ive Distressed Men's Baggy Fit", price: 2395, key: "b5ive.in/products/male-b5ive-disstressed", imageUrl: "https://cdn.shopify.com/s/files/1/0822/6154/1162/files/B5IVE04270.jpg?v=1765356313" },
+        ],
+      },
+      {
+        garment: "Torn at the knee",
+        pieces: [
+          { brand: "fibonacciindia", title: "Midnight Distressed Baggy Jeans", price: 2099, key: "fibonacciindia.com/products/midnight-distressed-baggy-jeans", imageUrl: "https://cdn.shopify.com/s/files/1/0906/2409/8676/files/2_c50f452a-5469-4038-ae6b-27cf40dff18c.jpg?v=1751277035" },
+          { brand: "Bene Kleed", title: "Men Dusty Navy Baggy Distressed Jean", price: 1599, key: "benekleed.com/products/bomdt138z-fw0003-w406", imageUrl: "https://cdn.shopify.com/s/files/1/0751/4914/8434/files/1_0f53721f-0461-4c1d-a596-ebee86aa9ef0.jpg?v=1796296769" },
+          { brand: "Foulchild", title: "Ripped Flared Jeans | Light Blue", price: 1444, key: "foulchild.in/products/mens-flared-jeans-light-blue", imageUrl: "https://cdn.shopify.com/s/files/1/0591/2209/0054/files/Faul_child-_Style_020032.jpg?v=1744450055" },
+          { brand: "SNITCH", title: "Vanguard Blue Distressed Bootcut Jeans", price: 1799, key: "snitch.com/shop/vanguard-blue-distressed-bootcut-jeans-mp-sd1026-01/10419632341154/buy", imageUrl: "https://cdn.shopify.com/s/files/1/0420/7073/7058/files/75db079660940b311d70892d7a78134b.webp?v=1721236046" },
+        ],
+      },
+        ],
+      },
+      {
+        id: "judwaa",
+        year: "1997",
+        film: "Judwaa",
+        short: "Judwaa",
+        role: "Raja and Prem",
+        look: "Fitted tank tops with denim in orange and purple. For the 2017 remake he sent the styling team his own acid-wash jeans, because the same fashion was back.",
+        today: "Acid wash and tanks",
+        todayHindi: "एसिड वॉश और टैंक",
+        garments: [
+      {
+        garment: "Fitted tank tops",
+        pieces: [
+          { brand: "Heganwalk", title: "Tank Top: Black", price: 599, key: "heganwalk.com/products/tank-top-black", imageUrl: "https://cdn.shopify.com/s/files/1/0742/6618/1916/files/Screenshot2026-04-20at3.04.55PM.png?v=1776678857" },
+          { brand: "wolfit_athleisure", title: "Wolfit Legacy Mesh Stringer-Black", price: 549, key: "wolfit.in/products/bold-legacy-stringer-black", imageUrl: "https://cdn.shopify.com/s/files/1/0586/6599/2301/files/rn-image_picker_lib_temp_98bb0ac3-a108-4ba5-a9b3-35dd139e98df.png?v=1782906724" },
+          { brand: "Aesthetic Nation", title: "Thrive Deepcut Vest Maroon", price: 849, key: "aestheticnation.co.in/products/deepcut-thrive-tank-maroon", imageUrl: "https://cdn.shopify.com/s/files/1/0053/7074/0800/files/RICH138_3_115ffade-7993-483e-8ca4-9520ab43959b.jpg?v=1721390578" },
+          { brand: "Wear Duds", title: "SLEEVELESS TANK GYM T-SHIRT ORANGE", price: 799, key: "wearduds.com/products/sleeveless-tank-gym-t-shirt-orange", imageUrl: "https://cdn.shopify.com/s/files/1/0668/8073/3418/files/sleeveless-tank-gym-t-shirt-orange-mens-activewear_2.png?v=1791998337" },
+        ],
+      },
+      {
+        garment: "Colourful denim",
+        pieces: [
+          { brand: "Foulchild", title: "Classic Baggy Jeans | Rust Brown", price: 1144, key: "foulchild.in/products/plain-baggy-brown-jeans", imageUrl: "https://cdn.shopify.com/s/files/1/0591/2209/0054/files/1L9A9583.jpg?v=1724826101" },
+          { brand: "SIX5SIX Street", title: "90S DENIM ORANGE-UNISEX", price: 999, key: "six5sixstreet.com/products/90s-denim-3", imageUrl: "https://cdn.shopify.com/s/files/1/0261/6518/2569/products/116.jpg?v=1646393967" },
+          { brand: "SIX5SIX", title: "Cloud Dust Jeans", price: 2600, key: "six5six.in/products/cloud-dust-jeans", imageUrl: "https://cdn.shopify.com/s/files/1/0109/3543/5330/files/57713EB6-D5AB-4088-AC29-86871D60AC7A.jpg?v=1712383503" },
+          { brand: "SNITCH", title: "Void Green Baggy Fit Jeans", price: 1692, key: "snitch.com/shop/void-green-baggy-fit-jeans-mp-sd1007-02/10419635257506/buy", imageUrl: "https://cdn.shopify.com/s/files/1/0420/7073/7058/files/4MSD3639-04-3228.jpg?v=1700831205" },
+        ],
+      },
+      {
+        garment: "Acid and faded washes",
+        pieces: [
+          { brand: "Imaginary Scene", title: "Distort Blue | Vintage Acid Wash Wide Leg Jeans", price: 899, key: "imaginaryscene.in/products/distort-blue-vintage-acid-wash-wide-leg-jeans", imageUrl: "https://cdn.shopify.com/s/files/1/0650/4749/4826/files/DistortBlue_5.jpg?v=1792076700" },
+          { brand: "Offduty", title: "Acid Drip Distressed Bootcut Jeans", price: 1990, key: "offduty.in/products/acid-drip-distressed-bootcut-jeans", imageUrl: "https://cdn.shopify.com/s/files/1/0103/1890/5441/files/831CDF55-8157-4F9F-83C0-6DEA93E52DA8.png?v=1796626068" },
+          { brand: "ThreeSixFive", title: "Classic Stone Wash Denim- Relaxed Fit", price: 3499, key: "threesixfive.in/products/classic-stone-wash-denim", imageUrl: "https://cdn.shopify.com/s/files/1/0937/5550/6983/files/CLASSIC_STONE_WASH_DENIM.jpg?v=1771926450" },
+          { brand: "UNTLD", title: "Vintage Light Wash Jeans Layered Waistband", price: 1199, key: "untld.in/products/vintage-light-wash-jeans-layered-waistband", imageUrl: "https://cdn.shopify.com/s/files/1/0661/1478/1415/files/SKR02734.jpg?v=1790692533" },
+        ],
+      },
+        ],
+      },
+      {
+        id: "just-chill",
+        year: "2005",
+        film: "Maine Pyaar Kyun Kiya, Partner and Wanted",
+        short: "Just Chill",
+        role: "Sameer, Prem and Radhe",
+        look: "Loud printed shirts in 2005, a small silver earring in 2007 and a red paisley bandana in 2009.",
+        today: "Y2K accessories",
+        todayHindi: "Y2K एक्सेसरीज़",
+        garments: [
+      {
+        garment: "Printed shirts",
+        pieces: [
+          { brand: "kartikaymittal", title: "Oversized Floral Linen Shirt", price: 899, key: "colada.in/products/oversized-floral-linen-shirt", imageUrl: "https://cdn.shopify.com/s/files/1/0918/2753/6147/files/IMG_20260327_235742.jpg?v=1774636288" },
+          { brand: "5FEET11", title: "Hibiscus Hawaiian Red Printed Shirt", price: 1499, key: "5feet11.com/products/hibiscus-hawaiian-red-printed-shirt", imageUrl: "https://cdn.shopify.com/s/files/1/0683/8947/0389/files/Hibiscus3.jpg?v=1780594373" },
+          { brand: "PRKHR", title: "Floral Summer Shirt Yellow", price: 4399, key: "prkhr.shop/products/floral-summer-shirt-yellow", imageUrl: "https://cdn.shopify.com/s/files/1/0279/5362/7214/files/3_c7672aff-7144-4755-bfb3-dafacb995ba2.jpg?v=1773036837" },
+          { brand: "Bene Kleed", title: "Men Relaxed Floral Print Resort Collar Shirt", price: 699, key: "benekleed.com/products/bomch386x-fw0675-c241", imageUrl: "https://cdn.shopify.com/s/files/1/0751/4914/8434/files/file_5a4ea89a-e71d-4af6-af36-17c815dff6e4.jpg?v=1786814939" },
+        ],
+      },
+      {
+        garment: "One earring",
+        pieces: [
+          { brand: "Drip Overdose", title: "Non-pierced earring", price: 499, key: "dripoverdose.in/products/cross-non-pierced-earrings", imageUrl: "https://cdn.shopify.com/s/files/1/0877/8527/5665/files/53EB8EAF-BC3B-4CA7-A8A1-E3B1E500BEEA.jpg?v=1767959027" },
+          { brand: "Voylla", title: "Men Collection Silver American Diamond Enamel Rectangular Stud Earring for Men", price: 419, key: "voylla.com/products/men-oxidised-enamel-ad-stud-vmjai46671", imageUrl: "https://cdn.shopify.com/s/files/1/0610/9472/3750/files/VMJAI46671_CS.jpg?v=1793348290" },
+          { brand: "Voylla", title: "Men Collection Oxidised Silver Princess Cut American Diamond Square Stud Earring for Men", price: 419, key: "voylla.com/products/men-oxidised-princess-ad-stud-vmjai46672", imageUrl: "https://cdn.shopify.com/s/files/1/0610/9472/3750/files/VMJAI46672_CS.jpg?v=1793348289" },
+          { brand: "Voylla", title: "Men Collection Silver American Diamond Hexagon Stud Earring for Men with Everyday and Classic Styling", price: 419, key: "voylla.com/products/men-oxidised-hexagon-ad-stud-vmjai46673", imageUrl: "https://cdn.shopify.com/s/files/1/0610/9472/3750/files/VMJAI46673_CS.jpg?v=1793348288" },
+        ],
+      },
+      {
+        garment: "Bandana and paisley prints",
+        pieces: [
+          { brand: "Urban Theka", title: "Black Bandana T-shirt", price: 2499, key: "urbantheka.in/products/black-printed-t-shirt", imageUrl: "https://cdn.shopify.com/s/files/1/0553/2444/2787/files/DSC01312-1.jpg?v=1711953172" },
+          { brand: "SNITCH", title: "Mosaic Bandana Navy Shirt", price: 799, key: "snitch.com/shop/mosaic-bandana-navy-shirt-mp-ss1018-01/10419638075554/buy", imageUrl: "https://cdn.shopify.com/s/files/1/0420/7073/7058/products/1ST.jpg?v=1679642034" },
+          { brand: "Crunk Thread", title: "Bandana All Over Print T-shirt", price: 599, key: "crunkthread.com/products/bandana-all-over-print-t-shirt", imageUrl: "https://cdn.shopify.com/s/files/1/0740/5685/9871/files/bandana-left-side.jpg?v=1738675525" },
+          { brand: "Veirdo", title: "Paisley White All Over Print Oversized Exclusive Shirt", price: 1049, key: "veirdo.in/products/paisley-white-all-over-print-oversized-exclusive-shirt", imageUrl: "https://cdn.shopify.com/s/files/1/1982/7331/files/Artboard49_45.jpg?v=1782716020" },
+        ],
+      },
+        ],
+      },
+      {
+        id: "dabangg",
+        year: "2010",
+        film: "Dabangg",
+        short: "Dabangg",
+        role: "Chulbul Pandey",
+        look: "Aviators, then the move everyone copied: glasses off, tucked into the back of the shirt collar.",
+        today: "Aviator season",
+        todayHindi: "एविएटर सीज़न",
+        garments: [
+      {
+        garment: "Aviators",
+        pieces: [
+          { brand: "The Men Thing", title: "2173 STEALTH PILOT - Aviator Style - HD Polarised Sunglasses for Men - UV400 Protection, Stainless Steel Frame", price: 999, key: "thementhing.com/products/2173-stealth-pilot-aviator-style-hd-polarised-sunglasses-for-men-uv400-protection-stainless-steel-frame", imageUrl: "https://cdn.shopify.com/s/files/1/0621/7583/8384/files/the-men-thing-sunglasses-2173-stealth-pilot-aviator-style-hd-polarised-sunglasses-for-men-uv400-protection-stainless-steel-frame-1267535589.png?v=1794834990" },
+          { brand: "Hashtag Eyewears", title: "Crythra | Grey Large Full Rim Aviator Sunglasses for Men [Polarized]", price: 1099, key: "hashtageyewears.com/products/crythra-grey-large-full-rim-aviator-sunglasses-for-men-polarized", imageUrl: "https://cdn.shopify.com/s/files/1/0672/3682/3288/files/crythra-grey-large-full-rim-aviator-sunglasses-for-men.webp?v=1795592237" },
+          { brand: "Opium Eyewear", title: "OPIUM Skate Men Aviator Uv Protection Sunglasses", price: 3290, key: "opiumeyewear.com/products/op-10566-c03-56-opium-skate-men-aviator-uv-protection-sunglasses", imageUrl: "https://cdn.shopify.com/s/files/1/0613/5188/7027/files/OP-10566-C03-56-1.jpg?v=1792409586" },
+          { brand: "Voyage Eyewear", title: "Signature Aviator | Golden & Black Sunglasses | Grey Lens - MG7151", price: 1599, key: "voyageeyewear.com/products/aviator-sunglasses-for-men-women-grey-lens-golden-black-frame-mg7151", imageUrl: "https://cdn.shopify.com/s/files/1/0238/8312/0717/files/9910MG7151_1.jpg?v=1750321503" },
+        ],
+      },
+      {
+        garment: "A collar to hang them on",
+        pieces: [
+          { brand: "Bonkers Corner", title: "Clean White Cotton Shirt", price: 1999, key: "bonkerscorner.com/products/clean-white-cotton-shirt", imageUrl: "https://cdn.shopify.com/s/files/1/0653/0541/1684/files/Clean_White_Cotton_Shirt_6.jpg?v=1793256514" },
+          { brand: "MyDesignation", title: "Striped: Classic White Shirt", price: 1199, key: "mydesignation.com/products/striped-classic-white-shirt", imageUrl: "https://cdn.shopify.com/s/files/1/0798/9710/0596/files/striped-classic-white-shirt-shirt-mydesignation-5432624.jpg?v=1780132870" },
+          { brand: "Crimsoune Club", title: "Refined Clean White Shirt", price: 1399, key: "crimsouneclub.com/products/refined-clean-white-shirt-ssh2360-1", imageUrl: "https://cdn.shopify.com/s/files/1/0564/8859/1552/files/download_204664d7-7b54-4aa3-a62d-a59eeeb74242.jpg?v=1795520901" },
+          { brand: "SNITCH", title: "Lining White Shirt", price: 999, key: "snitch.com/shop/lining-white-shirt-mp-ss1008-04/10419639189666/buy", imageUrl: "https://cdn.shopify.com/s/files/1/0420/7073/7058/products/Snitch_Feb3rd_22_4193.jpg?v=1644564601" },
+        ],
+      },
+        ],
+      },
+    ],
+  },
 ];
+
+/** The newest episode: the homepage band always shows this one. */
+export const LATEST_EPISODE = EPISODES[EPISODES.length - 1];
 
 export function episodeBySlug(slug: string) {
   return EPISODES.find((e) => e.slug === slug);
