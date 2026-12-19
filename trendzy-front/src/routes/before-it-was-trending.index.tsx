@@ -1,6 +1,6 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { Img } from "@/components/Img";
-import { brandCount, EPISODES, pieceCount, SERIES } from "@/lib/before-trending";
+import { brandCount, EPISODES, partName, pieceCount, SERIES } from "@/lib/before-trending";
 import { pageSeo } from "@/lib/seo";
 
 export const Route = createFileRoute("/before-it-was-trending/")({
@@ -24,7 +24,7 @@ function SeriesPage() {
         <p className="mt-6 max-w-[38rem] text-[18px] leading-relaxed text-[var(--night-muted)]">{SERIES.line}</p>
 
         <ul className="mt-14 grid gap-5 sm:grid-cols-2 lg:grid-cols-3">
-          {[...EPISODES].reverse().map((ep) => {
+          {EPISODES.map((ep) => {
             const thumbs = ep.eras.slice(0, 3).map((era) => era.garments[0].pieces[0]);
             return (
               <li key={ep.slug} className="group/ep relative border border-[var(--night-line)] transition-colors hover:border-[var(--signal)]">
@@ -37,7 +37,7 @@ function SeriesPage() {
                 </div>
                 <div className="p-5 sm:p-6">
                   <p className="text-[12px] font-semibold uppercase tracking-[0.14em] text-[var(--night-faint)]">
-                    EP{String(ep.number).padStart(2, "0")} · {ep.actor}
+                    <span className="text-[var(--signal)]">{partName(ep)}</span> · {ep.actor}
                   </p>
                   <h2 className="mt-2 font-display text-[clamp(1.6rem,2.6vw,2.2rem)] font-bold leading-tight group-hover/ep:text-[var(--signal)]">{ep.title}</h2>
                   <p className="mt-2 text-[15px] text-[var(--night-muted)]">
@@ -51,7 +51,7 @@ function SeriesPage() {
           <li className="flex min-h-[18rem] flex-col items-center justify-center border border-dashed border-[var(--night-line)] p-6 text-center">
             <span aria-hidden className="font-display text-[6rem] font-bold italic leading-none text-[var(--night-faint)]">?</span>
             <p className="mt-3 text-[12px] font-semibold uppercase tracking-[0.14em] text-[var(--night-faint)]">
-              EP{String(EPISODES.length + 1).padStart(2, "0")} · next star
+              Part {EPISODES.length + 1} · next star
             </p>
             <p className="mt-2 text-[15px] text-[var(--night-muted)]">Coming in the next reel.</p>
           </li>

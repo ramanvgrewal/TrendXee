@@ -1,6 +1,6 @@
 import { createFileRoute, Link, notFound } from "@tanstack/react-router";
 import { FindCard } from "@/components/series/FindCard";
-import { brandCount, episodeBySlug, pieceCount, SERIES, type Episode } from "@/lib/before-trending";
+import { brandCount, episodeBySlug, EPISODES, partName, pieceCount, SERIES, type Episode } from "@/lib/before-trending";
 import { INSTAGRAM_URL, notFoundSeo, pageSeo } from "@/lib/seo";
 
 export const Route = createFileRoute("/before-it-was-trending/$actor")({
@@ -31,8 +31,18 @@ function EpisodePage() {
             <span className="absolute inline-flex size-full animate-ping rounded-full bg-[var(--signal)] opacity-60 motion-reduce:hidden" />
             <span className="relative inline-flex size-2.5 rounded-full bg-[var(--signal)]" />
           </span>
-          <Link to="/before-it-was-trending" className="hover:underline">{SERIES.name}</Link> · EP{String(episode.number).padStart(2, "0")}
+          <Link to="/before-it-was-trending" className="hover:underline">{SERIES.name}</Link> · {partName(episode)}
         </p>
+        {/* every part of the series, so one episode never hides the others */}
+        <nav aria-label="Parts of the series" className="mb-8 grid grid-cols-2 gap-2 sm:flex sm:flex-wrap">
+          {EPISODES.map((ep) => (
+            <Link key={ep.slug} to="/before-it-was-trending/$actor" params={{ actor: ep.slug }} aria-current={ep.slug === episode.slug ? "page" : undefined}
+              className="flex min-h-11 flex-col gap-0.5 border border-[var(--night-line)] px-4 py-2.5 text-[15px] text-[var(--night-muted)] transition-colors sm:flex-row sm:items-baseline sm:gap-2 hover:border-[var(--signal)] aria-[current=page]:border-[var(--signal)] aria-[current=page]:text-[var(--night-ink)]">
+              <span className="text-[12px] font-semibold uppercase tracking-[0.12em] text-[var(--signal)]">{partName(ep)}</span>
+              <span className="font-display font-semibold">{ep.actor}</span>
+            </Link>
+          ))}
+        </nav>
         <h1 className="max-w-5xl text-balance font-display text-[clamp(3rem,8vw,7rem)] font-bold leading-[0.92] tracking-[-0.04em]">
           {episode.title}<span className="text-[var(--signal)]">.</span>
         </h1>
@@ -103,6 +113,19 @@ function EpisodePage() {
             {episode.closing.line} <span className="text-[var(--signal)]">{episode.closing.accent}</span>
           </p>
           <p lang="hi" className="mt-3 font-display text-[clamp(1.2rem,2.4vw,1.8rem)] text-[var(--night-muted)]">{episode.closing.hindi}</p>
+          <ul className="mx-auto mt-10 grid max-w-3xl gap-3 text-left sm:grid-cols-[repeat(auto-fit,minmax(16rem,1fr))]">
+            {EPISODES.filter((ep) => ep.slug !== episode.slug).map((ep) => (
+              <li key={ep.slug}>
+                <Link to="/before-it-was-trending/$actor" params={{ actor: ep.slug }}
+                  className="group/part block border border-[var(--night-line)] p-5 transition-colors hover:border-[var(--signal)]">
+                  <span className="text-[12px] font-semibold uppercase tracking-[0.14em] text-[var(--signal)]">{partName(ep)} · {ep.actor}</span>
+                  <span className="mt-2 block font-display text-[clamp(1.3rem,2.4vw,1.8rem)] font-bold leading-tight group-hover/part:text-[var(--signal)]">
+                    {ep.title} <span aria-hidden>→</span>
+                  </span>
+                </Link>
+              </li>
+            ))}
+          </ul>
           <div className="mt-9 flex flex-wrap justify-center gap-3">
             <Link to="/before-it-was-trending"
               className="border border-[var(--signal)] bg-[var(--signal)] px-6 py-3 text-[15px] font-semibold text-[var(--on-signal)] transition-opacity hover:opacity-90">

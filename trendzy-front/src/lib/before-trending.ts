@@ -214,7 +214,7 @@ export const EPISODES: readonly Episode[] = [
       {
         garment: "Ripped pale jeans",
         pieces: [
-          { brand: "Foulchild", title: "Ripped Skinny Jeans | Ice Blue", price: 1099, key: "foulchild.in/products/ripped-skinny-light-blue-jeans", imageUrl: "https://cdn.shopify.com/s/files/1/0591/2209/0054/files/MODEL_3d27127e-05b0-410f-84b8-411bd5de8970.jpg?v=1709284009" },
+          { brand: "Foulchild", title: "Knee Ripped Baggy Jeans | Beige", price: 1149, key: "foulchild.in/products/beige-ripped-jeans", imageUrl: "https://cdn.shopify.com/s/files/1/0591/2209/0054/files/Foulchild-04_15.jpg?v=1743253985" },
           { brand: "Powerlook", title: "Blue Distressed Washed Baggy Jeans", price: 1899, key: "powerlook.in/products/blue-distressed-washed-baggy-jeans", imageUrl: "https://cdn.shopify.com/s/files/1/0750/2685/8234/files/5_dff47cec-6cb3-4251-8d1a-a4a3096cb499.jpg?v=1790746853" },
           { brand: "Gritstones", title: "Light Blue Washed Distressed Straight Fit Denim Jeans", price: 1899, key: "gritstones.com/products/light-blue-washed-distressed-straight-fit-denim-jeans-6", imageUrl: "https://cdn.shopify.com/s/files/1/0274/0086/3853/files/1_ff2f39fc-fc93-479f-bf39-8ff0fee95cd1.jpg?v=1796619719" },
           { brand: "B5IVE", title: "B5ive Distressed Men's Baggy Fit", price: 2395, key: "b5ive.in/products/male-b5ive-disstressed", imageUrl: "https://cdn.shopify.com/s/files/1/0822/6154/1162/files/B5IVE04270.jpg?v=1765356313" },
@@ -342,6 +342,9 @@ export const EPISODES: readonly Episode[] = [
     ],
   },
 ];
+
+/** The series is told in parts, oldest first: Part 1 is Shah Rukh, Part 2 is Salman. Append new ones at the end. */
+export const partName = (episode: Episode) => `Part ${episode.number}`;
 
 /** The newest episode: the homepage band always shows this one. */
 export const LATEST_EPISODE = EPISODES[EPISODES.length - 1];

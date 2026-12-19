@@ -1,11 +1,11 @@
 import { Link } from "@tanstack/react-router";
 import { Img } from "@/components/Img";
-import { brandCount, LATEST_EPISODE, pieceCount, SERIES } from "@/lib/before-trending";
+import { brandCount, EPISODES, LATEST_EPISODE, partName, pieceCount, SERIES } from "@/lib/before-trending";
 
 /**
  * The newest Before It Was Trending episode on the homepage, under the hero: the reel sends people to the link in bio,
  * so this is where those visitors land. One band, the eras and a peek at the pieces; the full page holds the rest.
- * A new episode replaces the last one here; earlier ones stay on the series page. Move the dates with each reel.
+ * A new episode leads here; the earlier parts are linked beside it and stay on the series page. Move the dates with each reel.
  */
 const SHOW_FROM = "2026-12-19";
 const SHOW_UNTIL = "2027-01-19"; // India date; the band disappears on this day
@@ -28,7 +28,7 @@ export function BeforeTrendingTeaser() {
               <span className="absolute inline-flex size-full animate-ping rounded-full bg-[var(--signal)] opacity-60 motion-reduce:hidden" />
               <span className="relative inline-flex size-2.5 rounded-full bg-[var(--signal)]" />
             </span>
-            {SERIES.name} · EP{String(ep.number).padStart(2, "0")}
+            {SERIES.name} · {partName(ep)}
           </p>
           <h2 id="btw-heading" className="font-display text-[clamp(2.4rem,5.4vw,4.6rem)] font-bold leading-[0.95] tracking-[-0.035em]">
             {ep.title}<span className="text-[var(--signal)]">.</span>
@@ -51,8 +51,14 @@ export function BeforeTrendingTeaser() {
               className="inline-flex items-center gap-2 border border-[var(--signal)] bg-[var(--signal)] px-6 py-3 text-[15px] font-semibold text-[var(--on-signal)] transition-opacity hover:opacity-90">
               Shop {ep.nick}'s looks <span aria-hidden>→</span>
             </Link>
+            {EPISODES.filter((other) => other.slug !== ep.slug).slice(-2).map((other) => (
+              <Link key={other.slug} to="/before-it-was-trending/$actor" params={{ actor: other.slug }}
+                className="inline-flex min-h-11 items-center text-[15px] font-semibold text-[var(--night-muted)] underline-offset-4 hover:text-[var(--signal)] hover:underline">
+                {partName(other)}: {other.actor}
+              </Link>
+            ))}
             <Link to="/before-it-was-trending" className="inline-flex min-h-11 items-center text-[15px] font-semibold text-[var(--night-muted)] underline-offset-4 hover:text-[var(--signal)] hover:underline">
-              All episodes
+              All parts
             </Link>
           </div>
         </div>
